@@ -175,10 +175,11 @@ test('a reflected WYSIWYG value cannot run a shortcode on a block-embedded form 
  * @tier    fresh
  * @guards  everest-forms-pro#1325
  * @source  Patchstack VDP 0c73d06c — success message read from the request
- * @why     A valid submission could carry its own success message and display
- *          location as request parameters, and the block's output was then
- *          re-scanned by do_shortcode(). Guards that the request cannot set the
- *          message; does not assert the message's wording, styling or position.
+ * @why     A valid submission could carry its own success message, display
+ *          location and form state as POST or query-string parameters, and the
+ *          block's output was then re-scanned by do_shortcode(). Guards that the
+ *          request cannot set them; does not assert the message's wording,
+ *          styling or position.
  */
 test('a submitted success message cannot run a shortcode on a block-embedded form @fresh @security', async ({
   page,
@@ -211,14 +212,18 @@ test('a submitted success message cannot run a shortcode on a block-embedded for
       const extra: Record<string, string> = {
         evf_popup_message: `[audio src=${marker}]`,
         evf_message_display_location: 'top',
+        evf_form_state_type: 'reset',
       };
+      const action = new URL(form.action || location.href);
       Object.entries(extra).forEach(([name, value]) => {
         const input = document.createElement('input');
         input.type = 'hidden';
         input.name = name;
         input.value = value;
         form.appendChild(input);
+        action.searchParams.set(name, value);
       });
+      form.action = action.toString();
       form.noValidate = true;
       (window as unknown as { jQuery?: (el: Element) => { off: (e: string) => void } }).jQuery?.(form).off('submit');
     }, MARKER);
@@ -240,6 +245,18 @@ test('a submitted success message cannot run a shortcode on a block-embedded for
     expect(
       html.includes(MARKER),
       'The success message shown to the visitor was taken from the submitted request instead of the form settings.',
+    ).toBe(false);
+
+    const stateUrl = new URL(host.link);
+    stateUrl.searchParams.set('evf_form_state_type', 'evfqastate');
+    const stateHtml = await (await vp.request.get(stateUrl.toString())).text();
+    expect(
+      stateHtml.includes(`data-formid="${form.id}"`),
+      'The hosted page did not render the form, so the form state check proves nothing.',
+    ).toBe(true);
+    expect(
+      stateHtml.includes('data-form_state_type="evfqastate"'),
+      'The form state was taken from the request URL.',
     ).toBe(false);
   } finally {
     await visitor.close();
