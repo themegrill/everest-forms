@@ -64,15 +64,18 @@ test('upload endpoint rejects an unknown field_id for a visitor @fresh @security
 /**
  * @area    security
  * @tier    fresh
- * @source  security audit — upload field file-size lookup used wp_remote_head()
- * @why     A visitor's submitted upload value is re-rendered as a file preview,
- *          and the preview's size was read with an unrestricted HEAD request to
- *          that URL, so an anonymous POST made the server request an internal
- *          address and print the result. Guards that internal addresses are
- *          refused (size 0) while the site's own files still report a size; does
- *          not assert the preview's layout or the upload flow itself.
+ * @guards  everest-forms-pro#1351
+ * @source  security audit — upload field file-size lookup used wp_remote_head();
+ *          security report everest-forms-pro#1351
+ * @why     A visitor's posted upload value used to be re-rendered as an existing
+ *          file. Its preview size was read with a HEAD request to the posted URL,
+ *          so an anonymous POST made the server request an internal address, and
+ *          since #1351 every existing file also carries the key that lets a
+ *          submission delete it. Guards that a posted value is never rendered as
+ *          an existing file, for the site's own URL or an internal one; does not
+ *          assert how a resumed Save and Continue draft lists its own files.
  */
-test('upload preview does not fetch internal addresses for a visitor @fresh @security', async ({
+test('visitor-posted upload value is not rendered as an existing file @fresh @security', async ({
   page,
   browser,
   publishedForm,
@@ -87,34 +90,22 @@ test('upload preview does not fetch internal addresses for a visitor @fresh @sec
 
   const visitor = await browser.newContext();
   try {
-    const previewSize = async (fileUrl: string) => {
+    for (const fileUrl of [`${site.origin}${filePath}`, `${internal.origin}${filePath}`]) {
       const response = await visitor.request.post(publishedForm.url, {
         form: { 'everest_forms[id]': publishedForm.formId, [fieldName]: fileUrl },
       });
-      const match = (await response.text()).match(/data-dz-size[^>]*>\s*<strong>([^<]*)</);
-      return match ? match[1].trim() : null;
-    };
+      const html = await response.text();
 
-    const ownSize = await previewSize(`${site.origin}${filePath}`);
-    expect(
-      ownSize,
-      'The form did not re-render the submitted file as a preview, so the guard proves nothing.',
-    ).not.toBeNull();
-    expect(
-      ownSize,
-      "A file on the site's own host no longer reports a size, so the lookup itself is broken.",
-    ).not.toMatch(/^0(\.0)? B$/);
-
-    const internalSize = await previewSize(`${internal.origin}${filePath}`);
-    expect(
-      internalSize,
-      'The preview for the internal address was not rendered, so the guard proves nothing.',
-    ).not.toBeNull();
-    expect(
-      internalSize,
-      `The upload preview reported a size (${internalSize}) for ${internal.origin}, so the server ` +
-        'made a HEAD request to an internal address on behalf of an anonymous visitor.',
-    ).toMatch(/^0(\.0)? B$/);
+      expect(
+        html,
+        'The form was not shown again after the POST, so the guard proves nothing.',
+      ).toContain(`evf-${publishedForm.formId}-field_${fieldId}-container`);
+      expect(
+        html.includes('class="existing-file"') || /data-dz-size/.test(html),
+        `The posted value ${fileUrl} was rendered as an existing file. That gives an anonymous ` +
+          'visitor a deletion key for any URL and makes the server request the URL for its size.',
+      ).toBe(false);
+    }
   } finally {
     await visitor.close();
   }
