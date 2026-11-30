@@ -763,7 +763,9 @@ class EVF_Form_Task {
 			$entry_id = $this->entry_save( $this->form_fields, $entry, $this->form_data['id'], $this->form_data );
 
 			if ( ! is_wp_error( $entry_id ) ) {
-				$this->delete_removed_files( $files_to_delete, $form_id );
+				foreach ( $files_to_delete as $file_url ) {
+					FormHelper::remove_file( $file_url );
+				}
 			}
 
 			do_action( 'everest_forms_process_user_registration', $this->form_fields, $entry, $this->form_data, $entry_id );
@@ -2373,32 +2375,6 @@ class EVF_Form_Task {
 
 		if ( 0 === strpos( $resolved_path, $allowed_dir ) ) {
 			wp_delete_file( $resolved_path );
-		}
-	}
-
-	/**
-	 * Delete files removed from a resumed form, unless a submitted entry still uses them.
-	 *
-	 * @since 3.6.7
-	 *
-	 * @param array $file_urls File URLs to delete.
-	 * @param int   $form_id   Form ID.
-	 */
-	private function delete_removed_files( $file_urls, $form_id ) {
-		global $wpdb;
-
-		foreach ( $file_urls as $file_url ) {
-			$in_use = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Must see the entry saved in this request.
-				$wpdb->prepare(
-					"SELECT 1 FROM {$wpdb->prefix}evf_entrymeta AS m INNER JOIN {$wpdb->prefix}evf_entries AS e ON e.entry_id = m.entry_id WHERE e.form_id = %d AND e.status <> 'draft' AND m.meta_value LIKE %s LIMIT 1",
-					$form_id,
-					'%' . $wpdb->esc_like( esc_url_raw( $file_url ) ) . '%'
-				)
-			);
-
-			if ( ! $in_use ) {
-				FormHelper::remove_file( $file_url );
-			}
 		}
 	}
 
