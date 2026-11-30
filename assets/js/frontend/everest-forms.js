@@ -123,7 +123,7 @@ jQuery( function ( $ ) {
 		if (window.location.search.includes('ct_builder=true')) {
 			return;
 		}
-			var evfDateField = $( '.evf-field-date-time' );
+			var evfDateField = $( 'form.everest-form .evf-field-date-time' );
 			if ( evfDateField.length && evfDateField.find( '.flatpickr-field' ).length ) {
 				evfDateField.find( '.flatpickr-field' ).each( function () {
 					var timeInterval = 5,
@@ -172,6 +172,8 @@ jQuery( function ( $ ) {
 						}
 					}
 				}
+
+					$( this ).removeAttr( 'data-prev-arrow data-next-arrow' );
 
 					switch( inputData.dateTime ) {
 						case 'date':
