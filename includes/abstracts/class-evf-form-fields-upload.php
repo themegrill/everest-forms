@@ -1215,7 +1215,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 							<div class="dz-filename">
 								<span data-dz-name=""><?php echo esc_html( sanitize_text_field( $filename_only ) ); ?></span>
 							</div>
-							<input type="hidden" class="existing-file" name="<?php echo $old_input_name; ?>" value='<?php echo json_encode( $file ); ?>' />
+							<input type="hidden" class="existing-file" name="<?php echo esc_attr( $old_input_name ); ?>" value='<?php echo esc_attr( wp_json_encode( $file ) ); ?>' />
 						</div>
 						<a class="evf-download-file" href="<?php echo esc_url( $attachment_url ); ?>" title="Download" target="_blank" download ><span class="dashicons dashicons-arrow-down-alt"></span></a>
 						<a class="dz-remove evf-remove-file" href="javascript:undefined;" title="Remove" data-dz-remove="" data-form-id="<?php echo absint( $form_id ); ?>" data-field-name="<?php echo esc_attr( $key ); ?>"></a>
