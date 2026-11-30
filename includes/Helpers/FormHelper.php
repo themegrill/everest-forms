@@ -147,17 +147,23 @@ class FormHelper
 	 */
 	public static function remove_file($file_url)
 	{
-		$path_from_url = is_string( $file_url ) ? wp_parse_url( $file_url, PHP_URL_PATH ) : false;
+		$path_from_url = is_string( $file_url ) ? wp_normalize_path( (string) wp_parse_url( $file_url, PHP_URL_PATH ) ) : '';
+		$offset        = strpos( $path_from_url, '/everest_forms_uploads/' );
 
-		if ( ! is_string( $path_from_url ) || false !== strpos( $path_from_url, "\0" ) || in_array( '..', explode( '/', wp_normalize_path( $path_from_url ) ), true ) ) {
+		if ( false === $offset || false !== strpos( $path_from_url, "\0" ) || in_array( '..', explode( '/', $path_from_url ), true ) ) {
 			return;
 		}
 
-		$uploads       = wp_upload_dir();
-		$base_dir      = realpath( $uploads['basedir'] . '/everest_forms_uploads' );
-		$resolved_path = realpath( $uploads['basedir'] . preg_replace( '/.*uploads/', '/everest_forms_uploads', $path_from_url ) );
+		$uploads  = wp_upload_dir();
+		$base_dir = realpath( $uploads['basedir'] . '/everest_forms_uploads' );
 
-		if ( ! $base_dir || ! $resolved_path || ! is_file( $resolved_path ) ) {
+		if ( ! $base_dir ) {
+			return;
+		}
+
+		$resolved_path = realpath( $base_dir . '/' . substr( $path_from_url, $offset + strlen( '/everest_forms_uploads/' ) ) );
+
+		if ( ! $resolved_path || ! is_file( $resolved_path ) ) {
 			return;
 		}
 

@@ -98,6 +98,7 @@ class EVF_Form_Helper_Remove_File_Test extends WP_UnitTestCase {
 		$media   = $this->make_file( $this->uploads_dir . '/2026/11/evf-remove-file-victim.txt' );
 		$sibling = $this->make_file( $this->uploads_dir . '-evf-sibling/evf-remove-file-victim.txt' );
 
+		FormHelper::remove_file( $this->uploads_url . '/2026/11/evf-remove-file-victim.txt' );
 		FormHelper::remove_file( $this->uploads_url . '/everest_forms_uploads/../evf-remove-file-victim.txt' );
 		FormHelper::remove_file( $this->uploads_url . '/everest_forms_uploads/..\\2026/11/evf-remove-file-victim.txt' );
 		FormHelper::remove_file( $this->uploads_url . '/everest_forms_uploads/../../' . basename( $this->uploads_dir ) . '-evf-sibling/evf-remove-file-victim.txt' );
@@ -136,12 +137,18 @@ class EVF_Form_Helper_Remove_File_Test extends WP_UnitTestCase {
 	public function test_plugin_upload_files_are_deleted() {
 		$upload    = $this->make_file( $this->uploads_dir . '/everest_forms_uploads/1-evftest/evf-remove-file.pdf' );
 		$signature = $this->make_file( $this->uploads_dir . '/everest_forms_uploads/1/signature/signature_1.png' );
+		$named     = $this->make_file( $this->uploads_dir . '/everest_forms_uploads/1-evftest/report-uploads.pdf' );
+		$scheme    = $this->make_file( $this->uploads_dir . '/everest_forms_uploads/1-evftest/evf-remove-file-https.pdf' );
 
 		FormHelper::remove_file( $this->uploads_url . '/everest_forms_uploads/1-evftest/evf-remove-file.pdf' );
 		FormHelper::remove_file( $this->uploads_url . '/everest_forms_uploads/1/signature/signature_1.png' );
+		FormHelper::remove_file( $this->uploads_url . '/everest_forms_uploads/1-evftest/report-uploads.pdf' );
+		FormHelper::remove_file( set_url_scheme( $this->uploads_url, 'https' ) . '/everest_forms_uploads/1-evftest/evf-remove-file-https.pdf' );
 
 		$this->assertFileNotExists( $upload );
 		$this->assertFileNotExists( $signature );
+		$this->assertFileNotExists( $named );
+		$this->assertFileNotExists( $scheme );
 	}
 
 	/**
