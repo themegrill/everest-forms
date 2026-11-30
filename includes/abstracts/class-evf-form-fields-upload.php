@@ -1202,6 +1202,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 								'attachment_id' => 0,
 								'id'            => $field_id,
 								'type'          => $this->get_file_mime_type( $attachment_url ),
+								'key'           => FormHelper::get_file_key( $form_id, $field_id, $attachment_url ),
 							);
 							?>
 
@@ -1418,7 +1419,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 			foreach ( $field_submit['old_files'] as $file ) {
 				$decoded = json_decode( $file, true );
 
-				if ( ! is_array( $decoded ) || empty( $decoded['value'] ) || ! is_string( $decoded['value'] ) ) {
+				if ( ! FormHelper::is_valid_file_key( $this->form_id, $this->field_id, $decoded ) ) {
 					continue;
 				}
 
@@ -1428,6 +1429,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 					continue;
 				}
 
+				unset( $decoded['key'] );
 				$decoded['value']     = esc_url_raw( $decoded['value'] );
 				$validated_old_data[] = $decoded;
 			}
