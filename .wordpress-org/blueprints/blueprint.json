@@ -1,0 +1,33 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"landingPage": "/everest-forms-demo/",
+	"preferredVersions": {
+		"php": "8.3",
+		"wp": "latest"
+	},
+	"features": {
+		"networking": true
+	},
+	"login": true,
+	"steps": [
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "wordpress.org/plugins",
+				"slug": "everest-forms"
+			},
+			"options": {
+				"activate": true
+			}
+		},
+		{
+			"step": "writeFile",
+			"path": "/wordpress/wp-content/mu-plugins/everest-forms-live-preview.php",
+			"data": "<?php\nadd_filter( 'everest_forms_ai_is_local_site', '__return_true' );\nadd_action(\n\t'admin_enqueue_scripts',\n\tfunction () {\n\t\twp_add_inline_script( 'wp-hooks', \"wp.hooks.addFilter( 'i18n.gettext_everest-forms', 'everest-forms/live-preview', function ( translation, text ) { return 'AI service is currently unavailable for local and staging site.' === text ? 'AI form building isn’t available in this live preview. Install Everest Forms on your own site to try it.' : translation; } );\" );\n\t}\n);\n"
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php require '/wordpress/wp-load.php'; delete_transient( '_evf_activation_redirect' ); $forms = get_posts( array( 'post_type' => 'everest_form', 'numberposts' => 1, 'post_status' => 'any' ) ); $form_id = $forms ? $forms[0]->ID : 0; wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Everest Forms Demo', 'post_name' => 'everest-forms-demo', 'post_content' => '<!-- wp:everest-forms/form-selector {\"formId\":\"' . $form_id . '\"} /-->' ) );"
+		}
+	]
+}
