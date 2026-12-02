@@ -38,6 +38,13 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	protected $request_files = array();
 
 	/**
+	 * Temporary files given their plain name for Everest Forms Pro older than 1.9.24, keyed by plain path.
+	 *
+	 * @var array
+	 */
+	private static $older_pro_tmp_files = array();
+
+	/**
 	 * Hook in tabs.
 	 */
 	public function init_hooks() {
@@ -49,6 +56,8 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		add_filter( 'everest_forms_email_file_attachments', array( $this, 'send_csv_file_as_email_attachment' ), 100, 6 );
 		add_action( 'everest_forms_remove_attachments_after_send_email', array( $this, 'remove_csv_file_after_email_send' ), 10, 6 );
 		add_action( 'everest_forms_woocommerce_js', array( $this, 'load_assets' ) );
+		add_filter( 'woocommerce_add_cart_item_data', array( __CLASS__, 'show_tmp_files_to_older_pro' ), 9, 2 );
+		add_filter( 'woocommerce_add_cart_item_data', array( __CLASS__, 'hide_tmp_files_from_older_pro' ), 11 );
 
 		if ( is_callable( array( $this, 'field_properties' ) ) ) {
 			add_filter( 'everest_forms_field_properties_' . $this->type, array( $this, 'field_properties' ), 5, 3 );
@@ -56,6 +65,78 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 
 		// AJAX Events.
 		$this->add_ajax_events();
+	}
+
+	/**
+	 * Give WooCommerce product-form uploads their plain temporary name for Everest Forms Pro older than 1.9.24.
+	 *
+	 * @since 3.6.7
+	 *
+	 * @param array $cart_item_data Cart item data.
+	 * @param int   $product_id     Product ID.
+	 * @return array
+	 */
+	public static function show_tmp_files_to_older_pro( $cart_item_data, $product_id ) {
+		self::$older_pro_tmp_files = array();
+
+		if ( ! defined( 'EFP_VERSION' ) || version_compare( EFP_VERSION, '1.9.24', '>=' ) ) {
+			return $cart_item_data;
+		}
+
+		$product_id = absint( $product_id );
+		$form_id    = absint( get_post_meta( $product_id, 'everest_forms_woocommerce_product_page_settings_form_' . $product_id, true ) );
+		$fields     = get_option( 'everest_forms_woocommerce_product_page_fields_' . $product_id, array() );
+
+		if ( ! $form_id || empty( $fields[ 'form-' . $form_id ] ) || ! is_array( $fields[ 'form-' . $form_id ] ) ) {
+			return $cart_item_data;
+		}
+
+		$form_fields = evf_get_form_fields( $form_id );
+
+		foreach ( $fields[ 'form-' . $form_id ] as $field_id ) {
+			$key = 'everest_forms_' . $form_id . '_' . $field_id;
+
+			if ( empty( $_POST[ $key ] ) || ! is_string( $_POST[ $key ] ) || ! isset( $form_fields[ $field_id ]['type'] ) || ! in_array( $form_fields[ $field_id ]['type'], array( 'file-upload', 'image-upload' ), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				continue;
+			}
+
+			$files = evf_decode( wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+			foreach ( (array) $files as $file ) {
+				if ( empty( $file['file'] ) || ! is_string( $file['file'] ) || sanitize_file_name( $file['file'] ) !== $file['file'] ) {
+					continue;
+				}
+
+				$stored = evf_get_upload_tmp_file_path( $file['file'] );
+				$plain  = dirname( $stored ) . '/' . $file['file'];
+
+				if ( $stored !== $plain && is_file( $stored ) && ! file_exists( $plain ) && rename( $stored, $plain ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+					self::$older_pro_tmp_files[ $plain ] = $stored;
+				}
+			}
+		}
+
+		return $cart_item_data;
+	}
+
+	/**
+	 * Restore the hidden temporary name of any file Everest Forms Pro older than 1.9.24 did not move.
+	 *
+	 * @since 3.6.7
+	 *
+	 * @param array $cart_item_data Cart item data.
+	 * @return array
+	 */
+	public static function hide_tmp_files_from_older_pro( $cart_item_data ) {
+		foreach ( self::$older_pro_tmp_files as $plain => $stored ) {
+			if ( is_file( $plain ) ) {
+				rename( $plain, $stored ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			}
+		}
+
+		self::$older_pro_tmp_files = array();
+
+		return $cart_item_data;
 	}
 
 	/**
