@@ -38,6 +38,13 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	protected $request_files = array();
 
 	/**
+	 * Temporary files given their plain name for Everest Forms Pro older than 1.9.24, keyed by plain path.
+	 *
+	 * @var array
+	 */
+	private static $older_pro_tmp_files = array();
+
+	/**
 	 * Hook in tabs.
 	 */
 	public function init_hooks() {
@@ -49,6 +56,8 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		add_filter( 'everest_forms_email_file_attachments', array( $this, 'send_csv_file_as_email_attachment' ), 100, 6 );
 		add_action( 'everest_forms_remove_attachments_after_send_email', array( $this, 'remove_csv_file_after_email_send' ), 10, 6 );
 		add_action( 'everest_forms_woocommerce_js', array( $this, 'load_assets' ) );
+		add_filter( 'woocommerce_add_cart_item_data', array( __CLASS__, 'show_tmp_files_to_older_pro' ), 9, 2 );
+		add_filter( 'woocommerce_add_cart_item_data', array( __CLASS__, 'hide_tmp_files_from_older_pro' ), 11 );
 
 		if ( is_callable( array( $this, 'field_properties' ) ) ) {
 			add_filter( 'everest_forms_field_properties_' . $this->type, array( $this, 'field_properties' ), 5, 3 );
@@ -56,6 +65,78 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 
 		// AJAX Events.
 		$this->add_ajax_events();
+	}
+
+	/**
+	 * Give WooCommerce product-form uploads their plain temporary name for Everest Forms Pro older than 1.9.24.
+	 *
+	 * @since 3.6.7
+	 *
+	 * @param array $cart_item_data Cart item data.
+	 * @param int   $product_id     Product ID.
+	 * @return array
+	 */
+	public static function show_tmp_files_to_older_pro( $cart_item_data, $product_id ) {
+		self::$older_pro_tmp_files = array();
+
+		if ( ! defined( 'EFP_VERSION' ) || version_compare( EFP_VERSION, '1.9.24', '>=' ) ) {
+			return $cart_item_data;
+		}
+
+		$product_id = absint( $product_id );
+		$form_id    = absint( get_post_meta( $product_id, 'everest_forms_woocommerce_product_page_settings_form_' . $product_id, true ) );
+		$fields     = get_option( 'everest_forms_woocommerce_product_page_fields_' . $product_id, array() );
+
+		if ( ! $form_id || empty( $fields[ 'form-' . $form_id ] ) || ! is_array( $fields[ 'form-' . $form_id ] ) ) {
+			return $cart_item_data;
+		}
+
+		$form_fields = evf_get_form_fields( $form_id );
+
+		foreach ( $fields[ 'form-' . $form_id ] as $field_id ) {
+			$key = 'everest_forms_' . $form_id . '_' . $field_id;
+
+			if ( empty( $_POST[ $key ] ) || ! is_string( $_POST[ $key ] ) || ! isset( $form_fields[ $field_id ]['type'] ) || ! in_array( $form_fields[ $field_id ]['type'], array( 'file-upload', 'image-upload' ), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				continue;
+			}
+
+			$files = evf_decode( wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+			foreach ( (array) $files as $file ) {
+				if ( empty( $file['file'] ) || ! is_string( $file['file'] ) || sanitize_file_name( $file['file'] ) !== $file['file'] ) {
+					continue;
+				}
+
+				$stored = evf_get_upload_tmp_file_path( $file['file'] );
+				$plain  = dirname( $stored ) . '/' . $file['file'];
+
+				if ( $stored !== $plain && is_file( $stored ) && ! file_exists( $plain ) && rename( $stored, $plain ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+					self::$older_pro_tmp_files[ $plain ] = $stored;
+				}
+			}
+		}
+
+		return $cart_item_data;
+	}
+
+	/**
+	 * Restore the hidden temporary name of any file Everest Forms Pro older than 1.9.24 did not move.
+	 *
+	 * @since 3.6.7
+	 *
+	 * @param array $cart_item_data Cart item data.
+	 * @return array
+	 */
+	public static function hide_tmp_files_from_older_pro( $cart_item_data ) {
+		foreach ( self::$older_pro_tmp_files as $plain => $stored ) {
+			if ( is_file( $plain ) ) {
+				rename( $plain, $stored ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			}
+		}
+
+		self::$older_pro_tmp_files = array();
+
+		return $cart_item_data;
 	}
 
 	/**
@@ -155,7 +236,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 			$this->get_form_files_dir()['path'],
 		);
 
-		$tmp_path = wp_normalize_path( $this->get_tmp_dir() . '/' . $file );
+		$tmp_path = wp_normalize_path( evf_get_upload_tmp_file_path( $file ) );
 
 		// Validate that the target path is within allowed directories
 		$is_allowed = false;
@@ -236,9 +317,9 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 			wp_send_json_error( implode( ',', $errors ), 400 );
 		}
 
-		$tmp_dir  = $this->get_tmp_dir();
+		$this->get_tmp_dir();
 		$tmp_name = $this->get_tmp_file_name( $extension );
-		$tmp_path = wp_normalize_path( $tmp_dir . '/' . $tmp_name );
+		$tmp_path = wp_normalize_path( evf_get_upload_tmp_file_path( $tmp_name ) );
 		$tmp      = $this->move_file( $path, $tmp_path );
 
 		if ( ! $tmp ) {
@@ -249,7 +330,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 
 		wp_send_json_success(
 			array(
-				'file' => pathinfo( $tmp, PATHINFO_FILENAME ) . '.' . pathinfo( $tmp, PATHINFO_EXTENSION ),
+				'file' => $tmp_name,
 				'name' => $name_of_file,
 			)
 		);
@@ -506,6 +587,12 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 
 		if ( ! file_exists( $index ) ) {
 			file_put_contents( $index, '' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+
+		$htaccess = trailingslashit( $tmp_root ) . '.htaccess';
+
+		if ( ! file_exists( $htaccess ) ) {
+			file_put_contents( $htaccess, "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tOrder deny,allow\n\tDeny from all\n</IfModule>\n<IfModule mod_headers.c>\n\tHeader set X-Robots-Tag \"noindex, nofollow\"\n</IfModule>\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		}
 
 		return $tmp_root;
@@ -1196,6 +1283,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 								'attachment_id' => 0,
 								'id'            => $field_id,
 								'type'          => $this->get_file_mime_type( $attachment_url ),
+								'key'           => FormHelper::get_file_key( $form_id, $field_id, $attachment_url ),
 							);
 							?>
 
@@ -1208,7 +1296,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 							<div class="dz-filename">
 								<span data-dz-name=""><?php echo esc_html( sanitize_text_field( $filename_only ) ); ?></span>
 							</div>
-							<input type="hidden" class="existing-file" name="<?php echo $old_input_name; ?>" value='<?php echo json_encode( $file ); ?>' />
+							<input type="hidden" class="existing-file" name="<?php echo esc_attr( $old_input_name ); ?>" value='<?php echo esc_attr( wp_json_encode( $file ) ); ?>' />
 						</div>
 						<a class="evf-download-file" href="<?php echo esc_url( $attachment_url ); ?>" title="Download" target="_blank" download ><span class="dashicons dashicons-arrow-down-alt"></span></a>
 						<a class="dz-remove evf-remove-file" href="javascript:undefined;" title="Remove" data-dz-remove="" data-form-id="<?php echo absint( $form_id ); ?>" data-field-name="<?php echo esc_attr( $key ); ?>"></a>
@@ -1290,7 +1378,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 
 		// Try remote URL as last resort
 		if ( filter_var( $file_path, FILTER_VALIDATE_URL ) ) {
-			$response = wp_remote_head( $file_path );
+			$response = wp_safe_remote_head( $file_path );
 			if ( ! is_wp_error( $response ) && isset( $response['headers']['content-length'] ) ) {
 				return (int) $response['headers']['content-length'];
 			}
@@ -1412,7 +1500,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 			foreach ( $field_submit['old_files'] as $file ) {
 				$decoded = json_decode( $file, true );
 
-				if ( ! is_array( $decoded ) || empty( $decoded['value'] ) || ! is_string( $decoded['value'] ) ) {
+				if ( ! FormHelper::is_valid_file_key( $this->form_id, $this->field_id, $decoded ) ) {
 					continue;
 				}
 
@@ -1422,6 +1510,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 					continue;
 				}
 
+				unset( $decoded['key'] );
 				$decoded['value']     = esc_url_raw( $decoded['value'] );
 				$validated_old_data[] = $decoded;
 			}
@@ -1491,7 +1580,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	 */
 	protected function generate_file_info( $file ) {
 		$dir              = $this->get_form_files_dir();
-		$file['tmp_path'] = trailingslashit( $this->get_tmp_dir() ) . sanitize_file_name( $file['file'] );
+		$file['tmp_path'] = evf_get_upload_tmp_file_path( $file['file'] );
 		$file['type']     = 'application/octet-stream';
 		if ( is_file( $file['tmp_path'] ) ) {
 			$filetype     = wp_check_filetype( $file['tmp_path'] );
@@ -1510,7 +1599,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 
 		$file['file_name_new'] = apply_filters(
 			'everest_forms_modify_file_name',
-			sprintf('%s-%s.%s', $file_base, wp_hash($dir['path'] . $this->form_data['id'] . $this->field_id), strtolower($file_ext)),
+			sprintf('%s-%s.%s', $file_base, wp_hash(wp_rand() . microtime() . $dir['path'] . $this->form_data['id'] . $this->field_id), strtolower($file_ext)),
 			$file_base,
 			$file_ext
 		);
