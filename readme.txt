@@ -359,6 +359,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * Fix 		  - Improved security of file uploads.
 * Fix 		  - Improved security of date/time field initialization.
 * Enhance 	  - Live Preview with demo forms on the wordpress.org plugin page.
+
 = 3.6.6 - 27-11-2026 =
 * Tweak - Updated ThemeGrill SDK to version 1.0.6.
 
