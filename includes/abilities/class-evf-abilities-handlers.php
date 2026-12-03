@@ -15,6 +15,16 @@ defined( 'ABSPATH' ) || exit;
  */
 class EVF_Abilities_Handlers {
 
+	/**
+	 * Most entries one bulk call may trash or delete.
+	 */
+	const BULK_LIMIT = 50;
+
+	/**
+	 * Entry statuses left out of real submission counts.
+	 */
+	const NOT_COUNTED = "'trash','spam','draft'";
+
 	/* ------------------------------------------------------------------
 	 * Permission helpers
 	 *
@@ -131,32 +141,53 @@ class EVF_Abilities_Handlers {
 	 * @return array
 	 */
 	public static function list_forms( $input ) {
-		$limit  = isset( $input['limit'] ) ? (int) $input['limit'] : 50;
-		$status = isset( $input['status'] ) ? (string) $input['status'] : 'publish';
+		global $wpdb;
+		$limit    = isset( $input['limit'] ) ? min( 200, max( 1, (int) $input['limit'] ) ) : 50;
+		$offset   = isset( $input['offset'] ) ? max( 0, (int) $input['offset'] ) : 0;
+		$status   = isset( $input['status'] ) ? (string) $input['status'] : 'any';
+		$statuses = array(
+			'any' => array( 'publish', 'inactive', 'draft' ),
+			'all' => array( 'publish', 'inactive', 'draft', 'trash' ),
+		);
 
 		$query_args = array(
 			'post_type'      => 'everest_form',
+			'post_status'    => isset( $statuses[ $status ] ) ? $statuses[ $status ] : $status,
 			'posts_per_page' => $limit,
+			'offset'         => $offset,
 			'orderby'        => 'date',
 			'order'          => 'DESC',
 		);
-		if ( 'any' !== $status ) {
-			$query_args['post_status'] = $status;
-		} else {
-			$query_args['post_status'] = array( 'publish', 'draft', 'trash' );
+
+		if ( ! empty( $input['search'] ) ) {
+			$query_args['s']              = sanitize_text_field( (string) $input['search'] );
+			$query_args['search_columns'] = array( 'post_title' );
 		}
 
 		if ( ! current_user_can( 'everest_forms_view_others_forms' ) && ! current_user_can( 'manage_everest_forms' ) ) {
 			$query_args['author'] = get_current_user_id();
 		}
 
-		$forms = get_posts( $query_args );
-		$out   = array();
+		$forms  = get_posts( $query_args );
+		$counts = array();
+
+		if ( $forms ) {
+			$ids  = wp_list_pluck( $forms, 'ID' );
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT form_id, COUNT(*) AS cnt FROM {$wpdb->prefix}evf_entries WHERE form_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND status NOT IN (' . self::NOT_COUNTED . ') GROUP BY form_id', $ids ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.NotPrepared -- One placeholder per form id and a fixed list of statuses.
+
+			foreach ( (array) $rows as $row ) {
+				$counts[ (int) $row->form_id ] = (int) $row->cnt;
+			}
+		}
+
+		$out = array();
 		foreach ( $forms as $form ) {
 			$out[] = array(
 				'id'      => (int) $form->ID,
 				'title'   => $form->post_title,
 				'status'  => $form->post_status,
+				'active'  => 'publish' === $form->post_status,
+				'entries' => isset( $counts[ $form->ID ] ) ? $counts[ $form->ID ] : 0,
 				'created' => $form->post_date_gmt,
 			);
 		}
@@ -564,8 +595,9 @@ class EVF_Abilities_Handlers {
 	public static function update_form_status( $input ) {
 		$form_id = (int) $input['form_id'];
 		$status  = isset( $input['status'] ) ? sanitize_key( (string) $input['status'] ) : '';
-		if ( ! in_array( $status, array( 'publish', 'draft', 'trash' ), true ) ) {
-			return new WP_Error( 'evf_invalid_status', 'Status must be one of: publish, draft, trash.', array( 'status' => 400 ) );
+		$status  = 'draft' === $status ? 'inactive' : $status;
+		if ( ! in_array( $status, array( 'publish', 'inactive', 'trash' ), true ) ) {
+			return new WP_Error( 'evf_invalid_status', 'Status must be one of: publish, inactive, trash.', array( 'status' => 400 ) );
 		}
 		$post = get_post( $form_id );
 		if ( ! $post || 'everest_form' !== $post->post_type ) {
@@ -574,10 +606,29 @@ class EVF_Abilities_Handlers {
 		if ( $post->post_status === $status ) {
 			return array( 'form_id' => $form_id, 'status' => $status, 'changed' => false );
 		}
+
+		if ( 'trash' === $status ) {
+			if ( ! wp_trash_post( $form_id ) ) {
+				return new WP_Error( 'evf_form_status_update_failed', 'The form could not be moved to the trash.', array( 'status' => 500 ) );
+			}
+			return array( 'form_id' => $form_id, 'status' => 'trash', 'changed' => true );
+		}
+
+		if ( 'trash' === $post->post_status ) {
+			wp_untrash_post( $form_id );
+		}
+
 		$result = wp_update_post( array( 'ID' => $form_id, 'post_status' => $status ), true );
 		if ( is_wp_error( $result ) ) {
 			return new WP_Error( 'evf_form_status_update_failed', $result->get_error_message(), array( 'status' => 500 ) );
 		}
+
+		$form_data = evf()->form->get( $form_id, array( 'content_only' => true ) );
+		if ( is_array( $form_data ) ) {
+			$form_data['form_enabled'] = 'publish' === $status ? 1 : 0;
+			evf()->form->update( $form_id, $form_data );
+		}
+
 		return array( 'form_id' => $form_id, 'status' => $status, 'changed' => true );
 	}
 
@@ -586,12 +637,15 @@ class EVF_Abilities_Handlers {
 	 * @return array|WP_Error
 	 */
 	public static function bulk_delete_entries( $input ) {
-		global $wpdb;
 		$ids       = isset( $input['entry_ids'] ) && is_array( $input['entry_ids'] ) ? array_values( array_unique( array_filter( array_map( 'intval', $input['entry_ids'] ) ) ) ) : array();
-		$permanent = array_key_exists( 'permanent', $input ) ? (bool) $input['permanent'] : true;
+		$permanent = ! empty( $input['permanent'] );
 
 		if ( empty( $ids ) ) {
 			return new WP_Error( 'evf_no_ids', 'Provide one or more entry_ids.', array( 'status' => 400 ) );
+		}
+
+		if ( count( $ids ) > self::BULK_LIMIT ) {
+			return new WP_Error( 'evf_too_many_ids', sprintf( 'Send at most %d entry_ids per call, then call again for the rest.', self::BULK_LIMIT ), array( 'status' => 400 ) );
 		}
 
 		$requested = count( $ids );
@@ -619,41 +673,29 @@ class EVF_Abilities_Handlers {
 			return new WP_Error( 'evf_forbidden', 'Permission denied for all provided entry_ids.', array( 'status' => 403 ) );
 		}
 
-		$deleted = 0;
+		$done    = 0;
 		$skipped = $unauthorized;
 
-		if ( ! $permanent ) {
-			// Single UPDATE for the soft-delete case — much cheaper than N round-trips.
-			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-			$query        = "UPDATE {$wpdb->prefix}evf_entries SET status = 'trash' WHERE entry_id IN ({$placeholders})";
-			$result       = $wpdb->query( $wpdb->prepare( $query, $ids ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-			if ( false === $result ) {
-				return new WP_Error( 'evf_bulk_trash_failed', 'Bulk trash failed.', array( 'status' => 500 ) );
-			}
-			return array(
-				'trashed'    => (int) $result,
-				'requested'  => $requested,
-				'skipped'    => $skipped,
-				'permanent'  => false,
-			);
-		}
-
 		foreach ( $ids as $entry_id ) {
-			$d = $wpdb->delete( $wpdb->prefix . 'evf_entries', array( 'entry_id' => $entry_id ), array( '%d' ) );
-			if ( false === $d || 0 === (int) $d ) {
+			$result = $permanent ? evf_delete_entry( $entry_id ) : evf_trash_entry( $entry_id );
+
+			if ( ! $result ) {
 				$skipped[] = $entry_id;
 				continue;
 			}
-			$wpdb->delete( $wpdb->prefix . 'evf_entrymeta', array( 'entry_id' => $entry_id ), array( '%d' ) );
-			do_action( 'everest_forms_delete_entry', $entry_id );
-			$deleted++;
+
+			if ( $permanent ) {
+				do_action( 'everest_forms_delete_entry', $entry_id );
+			}
+
+			++$done;
 		}
 
 		return array(
-			'deleted'   => $deleted,
-			'requested' => $requested,
-			'skipped'   => $skipped,
-			'permanent' => true,
+			( $permanent ? 'deleted' : 'trashed' ) => $done,
+			'requested'                            => $requested,
+			'skipped'                              => $skipped,
+			'permanent'                            => $permanent,
 		);
 	}
 
@@ -790,29 +832,25 @@ class EVF_Abilities_Handlers {
 	public static function delete_entry( $input ) {
 		global $wpdb;
 		$entry_id  = (int) $input['entry_id'];
-		$permanent = array_key_exists( 'permanent', $input ) ? (bool) $input['permanent'] : true;
+		$permanent = ! empty( $input['permanent'] );
+		$form_id   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT form_id FROM {$wpdb->prefix}evf_entries WHERE entry_id = %d", $entry_id ) );
+
+		if ( ! $form_id ) {
+			return new WP_Error( 'evf_entry_not_found', 'Entry not found.', array( 'status' => 404 ) );
+		}
 
 		if ( ! $permanent ) {
-			$updated = $wpdb->update(
-				$wpdb->prefix . 'evf_entries',
-				array( 'status' => 'trash' ),
-				array( 'entry_id' => $entry_id ),
-				array( '%s' ),
-				array( '%d' )
-			);
-			if ( false === $updated ) {
+			if ( false === evf_trash_entry( $entry_id ) ) {
 				return new WP_Error( 'evf_entry_trash_failed', 'Entry could not be moved to trash.', array( 'status' => 500 ) );
 			}
-			return array( 'trashed' => true, 'entry_id' => $entry_id );
+			return array( 'trashed' => true, 'entry_id' => $entry_id, 'permanent' => false );
 		}
 
-		$deleted = $wpdb->delete( $wpdb->prefix . 'evf_entries', array( 'entry_id' => $entry_id ), array( '%d' ) );
-		if ( false === $deleted || 0 === (int) $deleted ) {
-			return new WP_Error( 'evf_entry_delete_failed', 'Entry could not be deleted (not found or DB error).', array( 'status' => 404 ) );
+		if ( ! evf_delete_entry( $entry_id, $form_id ) ) {
+			return new WP_Error( 'evf_entry_delete_failed', 'Entry could not be deleted.', array( 'status' => 500 ) );
 		}
-		$wpdb->delete( $wpdb->prefix . 'evf_entrymeta', array( 'entry_id' => $entry_id ), array( '%d' ) );
 		do_action( 'everest_forms_delete_entry', $entry_id );
-		return array( 'deleted' => true, 'entry_id' => $entry_id );
+		return array( 'deleted' => true, 'entry_id' => $entry_id, 'permanent' => true );
 	}
 
 	/**
@@ -900,9 +938,11 @@ class EVF_Abilities_Handlers {
 			$where = '';
 		}
 
-		$total    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} {$where}" );
-		$unread   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} {$where} " . ( '' === $where ? 'WHERE' : 'AND' ) . " viewed = 0 AND status <> 'trash'" );
-		$starred  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} {$where} " . ( '' === $where ? 'WHERE' : 'AND' ) . " starred = 1 AND status <> 'trash'" );
+		$counted = ( '' === $where ? 'WHERE' : 'AND' ) . ' status NOT IN (' . self::NOT_COUNTED . ')';
+		$total   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} {$where}" );
+		$active  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} {$where} {$counted}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
+		$unread  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} {$where} {$counted} AND viewed = 0" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
+		$starred = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} {$where} {$counted} AND starred = 1" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
 
 		$by_status = array();
 		foreach ( array( 'publish', 'approved', 'denied', 'pending', 'spam', 'trash' ) as $st ) {
@@ -913,11 +953,12 @@ class EVF_Abilities_Handlers {
 		}
 
 		return array(
-			'form_id'   => $form_id,
-			'total'     => $total,
-			'unread'    => $unread,
-			'starred'   => $starred,
-			'by_status' => $by_status,
+			'form_id'      => $form_id,
+			'active_total' => $active,
+			'total'        => $total,
+			'unread'       => $unread,
+			'starred'      => $starred,
+			'by_status'    => $by_status,
 		);
 	}
 
@@ -943,68 +984,10 @@ class EVF_Abilities_Handlers {
 			return new WP_Error( 'evf_form_forbidden', 'Not allowed to create entries for this form.', array( 'status' => 403 ) );
 		}
 
-		// Decode the form config so we can:
-		// (a) translate caller-friendly meta-key inputs into EVF's rich $fields
-		//     shape ({ field_id => { id, name, value, type, meta_key } }) that
-		//     upstream listeners (slot booking, email notifications, Zapier,
-		//     etc.) require, and
-		// (b) hand the same $form_data array to listeners.
-		$form_data = array();
-		if ( is_string( $post->post_content ) ) {
-			$decoded = json_decode( $post->post_content, true );
-			if ( is_array( $decoded ) ) {
-				$form_data = $decoded;
-			}
-		}
-		$form_fields_config = isset( $form_data['form_fields'] ) && is_array( $form_data['form_fields'] ) ? $form_data['form_fields'] : array();
-
-		// Build a meta-key → field-config index so the caller can refer to
-		// fields by either their generated meta-key ("email_4") or their
-		// human label ("Email") and we figure out the right field-id.
-		$by_meta_key = array();
-		$by_label    = array();
-		foreach ( $form_fields_config as $fid => $fcfg ) {
-			if ( ! is_array( $fcfg ) ) {
-				continue;
-			}
-			if ( isset( $fcfg['meta-key'] ) ) {
-				$by_meta_key[ (string) $fcfg['meta-key'] ] = $fid;
-			}
-			if ( isset( $fcfg['label'] ) ) {
-				$by_label[ strtolower( (string) $fcfg['label'] ) ] = $fid;
-			}
-		}
-
-		// Build EVF-shaped $fields ({ field_id => array(...) }) plus a meta-key
-		// map ({ meta_key => string-value }) for the entry row's `fields` blob.
-		$rich_fields = array();
-		$meta_map    = array();
-		foreach ( $input_flds as $key => $value ) {
-			$lookup = (string) $key;
-			$fid    = isset( $by_meta_key[ $lookup ] ) ? $by_meta_key[ $lookup ] : ( isset( $by_label[ strtolower( $lookup ) ] ) ? $by_label[ strtolower( $lookup ) ] : null );
-
-			$str_val = is_scalar( $value ) ? (string) $value : wp_json_encode( $value );
-
-			if ( null !== $fid && isset( $form_fields_config[ $fid ] ) ) {
-				$fcfg                  = $form_fields_config[ $fid ];
-				$meta_key              = isset( $fcfg['meta-key'] ) ? (string) $fcfg['meta-key'] : sanitize_key( $lookup );
-				$rich_fields[ $fid ]   = array(
-					'id'       => $fid,
-					'name'     => isset( $fcfg['label'] ) ? (string) $fcfg['label'] : '',
-					'value'    => $str_val,
-					'value_raw'=> $str_val,
-					'type'     => isset( $fcfg['type'] ) ? (string) $fcfg['type'] : '',
-					'meta_key' => $meta_key,
-				);
-				$meta_map[ $meta_key ] = $str_val;
-			} else {
-				// Caller passed a key that doesn't match any field. Persist
-				// the meta row but skip the rich-field hook payload entry
-				// (so downstream listeners that index by field_id don't trip).
-				$meta_key             = sanitize_key( $lookup );
-				$meta_map[ $meta_key ] = $str_val;
-			}
-		}
+		$form_data   = self::form_data( $form_id );
+		$resolved    = self::resolve_fields( $form_data, $input_flds );
+		$rich_fields = $resolved['rich'];
+		$meta_map    = array_merge( $resolved['meta'], $resolved['unknown'] );
 
 		// EVF stores the rich field shape ({ field_id: {meta_key, value, ...} })
 		// in `evf_entries.fields` as JSON. evf_get_entry($id, true) decodes that
@@ -1075,28 +1058,113 @@ class EVF_Abilities_Handlers {
 			return new WP_Error( 'evf_no_fields', 'No fields provided.', array( 'status' => 400 ) );
 		}
 
-		$exists = (int) $wpdb->get_var( $wpdb->prepare( "SELECT entry_id FROM {$wpdb->prefix}evf_entries WHERE entry_id = %d", $entry_id ) );
-		if ( ! $exists ) {
+		$entry = $wpdb->get_row( $wpdb->prepare( "SELECT entry_id, form_id, fields FROM {$wpdb->prefix}evf_entries WHERE entry_id = %d", $entry_id ) );
+		if ( ! $entry ) {
 			return new WP_Error( 'evf_entry_not_found', 'Entry not found.', array( 'status' => 404 ) );
 		}
 
-		$meta_table = $wpdb->prefix . 'evf_entrymeta';
-		$changed    = array();
-		foreach ( $fields as $field_id => $value ) {
-			$meta_key   = sanitize_key( (string) $field_id );
-			$meta_value = is_scalar( $value ) ? (string) $value : wp_json_encode( $value );
-
-			$existing = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$meta_table} WHERE entry_id = %d AND meta_key = %s", $entry_id, $meta_key ) );
-			if ( $existing ) {
-				$wpdb->update( $meta_table, array( 'meta_value' => $meta_value ), array( 'meta_id' => (int) $existing ), array( '%s' ), array( '%d' ) );
-			} else {
-				$wpdb->insert( $meta_table, array( 'entry_id' => $entry_id, 'meta_key' => $meta_key, 'meta_value' => $meta_value ), array( '%d', '%s', '%s' ) );
-			}
-			$changed[ $meta_key ] = $meta_value;
+		$resolved = self::resolve_fields( self::form_data( (int) $entry->form_id ), $fields );
+		if ( empty( $resolved['rich'] ) ) {
+			return new WP_Error( 'evf_unknown_fields', 'None of the given keys is a field of this form. Use a field id, meta key or label from get-form.', array( 'status' => 400 ) );
 		}
 
-		do_action( 'everest_forms_update_entry_fields', $entry_id, $changed );
-		return array( 'entry_id' => $entry_id, 'updated_fields' => $changed );
+		$stored     = json_decode( (string) $entry->fields, true );
+		$stored     = is_array( $stored ) ? $stored : array();
+		$meta_table = $wpdb->prefix . 'evf_entrymeta';
+
+		foreach ( $resolved['rich'] as $fid => $rich ) {
+			if ( isset( $stored[ $fid ] ) && is_array( $stored[ $fid ] ) ) {
+				$stored[ $fid ]['value']     = $rich['value'];
+				$stored[ $fid ]['value_raw'] = $rich['value_raw'];
+			} else {
+				$stored[ $fid ] = $rich;
+			}
+
+			$existing = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$meta_table} WHERE entry_id = %d AND meta_key = %s", $entry_id, $rich['meta_key'] ) );
+			if ( $existing ) {
+				$wpdb->update( $meta_table, array( 'meta_value' => $rich['value'] ), array( 'meta_id' => (int) $existing ), array( '%s' ), array( '%d' ) );
+			} else {
+				$wpdb->insert( $meta_table, array( 'entry_id' => $entry_id, 'meta_key' => $rich['meta_key'], 'meta_value' => $rich['value'] ), array( '%d', '%s', '%s' ) );
+			}
+		}
+
+		$wpdb->update( $wpdb->prefix . 'evf_entries', array( 'fields' => wp_json_encode( $stored ) ), array( 'entry_id' => $entry_id ), array( '%s' ), array( '%d' ) );
+		wp_cache_delete( $entry_id, 'evf-entry' );
+		wp_cache_delete( $entry_id, 'evf-entrymeta' );
+
+		do_action( 'everest_forms_update_entry_fields', $entry_id, $resolved['meta'] );
+		return array(
+			'entry_id'       => $entry_id,
+			'updated_fields' => $resolved['meta'],
+			'ignored'        => array_keys( $resolved['unknown'] ),
+		);
+	}
+
+	/**
+	 * Decode a form's builder data.
+	 *
+	 * @param int $form_id Form ID.
+	 * @return array Empty when the form is missing or unreadable.
+	 */
+	private static function form_data( $form_id ) {
+		$post = get_post( $form_id );
+		$data = $post && 'everest_form' === $post->post_type ? json_decode( (string) $post->post_content, true ) : null;
+
+		return is_array( $data ) ? $data : array();
+	}
+
+	/**
+	 * Match the keys an AI app sent to the form's fields, by field id, meta key or label, and build the rich field
+	 * shape EVF stores for an entry.
+	 *
+	 * @param array $form_data Form builder data.
+	 * @param array $input     Values keyed by field id, meta key or label.
+	 * @return array rich (by field id), meta (by meta key) and unknown (keys that match no field, by sanitized key).
+	 */
+	private static function resolve_fields( $form_data, $input ) {
+		$config   = isset( $form_data['form_fields'] ) && is_array( $form_data['form_fields'] ) ? $form_data['form_fields'] : array();
+		$by_meta  = array();
+		$by_label = array();
+		$result   = array(
+			'rich'    => array(),
+			'meta'    => array(),
+			'unknown' => array(),
+		);
+
+		foreach ( $config as $fid => $field ) {
+			if ( isset( $field['meta-key'] ) ) {
+				$by_meta[ (string) $field['meta-key'] ] = $fid;
+			}
+			if ( isset( $field['label'] ) ) {
+				$by_label[ strtolower( (string) $field['label'] ) ] = $fid;
+			}
+		}
+
+		foreach ( $input as $key => $value ) {
+			$key   = (string) $key;
+			$value = is_scalar( $value ) ? (string) $value : wp_json_encode( $value );
+			$fid   = isset( $config[ $key ] ) ? $key : ( isset( $by_meta[ $key ] ) ? $by_meta[ $key ] : ( isset( $by_label[ strtolower( $key ) ] ) ? $by_label[ strtolower( $key ) ] : null ) );
+
+			if ( null === $fid || ! is_array( $config[ $fid ] ) ) {
+				$result['unknown'][ sanitize_key( $key ) ] = $value;
+				continue;
+			}
+
+			$field    = $config[ $fid ];
+			$meta_key = isset( $field['meta-key'] ) ? (string) $field['meta-key'] : sanitize_key( $key );
+
+			$result['rich'][ $fid ]      = array(
+				'id'        => $fid,
+				'name'      => isset( $field['label'] ) ? (string) $field['label'] : '',
+				'value'     => $value,
+				'value_raw' => $value,
+				'type'      => isset( $field['type'] ) ? (string) $field['type'] : '',
+				'meta_key'  => $meta_key,
+			);
+			$result['meta'][ $meta_key ] = $value;
+		}
+
+		return $result;
 	}
 
 	/* ------------------------------------------------------------------
@@ -1116,12 +1184,14 @@ class EVF_Abilities_Handlers {
 		$table = $wpdb->prefix . 'evf_entries';
 		$scope = ( 0 === $form_id ) && self::needs_own_entries_scope();
 
-		$forms_scope = $scope ? $wpdb->prepare( ' AND post_author = %d', get_current_user_id() ) : '';
-		$total_forms = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'everest_form' AND post_status = 'publish'{$forms_scope}" );
+		$forms_scope    = $scope ? $wpdb->prepare( ' AND post_author = %d', get_current_user_id() ) : '';
+		$total_forms    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'everest_form' AND post_status = 'publish'{$forms_scope}" );
+		$inactive_forms = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'everest_form' AND post_status = 'inactive'{$forms_scope}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The author scope is built with prepare().
+		$counted        = ' AND status NOT IN (' . self::NOT_COUNTED . ')';
 
 		if ( $form_id > 0 ) {
-			$total_entries   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE form_id = %d", $form_id ) );
-			$recent_entries  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE form_id = %d AND date_created >= %s", $form_id, $since ) );
+			$total_entries   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE form_id = %d{$counted}", $form_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
+			$recent_entries  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE form_id = %d AND date_created >= %s{$counted}", $form_id, $since ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
 			$top_forms       = array();
 		} else {
 			// form_id=0 means "site-wide"; restrict to the caller's own forms
@@ -1133,12 +1203,12 @@ class EVF_Abilities_Handlers {
 				)
 				: '';
 
-			$total_entries  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE 1=1{$entries_scope}" );
-			$recent_entries = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE date_created >= %s", $since ) . $entries_scope );
+			$total_entries  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE 1=1{$entries_scope}{$counted}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
+			$recent_entries = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE date_created >= %s", $since ) . $entries_scope . $counted ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
 
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT form_id, COUNT(*) AS cnt FROM {$table} WHERE date_created >= %s{$entries_scope} GROUP BY form_id ORDER BY cnt DESC LIMIT 5",
+					"SELECT form_id, COUNT(*) AS cnt FROM {$table} WHERE date_created >= %s{$entries_scope}{$counted} GROUP BY form_id ORDER BY cnt DESC LIMIT 5", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
 					$since
 				)
 			);
@@ -1156,6 +1226,7 @@ class EVF_Abilities_Handlers {
 		return array(
 			'window_days'    => $days,
 			'total_forms'    => $total_forms,
+			'inactive_forms' => $inactive_forms,
 			'total_entries'  => $total_entries,
 			'recent_entries' => $recent_entries,
 			'top_forms'      => $top_forms,

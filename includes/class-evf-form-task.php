@@ -87,6 +87,8 @@ class EVF_Form_Task {
 		 */
 		add_action( 'before_delete_post', array( $this, 'delete_entry_files_before_form_delete' ), 10, 1 );
 		add_action( 'everest_forms_before_delete_entries', array( $this, 'delete_entry_files' ), 10, 1 );
+		add_action( 'everest_forms_after_delete_entries', 'evf_release_booked_slot', 10, 2 );
+		add_action( 'deleted_post', 'evf_delete_form_entries', 10, 2 );
 	}
 
 	/**

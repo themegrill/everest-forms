@@ -18,7 +18,6 @@ class EVF_Admin_Forms {
 	 */
 	public function __construct() {
 		add_action( 'admin_init', array( $this, 'actions' ) );
-		add_action( 'deleted_post', array( $this, 'delete_entries' ) );
 		add_filter( 'wp_untrash_post_status', array( $this, 'untrash_form_status' ), 10, 2 );
 		add_action( 'trashed_post', array( $this, 'remove_post_from_import_tracker' ), 10, 2 );
 	}
@@ -177,17 +176,7 @@ class EVF_Admin_Forms {
 	 * @param int $postid Post ID.
 	 */
 	public function delete_entries( $postid ) {
-		global $wpdb;
-
-		$entries = evf_get_entries_ids( $postid );
-
-		// Delete entry.
-		if ( ! empty( $entries ) ) {
-			foreach ( $entries as $entry_id ) {
-				$wpdb->delete( $wpdb->prefix . 'evf_entries', array( 'entry_id' => $entry_id ), array( '%d' ) );
-				$wpdb->delete( $wpdb->prefix . 'evf_entrymeta', array( 'entry_id' => $entry_id ), array( '%d' ) );
-			}
-		}
+		evf_delete_form_entries( $postid );
 	}
 
 	/**

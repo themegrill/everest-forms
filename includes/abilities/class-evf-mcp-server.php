@@ -212,9 +212,9 @@ class EVF_MCP_Server {
 	protected static function tools_list() {
 		$tools = array();
 		foreach ( EVF_Abilities_Registry::instance()->all() as $id => $ability ) {
-			$meta        = self::ability_meta( $ability );
-			$bare        = self::tool_name_from_id( $id );
-			$destructive = EVF_Abilities::is_destructive( $bare );
+			$meta  = self::ability_meta( $ability );
+			$bare  = self::tool_name_from_id( $id );
+			$hints = EVF_Abilities::annotations( $bare );
 
 			// MCP "annotations" hint to the client (Claude Desktop, etc.) how
 			// a tool behaves so the UI can render an appropriate confirmation
@@ -226,14 +226,9 @@ class EVF_MCP_Server {
 			// Spec: https://modelcontextprotocol.io/specification/server/tools#tool-annotations
 			$annotations = array(
 				'title'           => isset( $meta['label'] ) && '' !== $meta['label'] ? $meta['label'] : ucwords( str_replace( '-', ' ', $bare ) ),
-				'readOnlyHint'    => ! $destructive,
-				'destructiveHint' => $destructive,
-				// `idempotent` is true when calling the tool twice with the
-				// same args has no further effect. Read-only tools are
-				// idempotent by definition; for destructive ones we lean
-				// conservative and say no (better the client warns extra
-				// than warns too little).
-				'idempotentHint'  => ! $destructive,
+				'readOnlyHint'    => $hints['readonly'],
+				'destructiveHint' => $hints['destructive'],
+				'idempotentHint'  => $hints['idempotent'],
 				// `openWorldHint` = true means the tool reaches outside the
 				// host system (e.g., the public internet). Most EVF
 				// abilities act only on the local DB — false. The

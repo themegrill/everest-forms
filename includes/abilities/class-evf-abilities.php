@@ -32,29 +32,41 @@ class EVF_Abilities {
 	 * @var string[]
 	 */
 	const DESTRUCTIVE = array(
-		'create-form',
 		'update-form',
 		'delete-form',
-		'duplicate-form',
-		'update-form-status',
-		'activate-addon',
-		'create-entry',
 		'update-entry-fields',
-		'update-entry-status',
 		'delete-entry',
 		'bulk-delete-entries',
-		'set-entry-starred',
-		'set-entry-viewed',
 	);
 
 	/**
-	 * Whether a bare ability name (e.g. "delete-form") mutates site state.
+	 * Whether a bare ability name (e.g. "delete-form") deletes or overwrites data.
 	 *
 	 * @param string $name Bare ability name.
 	 * @return bool
 	 */
 	public static function is_destructive( $name ) {
 		return in_array( (string) $name, self::DESTRUCTIVE, true );
+	}
+
+	/**
+	 * Behaviour hints of an ability for AI apps: whether it only reads, whether it can delete or overwrite data, and
+	 * whether running it twice with the same input has no further effect.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $name Bare ability name.
+	 * @return array readonly, destructive and idempotent.
+	 */
+	public static function annotations( $name ) {
+		$abilities = EVF_AI_Access::abilities();
+		$readonly  = isset( $abilities[ $name ] ) && 'read' === $abilities[ $name ][1];
+
+		return array(
+			'readonly'    => $readonly,
+			'destructive' => ! $readonly && self::is_destructive( $name ),
+			'idempotent'  => $readonly || in_array( $name, array( 'update-form-status', 'update-entry-fields', 'update-entry-status', 'set-entry-starred', 'set-entry-viewed', 'activate-addon' ), true ),
+		);
 	}
 
 	/**
@@ -146,8 +158,7 @@ class EVF_Abilities {
 		}
 
 		foreach ( EVF_AI_Access::filter_definitions( self::ability_definitions() ) as $def ) {
-			$args        = $def['args'];
-			$destructive = self::is_destructive( $def['name'] );
+			$args = $def['args'];
 
 			if ( ! isset( $args['category'] ) ) {
 				$args['category'] = self::CATEGORY;
@@ -159,11 +170,7 @@ class EVF_Abilities {
 			$meta['show_in_rest'] = true;
 			$meta['annotations']  = wp_parse_args(
 				isset( $meta['annotations'] ) && is_array( $meta['annotations'] ) ? $meta['annotations'] : array(),
-				array(
-					'readonly'    => ! $destructive,
-					'destructive' => $destructive,
-					'idempotent'  => ! $destructive,
-				)
+				self::annotations( $def['name'] )
 			);
 			$meta['mcp']          = array( 'public' => true );
 			$args['meta'] = $meta;
@@ -190,12 +197,18 @@ class EVF_Abilities {
 				'name' => 'list-forms',
 				'args' => array(
 					'label'               => __( 'List forms', 'everest-forms' ),
-					'description'         => __( 'List Everest Forms forms with id, title and status.', 'everest-forms' ),
+					'description'         => __( 'List Everest Forms forms with id, title, status and how many entries each has (trash, spam and drafts left out). By default lists active, inactive and draft forms; use status to narrow it, or "all" to include trashed forms. Use search to find forms by title and offset to page.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'properties' => array(
 							'limit'  => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 50 ),
-							'status' => array( 'type' => 'string', 'enum' => array( 'any', 'publish', 'draft', 'trash' ), 'default' => 'publish' ),
+							'offset' => array(
+								'type'    => 'integer',
+								'minimum' => 0,
+								'default' => 0,
+							),
+							'search' => array( 'type' => 'string' ),
+							'status' => array( 'type' => 'string', 'enum' => array( 'any', 'publish', 'inactive', 'draft', 'trash', 'all' ), 'default' => 'any' ),
 						),
 					),
 					'output_schema'       => array( 'type' => 'array' ),
@@ -317,13 +330,13 @@ class EVF_Abilities {
 				'name' => 'update-form-status',
 				'args' => array(
 					'label'               => __( 'Update form status', 'everest-forms' ),
-					'description'         => __( 'Change a form\'s WordPress post_status (publish/draft/trash). Useful for archiving forms or restoring trashed ones without deleting them.', 'everest-forms' ),
+					'description'         => __( 'Change a form\'s status: publish (active, accepts submissions), inactive (the Active toggle off), or trash. "draft" is treated as inactive. Useful for switching a form on or off, archiving it, or restoring a trashed one without deleting it.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'form_id', 'status' ),
 						'properties' => array(
 							'form_id' => array( 'type' => 'integer', 'minimum' => 1 ),
-							'status'  => array( 'type' => 'string', 'enum' => array( 'publish', 'draft', 'trash' ) ),
+							'status'  => array( 'type' => 'string', 'enum' => array( 'publish', 'inactive', 'draft', 'trash' ) ),
 						),
 					),
 					'output_schema'       => array( 'type' => 'object' ),
@@ -335,16 +348,17 @@ class EVF_Abilities {
 				'name' => 'bulk-delete-entries',
 				'args' => array(
 					'label'               => __( 'Bulk delete entries', 'everest-forms' ),
-					'description'         => __( 'Delete multiple entries in one call by their ids. By default permanent; set permanent=false to move them to trash. Returns counts of deleted and skipped entries.', 'everest-forms' ),
+					'description'         => __( 'Move up to 50 entries to the trash in one call by their ids. Set permanent=true only when the user asks to delete them for good: that cannot be undone and also removes their uploaded files. Returns counts of trashed or deleted and skipped entries.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'entry_ids' ),
 						'properties' => array(
 							'entry_ids' => array(
-								'type'  => 'array',
-								'items' => array( 'type' => 'integer', 'minimum' => 1 ),
+								'type'     => 'array',
+								'items'    => array( 'type' => 'integer', 'minimum' => 1 ),
+								'maxItems' => EVF_Abilities_Handlers::BULK_LIMIT,
 							),
-							'permanent' => array( 'type' => 'boolean', 'default' => true ),
+							'permanent' => array( 'type' => 'boolean', 'default' => false ),
 						),
 					),
 					'output_schema'       => array( 'type' => 'object' ),
@@ -485,13 +499,13 @@ class EVF_Abilities {
 				'name' => 'delete-entry',
 				'args' => array(
 					'label'               => __( 'Delete entry', 'everest-forms' ),
-					'description'         => __( 'Delete a form entry. By default permanent; set permanent=false to move it to trash instead.', 'everest-forms' ),
+					'description'         => __( 'Move a form entry to the trash, where it can be restored. Set permanent=true only when the user asks to delete it for good: that cannot be undone and also removes its uploaded files.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'entry_id' ),
 						'properties' => array(
 							'entry_id'  => array( 'type' => 'integer', 'minimum' => 1 ),
-							'permanent' => array( 'type' => 'boolean', 'default' => true ),
+							'permanent' => array( 'type' => 'boolean', 'default' => false ),
 						),
 					),
 					'output_schema'       => array( 'type' => 'object' ),
@@ -557,7 +571,7 @@ class EVF_Abilities {
 				'name' => 'count-entries',
 				'args' => array(
 					'label'               => __( 'Count entries', 'everest-forms' ),
-					'description'         => __( 'Counts of entries broken down by status (total, unread, starred, approved, denied, pending, spam, trash) for a form or site-wide.', 'everest-forms' ),
+					'description'         => __( 'Counts of entries for a form or site-wide. active_total is the real number of submissions (trash, spam and drafts left out); total counts every row. Also unread, starred and a breakdown by status (publish, approved, denied, pending, spam, trash).', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'properties' => array(
@@ -573,7 +587,7 @@ class EVF_Abilities {
 				'name' => 'create-entry',
 				'args' => array(
 					'label'               => __( 'Create entry', 'everest-forms' ),
-					'description'         => __( 'Create a new entry for a form. Pass fields as an object keyed by field id.', 'everest-forms' ),
+					'description'         => __( 'Create a new entry for a form. Pass fields as an object keyed by field id, meta key or field label.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'form_id', 'fields' ),
@@ -592,7 +606,7 @@ class EVF_Abilities {
 				'name' => 'update-entry-fields',
 				'args' => array(
 					'label'               => __( 'Update entry field values', 'everest-forms' ),
-					'description'         => __( 'Update one or more field values on an existing entry. Pass fields as an object keyed by field id.', 'everest-forms' ),
+					'description'         => __( 'Update one or more field values on an existing entry. Pass fields as an object keyed by field id, meta key or field label. Keys that match no field of the form are ignored and listed in the reply.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'entry_id', 'fields' ),
@@ -610,7 +624,7 @@ class EVF_Abilities {
 				'name' => 'analytics-summary',
 				'args' => array(
 					'label'               => __( 'Analytics summary', 'everest-forms' ),
-					'description'         => __( 'Summary stats: total forms, total entries, entries in last N days, top forms by submissions.', 'everest-forms' ),
+					'description'         => __( 'Summary stats: active and inactive forms, total entries, entries in the last N days and the top forms by submissions. Entry counts leave out trash, spam and drafts.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'properties' => array(
