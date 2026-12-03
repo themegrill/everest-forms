@@ -47,6 +47,17 @@ class EVF_Abilities_Handlers {
 		return current_user_can( 'activate_plugins' );
 	}
 
+	/**
+	 * Whether the user can read the payment settings: those who manage the settings, and the AI user.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return bool
+	 */
+	public static function can_view_payment_settings() {
+		return current_user_can( 'manage_everest_forms' ) || current_user_can( 'everest_forms_view_payment_settings' );
+	}
+
 	public static function can_view_form( $input ) {
 		$form_id = isset( $input['form_id'] ) ? (int) $input['form_id'] : 0;
 		return current_user_can( 'everest_forms_view_form', $form_id ) || current_user_can( 'manage_everest_forms' );
@@ -1149,6 +1160,58 @@ class EVF_Abilities_Handlers {
 			'recent_entries' => $recent_entries,
 			'top_forms'      => $top_forms,
 			'scope_form_id'  => $form_id,
+		);
+	}
+
+	/**
+	 * The currency and each payment gateway's settings. Secrets only say whether they are set.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array
+	 */
+	public static function get_payment_settings() {
+		$gateways = array();
+
+		foreach ( (array) apply_filters( 'everest_forms_payment_settings', array() ) as $group ) {
+			foreach ( isset( $group['items'] ) ? (array) $group['items'] : array() as $item ) {
+				$fields = array();
+
+				foreach ( isset( $item['fields'] ) ? (array) $item['fields'] : array() as $field ) {
+					if ( empty( $field['id'] ) || ! is_string( $field['id'] ) ) {
+						continue;
+					}
+
+					$value  = get_option( $field['id'], isset( $field['default'] ) ? $field['default'] : '' );
+					$label  = isset( $field['title'] ) ? wp_strip_all_tags( (string) $field['title'] ) : '';
+					$secret = ( isset( $field['type'] ) && 'password' === $field['type'] ) || 1 === preg_match( '/secret|token|password|_key$/', $field['id'] );
+
+					$fields[] = $secret
+						? array(
+							'id'     => $field['id'],
+							'label'  => $label,
+							'secret' => true,
+							'set'    => ! empty( $value ),
+						)
+						: array(
+							'id'    => $field['id'],
+							'label' => $label,
+							'value' => $value,
+						);
+				}
+
+				if ( $fields ) {
+					$gateways[] = array(
+						'gateway' => isset( $item['title'] ) ? wp_strip_all_tags( (string) $item['title'] ) : '',
+						'fields'  => $fields,
+					);
+				}
+			}
+		}
+
+		return array(
+			'currency' => get_option( 'everest_forms_currency', 'USD' ),
+			'gateways' => $gateways,
 		);
 	}
 }

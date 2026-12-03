@@ -41,28 +41,29 @@ class EVF_AI_Access {
 	 */
 	public static function abilities() {
 		return array(
-			'list-forms'          => array( 'forms', 'read' ),
-			'get-form'            => array( 'forms', 'read' ),
-			'create-form'         => array( 'forms', 'write' ),
-			'duplicate-form'      => array( 'forms', 'write' ),
-			'update-form'         => array( 'forms', 'write' ),
-			'update-form-status'  => array( 'forms', 'write' ),
-			'delete-form'         => array( 'forms', 'write' ),
-			'list-entries'        => array( 'entries', 'read' ),
-			'get-entry'           => array( 'entries', 'read' ),
-			'count-entries'       => array( 'entries', 'read' ),
-			'create-entry'        => array( 'entries', 'write' ),
-			'update-entry-fields' => array( 'entries', 'write' ),
-			'update-entry-status' => array( 'entries', 'write' ),
-			'set-entry-starred'   => array( 'entries', 'write' ),
-			'set-entry-viewed'    => array( 'entries', 'write' ),
-			'delete-entry'        => array( 'entries', 'write' ),
-			'bulk-delete-entries' => array( 'entries', 'write' ),
-			'list-field-types'    => array( 'fields', 'read' ),
-			'describe-field-type' => array( 'fields', 'read' ),
-			'list-addons'         => array( 'fields', 'read' ),
-			'activate-addon'      => array( 'fields', 'write' ),
-			'analytics-summary'   => array( 'analytics', 'read' ),
+			'list-forms'           => array( 'forms', 'read' ),
+			'get-form'             => array( 'forms', 'read' ),
+			'create-form'          => array( 'forms', 'write' ),
+			'duplicate-form'       => array( 'forms', 'write' ),
+			'update-form'          => array( 'forms', 'write' ),
+			'update-form-status'   => array( 'forms', 'write' ),
+			'delete-form'          => array( 'forms', 'write' ),
+			'list-entries'         => array( 'entries', 'read' ),
+			'get-entry'            => array( 'entries', 'read' ),
+			'count-entries'        => array( 'entries', 'read' ),
+			'create-entry'         => array( 'entries', 'write' ),
+			'update-entry-fields'  => array( 'entries', 'write' ),
+			'update-entry-status'  => array( 'entries', 'write' ),
+			'set-entry-starred'    => array( 'entries', 'write' ),
+			'set-entry-viewed'     => array( 'entries', 'write' ),
+			'delete-entry'         => array( 'entries', 'write' ),
+			'bulk-delete-entries'  => array( 'entries', 'write' ),
+			'list-field-types'     => array( 'fields', 'read' ),
+			'describe-field-type'  => array( 'fields', 'read' ),
+			'list-addons'          => array( 'fields', 'read' ),
+			'activate-addon'       => array( 'fields', 'write' ),
+			'analytics-summary'    => array( 'analytics', 'read' ),
+			'get-payment-settings' => array( 'payments', 'read' ),
 		);
 	}
 
@@ -109,11 +110,23 @@ class EVF_AI_Access {
 			'entries'   => __( 'Entries', 'everest-forms' ),
 			'fields'    => __( 'Field types and add-ons', 'everest-forms' ),
 			'analytics' => __( 'Analytics', 'everest-forms' ),
+			'payments'  => __( 'Payment settings (read only)', 'everest-forms' ),
 		);
 	}
 
 	/**
-	 * Areas AI apps can use. Every area until the list is saved.
+	 * Areas used until the list is saved. Payment settings wait until the site owner chooses them.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return string[]
+	 */
+	public static function default_areas() {
+		return array_values( array_diff( array_keys( self::areas() ), array( 'payments' ) ) );
+	}
+
+	/**
+	 * Areas AI apps can use.
 	 *
 	 * @since 3.6.8
 	 *
@@ -122,7 +135,7 @@ class EVF_AI_Access {
 	public static function enabled_areas() {
 		$saved = get_option( self::AREAS_OPTION, null );
 
-		return is_array( $saved ) ? self::sanitize_areas( $saved ) : array_keys( self::areas() );
+		return is_array( $saved ) ? self::sanitize_areas( $saved ) : self::default_areas();
 	}
 
 	/**
@@ -205,7 +218,7 @@ class EVF_AI_Access {
 				'type'     => 'multiselect',
 				'class'    => 'evf-enhanced-select',
 				'css'      => 'min-width: 350px;',
-				'default'  => array_keys( self::areas() ),
+				'default'  => self::default_areas(),
 				'options'  => self::areas(),
 				'desc_tip' => true,
 			),
@@ -257,7 +270,7 @@ class EVF_AI_Access {
 
 		wp_enqueue_style( 'evf-ai-integration', evf()->plugin_url() . '/assets/css/ai-integration.css', array(), EVF_VERSION );
 		wp_style_add_data( 'evf-ai-integration', 'rtl', 'replace' );
-		wp_enqueue_script( 'evf-ai-integration', evf()->plugin_url() . '/assets/js/admin/ai-integration' . $suffix . '.js', array( 'jquery' ), EVF_VERSION, true );
+		wp_enqueue_script( 'evf-ai-integration', evf()->plugin_url() . '/assets/js/admin/ai-integration' . $suffix . '.js', array( 'jquery', 'jquery-confirm', 'everest-forms-admin' ), EVF_VERSION, true );
 		wp_localize_script( 'evf-ai-integration', 'evfAiIntegration', EVF_AI_Connect::script_data() );
 	}
 }

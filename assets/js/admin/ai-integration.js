@@ -6,6 +6,8 @@
 	var apps = cfg.apps || {};
 	var current = "claude";
 	var generated = null;
+	var manualOpen = false;
+	var pane = 0;
 
 	function post(action, data) {
 		return $.post(cfg.ajaxUrl, $.extend({ action: action, security: cfg.nonce }, data || {}));
@@ -15,8 +17,23 @@
 		return response && response.data && response.data.message ? response.data.message : i18n.failed;
 	}
 
-	function notice(text) {
-		$("#evf-ai-result").text(text || "").prop("hidden", !text);
+	function toast(text, type) {
+		if (window.evfShowToast) {
+			window.evfShowToast(text, type);
+		}
+	}
+
+	function ask(options, onYes) {
+		$.confirm({
+			title: options.title || false,
+			content: $("<p>").text(options.text).prop("outerHTML"),
+			icon: options.danger ? "dashicons dashicons-warning" : "dashicons dashicons-info",
+			type: options.danger ? "red" : "blue",
+			buttons: {
+				confirm: { text: options.ok, btnClass: options.danger ? "btn-red" : "btn-confirm", keys: ["enter"], action: onYes },
+				cancel: { text: i18n.cancel }
+			}
+		});
 	}
 
 	function switchOn() {
@@ -121,33 +138,54 @@
 		paint();
 	}
 
-	function drawPrompts(app, data) {
+	function showPane(index) {
+		pane = index;
+		$("#evf-ai-out-tabs").children().each(function (i) {
+			$(this).toggleClass("is-active", i === index).attr("aria-selected", i === index ? "true" : "false");
+		});
+		$("#evf-ai-prompts").children().each(function (i) {
+			$(this).prop("hidden", i !== index);
+		});
+		$("#evf-ai-manual").prop("hidden", index !== $("#evf-ai-prompts").children().length);
+	}
+
+	function drawOutput() {
+		var app = apps[current];
+		var items = generated ? app.snippets : [];
+		var tabs = $("#evf-ai-out-tabs").empty();
 		var holder = $("#evf-ai-prompts").empty();
 
-		if (!data) {
-			holder.append($('<div class="evf-ai-prompt">').append($("<pre>").attr("data-empty", holder.data("empty"))));
-			return;
-		}
+		items.concat([{ label: i18n.manual }]).forEach(function (item, index) {
+			$('<button type="button" role="tab" class="evf-ai-out__tab">').text(item.label || app.label).attr("data-pane", index).appendTo(tabs);
 
-		app.snippets.forEach(function (item) {
-			var box = $('<div class="evf-ai-prompt">');
-
-			if (item.label) {
-				box.addClass("evf-ai-prompt--titled").append($('<p class="evf-ai-prompt__label">').text(item.label).append(item.tag ? $('<span class="evf-ai-prompt__tag">').text(item.tag) : ""));
+			if (!item.key) {
+				return;
 			}
 
-			if (item.hint) {
-				box.append($('<p class="evf-ai-prompt__hint">').text(item.hint));
-			}
-
-			box.append(
-				$('<div class="evf-ai-prompt__code">').append(
-					$("<pre>").text(data.snippets[item.key]),
-					$('<button type="button" class="evf-ai-iconbtn evf-ai-copy-prompt">').attr({ title: i18n.copy, "aria-label": i18n.copy }).html(cfg.copyIcon)
+			holder.append(
+				$('<div class="evf-ai-prompt">').append(
+					item.hint ? $('<p class="evf-ai-prompt__hint">').text(item.hint) : "",
+					$('<div class="evf-ai-prompt__code">').append(
+						$("<pre>").text(generated.snippets[item.key]),
+						$('<button type="button" class="evf-ai-iconbtn evf-ai-copy-prompt">').attr({ title: i18n.copy, "aria-label": i18n.copy }).html(cfg.copyIcon)
+					)
 				)
 			);
-			holder.append(box);
 		});
+
+		$("#evf-ai-out").prop("hidden", !generated && !manualOpen);
+		$("#evf-ai-once").prop("hidden", !generated);
+		$("#evf-ai-manual-toggle").attr("aria-expanded", manualOpen ? "true" : "false");
+		showPane(manualOpen ? items.length : Math.min(pane, items.length));
+	}
+
+	function forget() {
+		generated = null;
+		manualOpen = false;
+		pane = 0;
+		$("#evf-ai-m-pass").text("-");
+		$("#evf-ai-copy-pass").prop("hidden", true).removeData("password");
+		drawOutput();
 	}
 
 	function selectApp(key) {
@@ -165,28 +203,19 @@
 		});
 		$("#evf-ai-panel-title").text(i18n.title.replace("%s", app.label));
 		$("#evf-ai-panel-intro").text(app.intro);
-		$("#evf-ai-consent").prop("checked", false);
-		$("#evf-ai-create").prop("disabled", true);
-		notice("");
-
-		if (generated) {
-			showResult(generated);
-			return;
-		}
-
-		drawPrompts(app, null);
-		$("#evf-ai-copy-pass, #evf-ai-once").prop("hidden", true);
-		$("#evf-ai-m-user, #evf-ai-m-pass").text("-");
+		pane = 0;
+		drawOutput();
 	}
 
 	function showResult(data) {
 		generated = data;
-		drawPrompts(apps[current], data);
-		$("#evf-ai-copy-pass, #evf-ai-once").prop("hidden", false);
+		manualOpen = false;
+		pane = 0;
 		$("#evf-ai-m-user").text(data.login);
 		$("#evf-ai-m-pass").text(data.password);
 		$("#evf-ai-m-endpoint").text(data.endpoint);
-		$("#evf-ai-copy-pass").data("password", data.password.replace(/\s+/g, ""));
+		$("#evf-ai-copy-pass").prop("hidden", false).data("password", data.password.replace(/\s+/g, ""));
+		drawOutput();
 	}
 
 	function setPop(open) {
@@ -208,7 +237,7 @@
 		}
 
 		if (data.consent) {
-			$("#evf-ai-consent-text").html(data.consent);
+			cfg.consent = data.consent;
 		}
 	}
 
@@ -229,19 +258,21 @@
 			selectApp($(this).data("app"));
 		});
 
-		$(document).on("change", "#evf-ai-consent", function () {
-			$("#evf-ai-create").prop("disabled", !this.checked);
-		});
-
 		$(document).on("click", "#evf-ai-manual-toggle", function () {
-			var button = $(this);
-			var manual = $("#evf-ai-manual").prop("hidden");
-
-			$("#evf-ai-manual").prop("hidden", !manual);
-			$("#evf-ai-prompts").prop("hidden", manual);
-			button.data("label", button.data("label") || button.text());
-			button.text(manual ? button.data("alt") : button.data("label"));
+			manualOpen = !manualOpen;
+			pane = 0;
+			drawOutput();
 		});
+
+		$(document).on("click", ".evf-ai-out__tab", function () {
+			var index = parseInt($(this).attr("data-pane"), 10);
+
+			manualOpen = index === $("#evf-ai-prompts").children().length;
+			$("#evf-ai-manual-toggle").attr("aria-expanded", manualOpen ? "true" : "false");
+			showPane(index);
+		});
+
+		$(document).on("click", "#evf-ai-out-close", forget);
 
 		$(document).on("click", ".evf-ai-copy-prompt", function () {
 			copyText($(this).siblings("pre").text(), this);
@@ -302,91 +333,84 @@
 		});
 
 		$(document).on("click", "#evf-ai-create", function () {
-			var button = $(this).prop("disabled", true).addClass("evf-ai-busy");
+			var button = $(this);
 
-			notice("");
+			ask({ title: i18n.generateTitle, text: cfg.consent, ok: i18n.generate }, function () {
+				button.prop("disabled", true).addClass("evf-ai-busy");
 
-			post("evf_ai_connect_create", { app: apps[current].label })
-				.done(function (response) {
-					if (response.success) {
-						showResult(response.data);
-						applyState(response.data);
-					} else {
-						notice(message(response));
-					}
-				})
-				.fail(function (xhr) {
-					notice(message(xhr.responseJSON));
-				})
-				.always(function () {
-					button.removeClass("evf-ai-busy");
-					$("#evf-ai-consent").prop("checked", false);
-				});
+				post("evf_ai_connect_create", { app: apps[current].label })
+					.done(function (response) {
+						if (response.success) {
+							showResult(response.data);
+							applyState(response.data);
+						} else {
+							toast(message(response), "error");
+						}
+					})
+					.fail(function (xhr) {
+						toast(message(xhr.responseJSON), "error");
+					})
+					.always(function () {
+						button.prop("disabled", false).removeClass("evf-ai-busy");
+					});
+			});
 		});
 
 		$(document).on("click", ".evf-ai-remove-one, #evf-ai-revoke", function () {
-			var one = $(this).hasClass("evf-ai-remove-one");
+			var link = $(this);
+			var one = link.hasClass("evf-ai-remove-one");
 
-			if (!window.confirm(one ? i18n.confirmOne : i18n.confirmAll)) {
-				return;
-			}
+			ask({ text: one ? i18n.confirmOne : i18n.confirmAll, ok: one ? i18n.remove : i18n.removeAll, danger: true }, function () {
+				link.prop("disabled", true).addClass("evf-ai-busy");
 
-			var link = $(this).prop("disabled", true).addClass("evf-ai-busy");
-
-			post(one ? "evf_ai_connect_remove" : "evf_ai_connect_revoke", one ? { uuid: link.data("uuid") } : {})
-				.done(function (response) {
-					if (response.success) {
-						applyState(response.data);
-						generated = null;
-						selectApp(current);
-						notice(i18n.removed);
-					} else {
-						notice(message(response));
-					}
-				})
-				.fail(function (xhr) {
-					notice(message(xhr.responseJSON));
-				})
-				.always(function () {
-					link.prop("disabled", false).removeClass("evf-ai-busy");
-				});
+				post(one ? "evf_ai_connect_remove" : "evf_ai_connect_revoke", one ? { uuid: link.data("uuid") } : {})
+					.done(function (response) {
+						if (response.success) {
+							applyState(response.data);
+							forget();
+							toast(i18n.removed, "success");
+						} else {
+							toast(message(response), "error");
+						}
+					})
+					.fail(function (xhr) {
+						toast(message(xhr.responseJSON), "error");
+					})
+					.always(function () {
+						link.prop("disabled", false).removeClass("evf-ai-busy");
+					});
+			});
 		});
 
 		$(document).on("click", '.evf-ai-fix[data-do="install"], .evf-ai-fix[data-do="activate"]', function () {
 			var button = $(this);
-
-			if (!window.confirm("activate" === button.data("do") ? i18n.confirmActivate : i18n.confirmInstall)) {
-				return;
-			}
-
 			var row = button.closest("li");
 
-			button.prop("disabled", true).addClass("evf-ai-busy");
-			post("evf_ai_connect_adapter")
-				.done(function (response) {
-					if (response.success) {
-						window.location.reload();
-						return;
-					}
+			ask({ text: "activate" === button.data("do") ? i18n.confirmActivate : i18n.confirmInstall, ok: i18n["continue"] }, function () {
+				button.prop("disabled", true).addClass("evf-ai-busy");
+				post("evf_ai_connect_adapter")
+					.done(function (response) {
+						if (response.success) {
+							window.location.reload();
+							return;
+						}
 
-					row.find("em").text(message(response));
-				})
-				.fail(function (xhr) {
-					row.find("em").text(message(xhr.responseJSON));
-				})
-				.always(function () {
-					button.prop("disabled", false).removeClass("evf-ai-busy");
-				});
+						row.find("em").text(message(response));
+					})
+					.fail(function (xhr) {
+						row.find("em").text(message(xhr.responseJSON));
+					})
+					.always(function () {
+						button.prop("disabled", false).removeClass("evf-ai-busy");
+					});
+			});
 		});
 
 		$(document).on("click", '.evf-ai-fix[data-do="connect"]', function () {
 			setPop(false);
 			$(document).trigger("evf-ai-show-connect");
-
-			var target = $("#evf-ai-create").prop("disabled") ? $("#evf-ai-consent") : $("#evf-ai-create");
-
-			target[0].scrollIntoView({ block: "center" });
-			target.trigger("focus");
+			$("#evf-ai-create")[0].scrollIntoView({ block: "center" });
+			$("#evf-ai-create").trigger("focus");
 		});
 	});
 })(jQuery);

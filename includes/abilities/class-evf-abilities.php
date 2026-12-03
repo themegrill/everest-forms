@@ -623,6 +623,17 @@ class EVF_Abilities {
 					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_entries_scope' ),
 				),
 			),
+			array(
+				'name' => 'get-payment-settings',
+				'args' => array(
+					'label'               => __( 'Get payment settings', 'everest-forms' ),
+					'description'         => __( 'Read the payment currency and each payment gateway\'s settings, such as test mode. Secret keys are never shown, only whether they are set. Payment settings can only be changed on the settings screen.', 'everest-forms' ),
+					'input_schema'        => array( 'type' => 'object' ),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'get_payment_settings' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_payment_settings' ),
+				),
+			),
 		);
 	}
 

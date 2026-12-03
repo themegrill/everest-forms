@@ -121,7 +121,10 @@ class EVF_AI_Connect {
 		}
 
 		$capabilities = EVF_Install::get_core_capabilities();
-		$granted      = array( 'read' => true );
+		$granted      = array(
+			'read'                                => true,
+			'everest_forms_view_payment_settings' => true,
+		);
 
 		foreach ( array_merge( $capabilities['forms'], $capabilities['entries'] ) as $capability ) {
 			$granted[ $capability ] = true;
@@ -250,7 +253,7 @@ class EVF_AI_Connect {
 				),
 				$json
 			),
-			'claude'  => 'claude mcp add --transport http --scope user ' . $name . ' "' . $endpoint . '" --header "Authorization: Basic ' . $code . '"',
+			'claude'  => 'claude mcp remove --scope user ' . $name . "\n" . 'claude mcp add --transport http --scope user ' . $name . ' "' . $endpoint . '" --header "Authorization: Basic ' . $code . '"',
 			'cursor'  => wp_json_encode(
 				array(
 					'mcpServers' => array(
@@ -278,36 +281,52 @@ class EVF_AI_Connect {
 		return array(
 			'claude' => array(
 				'label'    => 'Claude',
-				'intro'    => __( 'Pick the one you use. The same password works for Claude Code and Claude Desktop.', 'everest-forms' ),
+				'intro'    => __( 'One password works for Claude Code and Claude Desktop.', 'everest-forms' ),
 				'snippets' => array(
 					array(
 						'key'   => 'claude',
 						'label' => 'Claude Code',
-						'tag'   => __( 'Terminal', 'everest-forms' ),
-						'hint'  => __( 'Paste this command into your terminal. It saves the connection for every folder.', 'everest-forms' ),
+						'hint'  => __( 'Run these in your terminal, then start a new Claude Code session.', 'everest-forms' ),
 					),
 					array(
 						'key'   => 'desktop',
 						'label' => 'Claude Desktop',
-						'tag'   => __( 'Desktop app', 'everest-forms' ),
 						'hint'  => __( 'Add this to claude_desktop_config.json (Settings, Developer, Edit Config), then restart Claude Desktop. It needs Node.js installed.', 'everest-forms' ),
 					),
 				),
 			),
 			'codex'  => array(
 				'label'    => 'Codex',
-				'intro'    => __( 'Add this to ~/.codex/config.toml, then restart Codex.', 'everest-forms' ),
-				'snippets' => array( array( 'key' => 'codex' ) ),
+				'intro'    => __( 'Generate a password, then add it to the Codex config.', 'everest-forms' ),
+				'snippets' => array(
+					array(
+						'key'   => 'codex',
+						'label' => 'config.toml',
+						'hint'  => __( 'Add this to ~/.codex/config.toml, then restart Codex.', 'everest-forms' ),
+					),
+				),
 			),
 			'cursor' => array(
 				'label'    => 'Cursor',
-				'intro'    => __( 'Add this to ~/.cursor/mcp.json, or to Settings, MCP, then reload Cursor.', 'everest-forms' ),
-				'snippets' => array( array( 'key' => 'cursor' ) ),
+				'intro'    => __( 'Generate a password, then add it to the Cursor config.', 'everest-forms' ),
+				'snippets' => array(
+					array(
+						'key'   => 'cursor',
+						'label' => 'mcp.json',
+						'hint'  => __( 'Add this to ~/.cursor/mcp.json, or to Settings, MCP, then reload Cursor.', 'everest-forms' ),
+					),
+				),
 			),
 			'other'  => array(
 				'label'    => __( 'Other', 'everest-forms' ),
-				'intro'    => __( 'Paste this into any AI app that can add an MCP server. It asks the app to set itself up.', 'everest-forms' ),
-				'snippets' => array( array( 'key' => 'prompt' ) ),
+				'intro'    => __( 'For any other AI app that can add an MCP server.', 'everest-forms' ),
+				'snippets' => array(
+					array(
+						'key'   => 'prompt',
+						'label' => __( 'Prompt', 'everest-forms' ),
+						'hint'  => __( 'Paste this into the app. It asks the app to set itself up.', 'everest-forms' ),
+					),
+				),
 			),
 		);
 	}
@@ -544,16 +563,16 @@ class EVF_AI_Connect {
 	}
 
 	/**
-	 * The words next to the agreement box. Once the AI user exists, only a new password is made.
+	 * The words in the Generate confirmation. Once the AI user exists, only a new password is made.
 	 *
 	 * @return string
 	 */
 	private static function consent_text() {
 		if ( self::ai_user() ) {
-			return __( 'I understand that clicking <strong>Generate</strong> will create a new application password for the existing AI user.', 'everest-forms' );
+			return __( 'This creates a new application password for the AI user. It is shown once, so copy it right away.', 'everest-forms' );
 		}
 
-		return __( 'I understand that clicking <strong>Generate</strong> will create a user and an application password for this site, just for the AI. The user can only work with forms and entries.', 'everest-forms' );
+		return __( 'This creates a user just for the AI, limited to forms and entries, and an application password for it. The password is shown once, so copy it right away.', 'everest-forms' );
 	}
 
 	/**
@@ -564,33 +583,38 @@ class EVF_AI_Connect {
 	private static function connections_html() {
 		$user  = self::ai_user();
 		$items = self::passwords();
+		$head  = '<div class="evf-ai-conn__head"><h4>' . esc_html__( 'Passwords', 'everest-forms' ) . '</h4>';
 
 		if ( ! $user ) {
-			return '<p class="evf-ai-conn__empty">' . esc_html__( 'No passwords generated yet.', 'everest-forms' ) . '</p>';
+			return $head . '</div><p class="evf-ai-conn__empty">' . esc_html__( 'No passwords generated yet.', 'everest-forms' ) . '</p>';
 		}
 
 		$login = '<a class="evf-ai-conn__user" href="' . esc_url( get_edit_user_link( $user->ID ) ) . '">' . esc_html( $user->user_login ) . '</a>';
 
 		if ( ! $items ) {
 			/* translators: %s: login of the AI user. */
-			return '<p class="evf-ai-conn__empty">' . sprintf( esc_html__( 'No passwords generated yet. The AI user %s is ready.', 'everest-forms' ), $login ) . '</p>';
+			return $head . '</div><p class="evf-ai-conn__empty">' . sprintf( esc_html__( 'No passwords generated yet. The AI user %s is ready.', 'everest-forms' ), $login ) . '</p>';
 		}
 
-		/* translators: %s: login of the AI user. */
-		$html = '<p class="evf-ai-conn__lead">' . sprintf( esc_html__( 'These passwords sign in as the AI user %s.', 'everest-forms' ), $login ) . '</p><ul class="evf-ai-conn">';
+		$html = $head . '<span class="evf-ai-conn__count">' . count( $items ) . '</span>'
+			/* translators: %s: login of the AI user. */
+			. '<span class="evf-ai-conn__as">' . sprintf( esc_html__( 'signed in as %s', 'everest-forms' ), $login ) . '</span>'
+			. '<button type="button" class="evf-ai-link evf-ai-link--danger" id="evf-ai-revoke">' . esc_html__( 'Remove all', 'everest-forms' ) . '</button></div><ul class="evf-ai-conn">';
 
 		foreach ( $items as $item ) {
 			$used = empty( $item['last_used'] )
-				? __( 'Never used.', 'everest-forms' )
+				? __( 'Never used', 'everest-forms' )
 				/* translators: %s: how long ago, such as 2 hours. */
-				: sprintf( __( 'Last used %s ago.', 'everest-forms' ), human_time_diff( (int) $item['last_used'] ) );
+				: sprintf( __( 'Last used %s ago', 'everest-forms' ), human_time_diff( (int) $item['last_used'] ) );
 			/* translators: 1: how long ago the password was made, 2: when it was last used. */
-			$meta  = sprintf( __( 'Added %1$s ago. %2$s', 'everest-forms' ), human_time_diff( (int) $item['created'] ), $used );
-			$html .= '<li><span><strong>' . esc_html( $item['name'] ) . '</strong><em>' . esc_html( $meta ) . '</em></span>'
-				. '<button type="button" class="evf-ai-link evf-ai-remove-one" data-uuid="' . esc_attr( $item['uuid'] ) . '">' . esc_html__( 'Remove', 'everest-forms' ) . '</button></li>';
+			$meta = sprintf( __( 'Added %1$s ago · %2$s', 'everest-forms' ), human_time_diff( (int) $item['created'] ), $used );
+			/* translators: %s: name of the password. */
+			$label = sprintf( __( 'Remove %s', 'everest-forms' ), $item['name'] );
+			$html .= '<li><strong>' . esc_html( $item['name'] ) . '</strong><span>' . esc_html( $meta ) . '</span>'
+				. '<button type="button" class="evf-ai-iconbtn evf-ai-remove-one" data-uuid="' . esc_attr( $item['uuid'] ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '">' . self::icon( 'trash' ) . '</button></li>';
 		}
 
-		return $html . '</ul><p class="evf-ai-conn__remove"><button type="button" class="evf-ai-link" id="evf-ai-revoke">' . esc_html__( 'Remove all AI passwords', 'everest-forms' ) . '</button></p>';
+		return $html . '</ul>';
 	}
 
 	/**
@@ -601,6 +625,23 @@ class EVF_AI_Connect {
 	private static function copy_icon() {
 		return '<svg class="evf-ai-iconbtn__copy" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
 			. '<svg class="evf-ai-iconbtn__done" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+	}
+
+	/**
+	 * A small fixed icon.
+	 *
+	 * @param string $name One of trash, warning, close or shuffle.
+	 * @return string Fixed markup.
+	 */
+	private static function icon( $name ) {
+		$shapes = array(
+			'trash'   => '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+			'warning' => '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+			'close'   => '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+			'shuffle' => '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
+		);
+
+		return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $shapes[ $name ] . '</svg>';
 	}
 
 	/**
@@ -619,12 +660,20 @@ class EVF_AI_Connect {
 			'apps'     => self::apps(),
 			'asks'     => self::prompts(),
 			'copyIcon' => self::copy_icon(),
+			'consent'  => self::consent_text(),
 			'i18n'     => array(
 				'tabAbilities'    => __( 'AI Abilities', 'everest-forms' ),
 				'tabConnect'      => __( 'Connect MCP', 'everest-forms' ),
 				'needsOn'         => __( 'Turn on Enable AI Abilities first.', 'everest-forms' ),
 				/* translators: %s: name of the AI app. */
 				'title'           => __( 'Connect %s through MCP', 'everest-forms' ),
+				'manual'          => __( 'Manual setup', 'everest-forms' ),
+				'generateTitle'   => __( 'Generate a password?', 'everest-forms' ),
+				'generate'        => __( 'Generate', 'everest-forms' ),
+				'remove'          => __( 'Remove', 'everest-forms' ),
+				'removeAll'       => __( 'Remove all', 'everest-forms' ),
+				'continue'        => __( 'Continue', 'everest-forms' ),
+				'cancel'          => __( 'Cancel', 'everest-forms' ),
 				'copy'            => __( 'Copy', 'everest-forms' ),
 				'copied'          => __( 'Copied', 'everest-forms' ),
 				'failed'          => __( 'Something went wrong. Try again.', 'everest-forms' ),
@@ -655,6 +704,7 @@ class EVF_AI_Connect {
 		$checks  = self::checks();
 		$summary = self::checks_summary( $checks );
 		$asks    = self::prompts();
+		$user    = self::ai_user();
 		?>
 		<div class="evf-ai-ready" id="evf-ai-ready">
 			<button type="button" class="evf-ai-ready__status <?php echo $summary['ok'] ? 'is-ok' : 'is-bad'; ?>" id="evf-ai-ready-status" aria-haspopup="true" aria-expanded="false" aria-controls="evf-ai-ready-pop"><?php echo esc_html( $summary['text'] ); ?></button>
@@ -665,48 +715,51 @@ class EVF_AI_Connect {
 		</div>
 
 		<div class="everest-forms-card evf-ai-connect" id="evf-ai-connect">
-			<div class="evf-ai-apps" role="tablist">
-				<?php foreach ( self::apps() as $key => $app ) : ?>
-					<button type="button" role="tab" class="evf-ai-apps__tab<?php echo 'claude' === $key ? ' is-active' : ''; ?>" data-app="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $app['label'] ); ?></button>
-				<?php endforeach; ?>
-			</div>
-
-			<div class="evf-ai-panel">
-				<h4 id="evf-ai-panel-title"></h4>
-				<p id="evf-ai-panel-intro"></p>
-				<label class="evf-ai-consent">
-					<input type="checkbox" id="evf-ai-consent" />
-					<span id="evf-ai-consent-text"><?php echo wp_kses( self::consent_text(), array( 'strong' => array() ) ); ?></span>
-				</label>
-				<div class="evf-ai-panel__actions">
-					<button type="button" class="everest-forms-btn everest-forms-btn-primary" id="evf-ai-create" disabled><?php esc_html_e( 'Generate', 'everest-forms' ); ?></button>
-					<button type="button" class="evf-ai-link" id="evf-ai-manual-toggle" data-alt="<?php esc_attr_e( 'Back to the prompt', 'everest-forms' ); ?>"><?php esc_html_e( 'Prefer manual configuration?', 'everest-forms' ); ?></button>
+			<div class="evf-ai-box">
+				<div class="evf-ai-box__head">
+					<div class="evf-ai-box__title">
+						<h4 id="evf-ai-panel-title"></h4>
+						<p id="evf-ai-panel-intro"></p>
+					</div>
+					<div class="evf-ai-apps" role="tablist">
+						<?php foreach ( self::apps() as $key => $app ) : ?>
+							<button type="button" role="tab" class="evf-ai-apps__tab<?php echo 'claude' === $key ? ' is-active' : ''; ?>" data-app="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $app['label'] ); ?></button>
+						<?php endforeach; ?>
+					</div>
 				</div>
-				<p class="evf-ai-once" id="evf-ai-once" hidden><?php esc_html_e( 'The password is shown once. Copy it now and keep it private.', 'everest-forms' ); ?></p>
-				<p class="evf-ai-notice" id="evf-ai-result" role="status" hidden></p>
-				<div id="evf-ai-prompts" data-empty="<?php esc_attr_e( 'Your setup prompt will appear here after you generate it.', 'everest-forms' ); ?>"></div>
-				<dl class="evf-ai-manual" id="evf-ai-manual" hidden>
-					<dt><?php esc_html_e( 'Server address', 'everest-forms' ); ?></dt>
-					<dd><code id="evf-ai-m-endpoint"><?php echo esc_html( self::endpoint() ); ?></code></dd>
-					<dt><?php esc_html_e( 'User', 'everest-forms' ); ?></dt>
-					<dd><code id="evf-ai-m-user">-</code></dd>
-					<dt><?php esc_html_e( 'Application password', 'everest-forms' ); ?></dt>
-					<dd><code id="evf-ai-m-pass">-</code> <button type="button" class="evf-ai-iconbtn" id="evf-ai-copy-pass" aria-label="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>" hidden><?php echo self::copy_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button></dd>
-					<dt><?php esc_html_e( 'How it signs in', 'everest-forms' ); ?></dt>
-					<dd><?php esc_html_e( 'HTTP header Authorization: Basic, with the user and the application password.', 'everest-forms' ); ?></dd>
-				</dl>
+
+				<div class="evf-ai-box__actions">
+					<button type="button" class="everest-forms-btn everest-forms-btn-primary" id="evf-ai-create"><?php esc_html_e( 'Generate', 'everest-forms' ); ?></button>
+					<button type="button" class="evf-ai-link" id="evf-ai-manual-toggle" aria-controls="evf-ai-out"><?php esc_html_e( 'Manual setup', 'everest-forms' ); ?></button>
+				</div>
+
+				<div class="evf-ai-out" id="evf-ai-out" hidden>
+					<div class="evf-ai-out__head">
+						<div class="evf-ai-out__tabs" id="evf-ai-out-tabs" role="tablist"></div>
+						<span class="evf-ai-once" id="evf-ai-once" hidden><?php echo self::icon( 'warning' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?><?php esc_html_e( 'Shown once. Copy it now.', 'everest-forms' ); ?></span>
+						<button type="button" class="evf-ai-iconbtn" id="evf-ai-out-close" aria-label="<?php esc_attr_e( 'Close', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Close', 'everest-forms' ); ?>"><?php echo self::icon( 'close' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
+					</div>
+					<div id="evf-ai-prompts"></div>
+					<dl class="evf-ai-manual" id="evf-ai-manual" hidden>
+						<dt><?php esc_html_e( 'Server address', 'everest-forms' ); ?></dt>
+						<dd><code id="evf-ai-m-endpoint"><?php echo esc_html( self::endpoint() ); ?></code></dd>
+						<dt><?php esc_html_e( 'User', 'everest-forms' ); ?></dt>
+						<dd><code id="evf-ai-m-user"><?php echo esc_html( $user ? $user->user_login : '-' ); ?></code></dd>
+						<dt><?php esc_html_e( 'Application password', 'everest-forms' ); ?></dt>
+						<dd><code id="evf-ai-m-pass">-</code> <button type="button" class="evf-ai-iconbtn" id="evf-ai-copy-pass" aria-label="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>" hidden><?php echo self::copy_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button></dd>
+						<dt><?php esc_html_e( 'How it signs in', 'everest-forms' ); ?></dt>
+						<dd><?php esc_html_e( 'HTTP header Authorization: Basic, with the user and the application password.', 'everest-forms' ); ?></dd>
+					</dl>
+				</div>
 			</div>
 
-			<section class="evf-ai-active">
-				<h4><?php esc_html_e( 'Generated passwords', 'everest-forms' ); ?></h4>
-				<div id="evf-ai-connections"><?php echo self::connections_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in connections_html(). ?></div>
-			</section>
+			<section id="evf-ai-connections"><?php echo self::connections_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in connections_html(). ?></section>
 
 			<p class="evf-ai-try">
 				<span class="evf-ai-try__label"><?php esc_html_e( 'Try asking', 'everest-forms' ); ?></span>
 				<span class="evf-ai-try__text" id="evf-ai-ask-text"><?php echo esc_html( $asks[0] ); ?></span>
 				<span class="evf-ai-try__actions">
-					<button type="button" class="evf-ai-iconbtn" id="evf-ai-ask-next" aria-label="<?php esc_attr_e( 'Show a different question', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Show a different question', 'everest-forms' ); ?>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></button>
+					<button type="button" class="evf-ai-iconbtn" id="evf-ai-ask-next" aria-label="<?php esc_attr_e( 'Show a different question', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Show a different question', 'everest-forms' ); ?>"><?php echo self::icon( 'shuffle' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
 					<button type="button" class="evf-ai-iconbtn" id="evf-ai-ask-copy" aria-label="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>"><?php echo self::copy_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
 				</span>
 			</p>
