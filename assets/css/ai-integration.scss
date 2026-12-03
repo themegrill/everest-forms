@@ -6,8 +6,9 @@
 $evf-ai-primary: #7545bb;
 $evf-ai-primary-dark: #5b2f9e;
 $evf-ai-soft: #f4effb;
-$evf-ai-text: #222;
-$evf-ai-muted: #646a7a;
+$evf-ai-heading: #1e1e1e;
+$evf-ai-text: #383838;
+$evf-ai-muted: #646970;
 $evf-ai-border: #e1e1e1;
 $evf-ai-line: #f0f2f7;
 $evf-ai-ok: #2e7d32;
@@ -96,8 +97,8 @@ $evf-ai-bad: #c62828;
 		border: 1px solid $evf-ai-border;
 		border-radius: 999px;
 		background: #fff;
-		font-size: 13px;
-		font-weight: 600;
+		font-size: 14px;
+		font-weight: 500;
 		line-height: 1.4;
 		cursor: pointer;
 
@@ -187,13 +188,13 @@ $evf-ai-bad: #c62828;
 		align-items: baseline;
 		margin: 0;
 		padding: 4px 0;
-		font-size: 13px;
+		font-size: 14px;
 	}
 
 	em {
 		display: block;
 		color: $evf-ai-muted;
-		font-size: 12px;
+		font-size: 13px;
 		font-style: normal;
 	}
 
@@ -227,14 +228,14 @@ $evf-ai-bad: #c62828;
 
 .evf-ai-connect h4 {
 	margin: 0;
-	color: $evf-ai-text;
+	color: $evf-ai-heading;
 	font-size: 15px;
 	font-weight: 600;
 	line-height: 1.4;
 }
 
 .evf-ai-box {
-	padding: 16px 20px;
+	padding: 16px 18px;
 	border: 1px solid $evf-ai-border;
 	border-radius: 7px;
 	background: #fff;
@@ -245,24 +246,29 @@ $evf-ai-bad: #c62828;
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px 16px;
-		padding: 0 0 14px;
+		padding: 0 0 16px;
 		border-bottom: 1px solid $evf-ai-line;
 	}
 
 	&__title p {
 		margin: 2px 0 0;
 		color: $evf-ai-muted;
-		font-size: 13px;
+		font-size: 14px;
 	}
 
 	&__actions {
 		display: flex;
 		align-items: center;
 		gap: 16px;
-		padding: 14px 0 0;
+		padding: 16px 0 0;
 
 		.everest-forms-btn {
 			flex: none;
+			padding: 8px 16px;
+			border-radius: 4px;
+			font-size: 14px;
+			font-weight: 500;
+			line-height: 22px;
 			white-space: nowrap;
 		}
 
@@ -294,7 +300,7 @@ $evf-ai-bad: #c62828;
 	border-radius: 4px;
 	background: none;
 	color: $evf-ai-muted;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 500;
 	line-height: 1.4;
 	cursor: pointer;
@@ -311,7 +317,7 @@ $evf-ai-bad: #c62828;
 }
 
 .evf-ai-out {
-	margin: 14px 0 0;
+	margin: 16px 0 0;
 	border: 1px solid $evf-ai-border;
 	border-radius: 6px;
 
@@ -339,7 +345,7 @@ $evf-ai-bad: #c62828;
 	align-items: center;
 	gap: 6px;
 	color: #b45309;
-	font-size: 12px;
+	font-size: 13px;
 	white-space: nowrap;
 
 	&[hidden] {
@@ -353,7 +359,7 @@ $evf-ai-bad: #c62828;
 }
 
 .evf-ai-prompt {
-	padding: 12px 14px 14px;
+	padding: 14px 16px 16px;
 
 	&[hidden] {
 		display: none;
@@ -362,7 +368,7 @@ $evf-ai-bad: #c62828;
 	&__hint {
 		margin: 0 0 8px;
 		color: $evf-ai-muted;
-		font-size: 13px;
+		font-size: 14px;
 	}
 
 	&__code {
@@ -398,8 +404,8 @@ $evf-ai-bad: #c62828;
 	grid-template-columns: max-content 1fr;
 	gap: 8px 16px;
 	margin: 0;
-	padding: 12px 14px 14px;
-	font-size: 13px;
+	padding: 14px 16px 16px;
+	font-size: 14px;
 
 	&[hidden] {
 		display: none;
@@ -423,7 +429,7 @@ $evf-ai-bad: #c62828;
 		padding: 2px 6px;
 		border-radius: 3px;
 		background: #f6f7f7;
-		font-size: 12px;
+		font-size: 13px;
 	}
 }
 
@@ -433,7 +439,7 @@ $evf-ai-bad: #c62828;
 	border: 0;
 	background: none;
 	color: $evf-ai-primary;
-	font-size: 13px;
+	font-size: 14px;
 	cursor: pointer;
 
 	&:hover {
@@ -520,7 +526,7 @@ $evf-ai-bad: #c62828;
 }
 
 .evf-ai-conn {
-	max-height: 170px;
+	max-height: 177px;
 	margin: 0;
 	padding: 0;
 	overflow-y: auto;
@@ -533,9 +539,9 @@ $evf-ai-bad: #c62828;
 		align-items: center;
 		gap: 16px;
 		margin: 0;
-		padding: 7px 10px 7px 14px;
+		padding: 9px 12px 9px 18px;
 		border-bottom: 1px solid $evf-ai-line;
-		font-size: 13px;
+		font-size: 14px;
 
 		&:last-child {
 			border-bottom: 0;
@@ -546,14 +552,14 @@ $evf-ai-bad: #c62828;
 		flex: none;
 		min-width: 80px;
 		color: $evf-ai-text;
-		font-weight: 600;
+		font-weight: 500;
 	}
 
 	span {
 		flex: 1 1 auto;
 		min-width: 0;
 		color: $evf-ai-muted;
-		font-size: 12px;
+		font-size: 14px;
 	}
 
 	.evf-ai-iconbtn {
@@ -579,7 +585,7 @@ $evf-ai-bad: #c62828;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin: 0 0 10px;
+		margin: 0 0 12px;
 
 		.evf-ai-link--danger {
 			margin-left: auto;
@@ -599,7 +605,7 @@ $evf-ai-bad: #c62828;
 	&__empty {
 		margin: 0;
 		color: $evf-ai-muted;
-		font-size: 13px;
+		font-size: 14px;
 	}
 
 	&__user {
@@ -617,11 +623,11 @@ $evf-ai-bad: #c62828;
 	align-items: center;
 	gap: 12px;
 	margin: 0;
-	padding: 8px 10px 8px 14px;
+	padding: 10px 12px 10px 18px;
 	border-radius: 7px;
 	background: $evf-ai-soft;
 	color: $evf-ai-text;
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.5;
 
 	&__label {
