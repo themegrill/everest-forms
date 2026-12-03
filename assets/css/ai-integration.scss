@@ -1,6 +1,6 @@
 /**
  * ai-integration.scss
- * Advanced, AI Integration settings: the tabs and the Connect MCP card.
+ * AI Integration settings: the tabs, the abilities list and the Connect MCP card.
  */
 
 $evf-ai-primary: #7545bb;
@@ -662,6 +662,182 @@ $evf-ai-bad: #c62828;
 				background: #fff;
 			}
 		}
+	}
+}
+
+#everest_forms_ai_ability_areas + .select2-container .select2-selection--multiple {
+	height: auto;
+	min-height: 38px;
+
+	.select2-selection__rendered {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.select2-selection__choice {
+		margin: 0;
+	}
+
+	.select2-search__field {
+		height: 26px;
+		margin: 0;
+	}
+}
+
+.evf-ai-abilities-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 16px 0 auto;
+	padding: 7px 0;
+	border: 0;
+	background: none;
+	color: $evf-ai-primary;
+	font-size: 14px;
+	line-height: 20px;
+	cursor: pointer;
+
+	svg {
+		width: 16px;
+		height: 16px;
+	}
+
+	&:hover,
+	&:focus-visible {
+		color: $evf-ai-primary-dark;
+		text-decoration: underline;
+	}
+
+	#evf-ai-abilities-count {
+		padding: 0 7px;
+		border-radius: 999px;
+		background: $evf-ai-soft;
+		color: $evf-ai-primary-dark;
+		font-size: 12px;
+		line-height: 18px;
+	}
+
+	+ .evf-ai-ready {
+		margin-left: 0;
+	}
+}
+
+.evf-ai-list {
+	text-align: left;
+
+	&__note {
+		margin: 0 0 12px;
+		padding: 8px 12px;
+		border-radius: 4px;
+		background: #fffbeb;
+		color: #92400e;
+		font-size: 13px;
+		line-height: 20px;
+	}
+
+	&__area {
+		padding: 12px 0;
+
+		& + & {
+			border-top: 1px solid $evf-ai-line;
+		}
+
+		h4 {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			margin: 0;
+			color: $evf-ai-heading;
+			font-size: 14px;
+			font-weight: 600;
+			line-height: 22px;
+		}
+	}
+
+	&__desc {
+		margin: 2px 0 8px;
+		color: $evf-ai-muted;
+		font-size: 13px;
+		line-height: 20px;
+	}
+
+	&__off {
+		margin-left: auto;
+		color: $evf-ai-muted;
+		font-size: 12px;
+		font-weight: 500;
+	}
+
+	&__row {
+		display: flex;
+		gap: 10px;
+		margin-top: 6px;
+
+		> b {
+			flex: none;
+			width: 76px;
+			padding-top: 1px;
+			color: $evf-ai-text;
+			font-size: 12px;
+			font-weight: 500;
+			line-height: 20px;
+		}
+
+		> div {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 5px;
+		}
+	}
+
+	.evf-ai-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 0 7px;
+		border: 1px solid $evf-ai-border;
+		border-radius: 4px;
+		background: #f6f7f7;
+		color: $evf-ai-text;
+		font-size: 12px;
+		line-height: 20px;
+	}
+
+	.is-write .evf-ai-chip {
+		border-color: #e2d6f5;
+		background: $evf-ai-soft;
+		color: $evf-ai-primary-dark;
+
+		&.is-delete {
+			border-color: #f5c2c0;
+			background: #fef3f2;
+			color: #b42318;
+		}
+	}
+
+	.evf-ai-pro {
+		padding: 0 5px;
+		border-radius: 3px;
+		background: $evf-ai-primary;
+		color: #fff;
+		font-size: 10px;
+		font-weight: 600;
+		line-height: 16px;
+		letter-spacing: 0.3px;
+		text-transform: uppercase;
+	}
+
+	&.is-read-only .is-write .evf-ai-chip,
+	.is-off .evf-ai-chip {
+		border-style: dashed;
+		border-color: #c3c4c7;
+		background: transparent;
+		color: $evf-ai-muted;
+	}
+
+	.is-off h4 {
+		color: $evf-ai-muted;
 	}
 }
 

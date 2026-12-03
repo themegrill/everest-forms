@@ -612,6 +612,22 @@ export const Bulb = React.forwardRef((props, ref) => (
 	</chakra.svg>
 ));
 
+export const Sparkles = React.forwardRef((props, ref) => (
+	<chakra.svg
+		viewBox="0 0 24 24"
+		xmlns="https://www.w3.org/2000/svg"
+		{...props}
+		ref={ref}
+	>
+		<path
+			fillRule="evenodd"
+			d="M9.5 5Q11.1 11.9 18 13.5Q11.1 15.1 9.5 22Q7.9 15.1 1 13.5Q7.9 11.9 9.5 5ZM9.5 8.3Q10 13 14.7 13.5Q10 14 9.5 18.7Q9 14 4.3 13.5Q9 13 9.5 8.3Z"
+			clipRule="evenodd"
+		/>
+		<path d="M18.5 1.4Q19.2 4.3 22.1 5Q19.2 5.7 18.5 8.6Q17.8 5.7 14.9 5Q17.8 4.3 18.5 1.4Z" />
+	</chakra.svg>
+));
+
 export const Chat = React.forwardRef((props, ref) => (
 	<chakra.svg
 		viewBox="0 0 32 32"

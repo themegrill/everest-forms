@@ -36,6 +36,87 @@
 		});
 	}
 
+	function chosenAreas() {
+		return $("#" + cfg.areasId).val() || [];
+	}
+
+	function changesOn() {
+		return $("#" + cfg.changesId).is(":checked");
+	}
+
+	function countAbilities() {
+		var areas = chosenAreas();
+		var on = 0;
+		var all = 0;
+
+		$.each(cfg.showcase || {}, function (slug, area) {
+			all += area.read.length + area.write.length;
+
+			if (areas.indexOf(slug) > -1) {
+				on += area.read.length + (changesOn() ? area.write.length : 0);
+			}
+		});
+
+		$("#evf-ai-abilities-count").text(on + "/" + all);
+		$("#evf-ai-abilities-open").attr("title", i18n.abilitiesOn.replace("%1$d", on).replace("%2$d", all));
+	}
+
+	function chip(item) {
+		var el = $('<span class="evf-ai-chip">').toggleClass("is-delete", item["delete"]).text(item.label);
+
+		if (item.pro) {
+			el.append($('<span class="evf-ai-pro">').text(i18n.pro));
+		}
+
+		return el;
+	}
+
+	function showAbilities() {
+		var areas = chosenAreas();
+		var list = $('<div class="evf-ai-list">').toggleClass("is-read-only", !changesOn());
+
+		if (!changesOn()) {
+			list.append($('<div class="evf-ai-list__note">').text(i18n.readOnlyNote));
+		}
+
+		$.each(cfg.showcase || {}, function (slug, area) {
+			var off = areas.indexOf(slug) < 0;
+			var head = $("<h4>").text(area.label);
+			var section = $('<div class="evf-ai-list__area">').toggleClass("is-off", off).append(head);
+
+			if (area.pro) {
+				head.append($('<span class="evf-ai-pro">').text(i18n.pro));
+			}
+
+			if (off) {
+				head.append($('<span class="evf-ai-list__off">').text(i18n.areaOff));
+			}
+
+			if (area.description) {
+				section.append($('<div class="evf-ai-list__desc">').text(area.description));
+			}
+
+			[["read", i18n.canRead], ["write", i18n.canChange]].forEach(function (kind) {
+				if (area[kind[0]].length) {
+					section.append(
+						$('<div class="evf-ai-list__row">').addClass("is-" + kind[0]).append($("<b>").text(kind[1]), $("<div>").append(area[kind[0]].map(chip)))
+					);
+				}
+			});
+
+			list.append(section);
+		});
+
+		$.dialog({
+			title: i18n.abilitiesTitle,
+			content: list.prop("outerHTML"),
+			boxWidth: "640px",
+			useBootstrap: false,
+			backgroundDismiss: true,
+			closeIcon: true
+		});
+	}
+
 	function switchOn() {
 		var field = $("#" + cfg.switchId);
 
@@ -83,7 +164,7 @@
 			$('<button type="button" role="tab" class="evf-ai-tabs__tab">').text(name).attr("data-tab", index).appendTo(nav);
 		});
 
-		nav.append($("#evf-ai-ready")).insertBefore(settings);
+		nav.append($("#evf-ai-abilities-open"), $("#evf-ai-ready")).insertBefore(settings);
 
 		function paint() {
 			var on = switchOn();
@@ -253,6 +334,10 @@
 		var askIndex = 0;
 
 		$("#evf-ai-ask-next").prop("hidden", asks.length < 2);
+
+		$(document).on("change", "#" + cfg.areasId + ", #" + cfg.changesId, countAbilities);
+		$(document).on("click", "#evf-ai-abilities-open", showAbilities);
+		countAbilities();
 
 		$(document).on("click", ".evf-ai-apps__tab[data-app]", function () {
 			selectApp($(this).data("app"));

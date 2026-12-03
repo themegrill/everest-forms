@@ -37,7 +37,6 @@ class EVF_Settings_Advanced extends EVF_Settings_Page {
 			'general'           => esc_html__( 'General', 'everest-forms' ),
 			'entry_reports'     => esc_html__( 'Entry Reports & Summaries', 'everest-forms' ),
 			'plugin_management' => esc_html__( 'Plugin Management', 'everest-forms' ),
-			'ai_integration'    => esc_html__( 'AI Integration', 'everest-forms' ),
 		);
 
 		$entries_settings = apply_filters( 'everest_forms_entries_management_settings', array() );
@@ -47,7 +46,6 @@ class EVF_Settings_Advanced extends EVF_Settings_Page {
 				'entries_management' => esc_html__( 'Entries Management', 'everest-forms' ),
 				'entry_reports'      => esc_html__( 'Entry Reports & Summaries', 'everest-forms' ),
 				'plugin_management'  => esc_html__( 'Plugin Management', 'everest-forms' ),
-				'ai_integration'     => esc_html__( 'AI Integration', 'everest-forms' ),
 			);
 		}
 
@@ -105,9 +103,6 @@ class EVF_Settings_Advanced extends EVF_Settings_Page {
 				break;
 			case 'plugin_management':
 				$settings = $this->get_plugin_management_settings();
-				break;
-			case EVF_AI_Access::SECTION:
-				$settings = EVF_AI_Access::get_settings();
 				break;
 			default:
 				$settings = $this->get_advanced_default_settings();

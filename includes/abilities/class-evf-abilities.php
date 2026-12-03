@@ -185,7 +185,7 @@ class EVF_Abilities {
 	 * @return array
 	 */
 	public static function ability_definitions() {
-		return array(
+		$definitions = array(
 			array(
 				'name' => 'list-forms',
 				'args' => array(
@@ -635,6 +635,16 @@ class EVF_Abilities {
 				),
 			),
 		);
+
+		/**
+		 * Filters the ability definitions, so Pro and add-ons can add abilities. Place each new one in an area through
+		 * `everest_forms_ai_abilities`, or it is never offered to AI apps.
+		 *
+		 * @since 3.6.8
+		 *
+		 * @param array $definitions List of array( 'name' => string, 'args' => array ) as passed to wp_register_ability().
+		 */
+		return apply_filters( 'everest_forms_ability_definitions', $definitions );
 	}
 
 	/**

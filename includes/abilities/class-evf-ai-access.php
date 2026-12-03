@@ -13,9 +13,9 @@ defined( 'ABSPATH' ) || exit;
 class EVF_AI_Access {
 
 	/**
-	 * Settings section under Advanced.
+	 * Settings tab.
 	 */
-	const SECTION = 'ai_integration';
+	const TAB = 'ai_integration';
 
 	/**
 	 * Option holding the master switch.
@@ -40,6 +40,25 @@ class EVF_AI_Access {
 	 * @return array
 	 */
 	public static function abilities() {
+		/**
+		 * Filters the area and kind of each ability, so Pro and add-ons can place the abilities they add through
+		 * `everest_forms_ability_definitions`. An ability missing here is never offered to AI apps.
+		 *
+		 * @since 3.6.8
+		 *
+		 * @param array $abilities Ability name => array( area slug, 'read' or 'write' ).
+		 */
+		return apply_filters( 'everest_forms_ai_abilities', self::core_abilities() );
+	}
+
+	/**
+	 * Area and kind of the abilities Everest Forms itself ships.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array
+	 */
+	public static function core_abilities() {
 		return array(
 			'list-forms'           => array( 'forms', 'read' ),
 			'get-form'             => array( 'forms', 'read' ),
@@ -98,31 +117,64 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Labels of the ability areas, in display order.
+	 * Ability areas in display order, each with a label and a plain description.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return array
 	 */
 	public static function areas() {
+		/**
+		 * Filters the ability areas, so Pro and add-ons can add their own. A new area starts switched off.
+		 *
+		 * @since 3.6.8
+		 *
+		 * @param array $areas Area slug => array( 'label' => string, 'description' => string ).
+		 */
+		return apply_filters( 'everest_forms_ai_ability_areas', self::core_areas() );
+	}
+
+	/**
+	 * Ability areas Everest Forms itself ships.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array
+	 */
+	public static function core_areas() {
 		return array(
-			'forms'     => __( 'Forms', 'everest-forms' ),
-			'entries'   => __( 'Entries', 'everest-forms' ),
-			'fields'    => __( 'Field types and add-ons', 'everest-forms' ),
-			'analytics' => __( 'Analytics', 'everest-forms' ),
-			'payments'  => __( 'Payment settings (read only)', 'everest-forms' ),
+			'forms'     => array(
+				'label'       => __( 'Forms', 'everest-forms' ),
+				'description' => __( 'Look through your forms, and build, copy, edit, publish or delete them.', 'everest-forms' ),
+			),
+			'entries'   => array(
+				'label'       => __( 'Entries', 'everest-forms' ),
+				'description' => __( 'Read and count submissions, and add, edit, sort or delete them.', 'everest-forms' ),
+			),
+			'fields'    => array(
+				'label'       => __( 'Field types and add-ons', 'everest-forms' ),
+				'description' => __( 'Learn which fields can go in a form, and switch on installed add-ons that bring more.', 'everest-forms' ),
+			),
+			'analytics' => array(
+				'label'       => __( 'Analytics', 'everest-forms' ),
+				'description' => __( 'See totals, recent entries and your busiest forms.', 'everest-forms' ),
+			),
+			'payments'  => array(
+				'label'       => __( 'Payment settings (read only)', 'everest-forms' ),
+				'description' => __( 'Read the currency and gateway settings, never secret keys. Read only, and off until you turn it on.', 'everest-forms' ),
+			),
 		);
 	}
 
 	/**
-	 * Areas used until the list is saved. Payment settings wait until the site owner chooses them.
+	 * Areas used until the list is saved. Payment settings and areas added by Pro or add-ons wait until the site owner chooses them.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return string[]
 	 */
 	public static function default_areas() {
-		return array_values( array_diff( array_keys( self::areas() ), array( 'payments' ) ) );
+		return array_values( array_diff( array_keys( self::core_areas() ), array( 'payments' ) ) );
 	}
 
 	/**
@@ -183,13 +235,13 @@ class EVF_AI_Access {
 	public static function changes_off_error() {
 		return new WP_Error(
 			'evf_ai_changes_off',
-			__( 'Changes are switched off, so AI apps can only read on this site. The site owner can turn on Allow changes under Everest Forms, Settings, Advanced, AI Integration.', 'everest-forms' ),
+			__( 'Changes are switched off, so AI apps can only read on this site. The site owner can turn on Allow changes under Everest Forms, Settings, AI Integration.', 'everest-forms' ),
 			array( 'status' => 403 )
 		);
 	}
 
 	/**
-	 * Settings of the AI Integration section.
+	 * Settings of the AI Integration tab.
 	 *
 	 * @since 3.6.8
 	 *
@@ -219,7 +271,7 @@ class EVF_AI_Access {
 				'class'    => 'evf-enhanced-select',
 				'css'      => 'min-width: 350px;',
 				'default'  => self::default_areas(),
-				'options'  => self::areas(),
+				'options'  => wp_list_pluck( self::areas(), 'label' ),
 				'desc_tip' => true,
 			),
 			array(
@@ -242,6 +294,42 @@ class EVF_AI_Access {
 	}
 
 	/**
+	 * Every area with the abilities it holds, split into read and change, for the "See what AI can do" list.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array
+	 */
+	public static function showcase() {
+		$labels     = wp_list_pluck( wp_list_pluck( EVF_Abilities::ability_definitions(), 'args', 'name' ), 'label' );
+		$core       = self::core_abilities();
+		$core_areas = self::core_areas();
+		$list       = array();
+
+		foreach ( self::areas() as $slug => $area ) {
+			$list[ $slug ] = array(
+				'label'       => $area['label'],
+				'description' => isset( $area['description'] ) ? $area['description'] : '',
+				'pro'         => ! isset( $core_areas[ $slug ] ),
+				'read'        => array(),
+				'write'       => array(),
+			);
+		}
+
+		foreach ( self::abilities() as $name => $place ) {
+			if ( isset( $labels[ $name ], $list[ $place[0] ] ) ) {
+				$list[ $place[0] ][ 'read' === $place[1] ? 'read' : 'write' ][] = array(
+					'label'  => $labels[ $name ],
+					'pro'    => ! isset( $core[ $name ] ),
+					'delete' => false !== strpos( $name, 'delete' ),
+				);
+			}
+		}
+
+		return $list;
+	}
+
+	/**
 	 * Keep only known area slugs.
 	 *
 	 * @since 3.6.8
@@ -254,15 +342,14 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Load the script and styles on the AI Integration section.
+	 * Load the script and styles on the AI Integration tab.
 	 *
 	 * @since 3.6.8
 	 */
 	public static function enqueue() {
-		$tab     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which assets to load.
-		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which assets to load.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which assets to load.
 
-		if ( 'advanced' !== $tab || self::SECTION !== $section ) {
+		if ( self::TAB !== $tab ) {
 			return;
 		}
 

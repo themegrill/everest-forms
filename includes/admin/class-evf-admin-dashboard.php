@@ -99,6 +99,7 @@ class EVF_Admin_Dashboard {
 					'adminURL'             => esc_url( admin_url() ),
 					'adminEmail'           => get_option( 'admin_email' ),
 					'settingsURL'          => esc_url( admin_url( '/admin.php?page=evf-settings' ) ),
+					'aiIntegrationURL'     => EVF_Abilities::has_abilities_api() ? esc_url_raw( admin_url( 'admin.php?page=evf-settings&tab=' . EVF_AI_Access::TAB ) ) : '',
 					'siteURL'              => esc_url( home_url( '/' ) ),
 					'liveDemoURL'          => esc_url_raw( 'https://everestforms.demoswp.net/' ),
 					'assetsURL'            => esc_url( EVF()->plugin_url() . '/assets/' ),

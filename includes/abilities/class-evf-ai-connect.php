@@ -630,11 +630,12 @@ class EVF_AI_Connect {
 	/**
 	 * A small fixed icon.
 	 *
-	 * @param string $name One of trash, warning, close or shuffle.
+	 * @param string $name One of trash, warning, close, shuffle or sparkle.
 	 * @return string Fixed markup.
 	 */
 	private static function icon( $name ) {
 		$shapes = array(
+			'sparkle' => '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4M22 5h-4"/>',
 			'trash'   => '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
 			'warning' => '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
 			'close'   => '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -653,15 +654,26 @@ class EVF_AI_Connect {
 	 */
 	public static function script_data() {
 		return array(
-			'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
-			'nonce'    => wp_create_nonce( self::NONCE ),
-			'switchId' => EVF_AI_Access::ENABLED_OPTION,
-			'fieldIds' => array( EVF_AI_Access::AREAS_OPTION, EVF_AI_Access::CHANGES_OPTION ),
-			'apps'     => self::apps(),
-			'asks'     => self::prompts(),
-			'copyIcon' => self::copy_icon(),
-			'consent'  => self::consent_text(),
-			'i18n'     => array(
+			'ajaxUrl'   => admin_url( 'admin-ajax.php' ),
+			'nonce'     => wp_create_nonce( self::NONCE ),
+			'switchId'  => EVF_AI_Access::ENABLED_OPTION,
+			'areasId'   => EVF_AI_Access::AREAS_OPTION,
+			'changesId' => EVF_AI_Access::CHANGES_OPTION,
+			'fieldIds'  => array( EVF_AI_Access::AREAS_OPTION, EVF_AI_Access::CHANGES_OPTION ),
+			'showcase'  => EVF_AI_Access::showcase(),
+			'apps'      => self::apps(),
+			'asks'      => self::prompts(),
+			'copyIcon'  => self::copy_icon(),
+			'consent'   => self::consent_text(),
+			'i18n'      => array(
+				/* translators: 1: abilities AI apps can use now, 2: all abilities. */
+				'abilitiesOn'     => __( '%1$d of %2$d abilities on.', 'everest-forms' ),
+				'abilitiesTitle'  => __( 'What AI apps can do', 'everest-forms' ),
+				'canRead'         => __( 'Can read', 'everest-forms' ),
+				'canChange'       => __( 'Can change', 'everest-forms' ),
+				'areaOff'         => __( 'Off', 'everest-forms' ),
+				'pro'             => __( 'Pro', 'everest-forms' ),
+				'readOnlyNote'    => __( 'Allow changes is off, so AI apps can only read.', 'everest-forms' ),
 				'tabAbilities'    => __( 'AI Abilities', 'everest-forms' ),
 				'tabConnect'      => __( 'Connect MCP', 'everest-forms' ),
 				'needsOn'         => __( 'Turn on Enable AI Abilities first.', 'everest-forms' ),
@@ -706,6 +718,7 @@ class EVF_AI_Connect {
 		$asks    = self::prompts();
 		$user    = self::ai_user();
 		?>
+		<button type="button" class="evf-ai-abilities-open" id="evf-ai-abilities-open"><?php echo self::icon( 'sparkle' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?><?php esc_html_e( 'View abilities', 'everest-forms' ); ?> <span id="evf-ai-abilities-count"></span></button>
 		<div class="evf-ai-ready" id="evf-ai-ready">
 			<button type="button" class="evf-ai-ready__status <?php echo $summary['ok'] ? 'is-ok' : 'is-bad'; ?>" id="evf-ai-ready-status" aria-haspopup="true" aria-expanded="false" aria-controls="evf-ai-ready-pop"><?php echo esc_html( $summary['text'] ); ?></button>
 			<div class="evf-ai-ready__pop" id="evf-ai-ready-pop" role="dialog" aria-label="<?php esc_attr_e( 'Site checks', 'everest-forms' ); ?>" hidden>

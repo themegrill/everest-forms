@@ -41,6 +41,7 @@ import {
 	Bulb,
 	DocsLines,
 	Headphones,
+	Sparkles,
 	Star,
 	Team,
 	Video,
@@ -148,6 +149,7 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 		isPro,
 		ajaxURL,
 		smartSmtpNonce,
+		aiIntegrationURL,
 	} = dashboardData;
 
 	const toast = useToast();
@@ -1216,6 +1218,52 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 				</Stack>
 
 				<Stack gap="5">
+					{aiIntegrationURL && (
+						<Stack
+							p="4"
+							gap="3"
+							bgColor="white"
+							borderRadius="base"
+							border="1px"
+							borderColor="gray.100"
+						>
+							<HStack gap="2">
+								<Icon as={Sparkles} fontSize={'xl'} fill="primary.400" />
+								<Heading
+									as="h3"
+									fontSize="16px"
+									fontWeight="600"
+									color="grey.400"
+									lineHeight="150%"
+								>
+									{__('Manage Forms with AI', 'everest-forms')}
+								</Heading>
+							</HStack>
+							<Text
+								fontSize="13px"
+								fontWeight="400"
+								color="grey.300"
+								lineHeight="19.3px"
+								mt="12px"
+							>
+								{__(
+									'Connect Claude, Codex or Cursor to build forms, read entries and check analytics just by asking. You choose what they can do.',
+									'everest-forms',
+								)}
+							</Text>
+							<Link
+								fontSize="13px"
+								fontWeight="400"
+								color="primary.400"
+								letterSpacing="0.2px"
+								textDecoration="underline"
+								href={aiIntegrationURL}
+								mt="20px"
+							>
+								{__('Set up AI Integration', 'everest-forms')}
+							</Link>
+						</Stack>
+					)}
 					<Stack
 						p="4"
 						gap="3"
