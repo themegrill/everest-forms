@@ -58,11 +58,18 @@ class EVF_MCP_Server {
 	public static function handle_request( $request ) {
 		// GET returns a tiny capability summary, useful for sanity checks.
 		if ( 'GET' === $request->get_method() ) {
+			// An MCP client asks GET for a stream of server messages. There is none, which the spec says to answer with 405.
+			if ( false !== strpos( (string) $request->get_header( 'accept' ), 'text/event-stream' ) ) {
+				return new WP_REST_Response( null, 405, array( 'Allow' => 'POST' ) );
+			}
+
+			$versions = self::protocol_versions();
+
 			return new WP_REST_Response(
 				array(
 					'name'         => 'everest-forms-mcp',
 					'version'      => defined( 'EVF_VERSION' ) ? EVF_VERSION : '0.0.0',
-					'protocol'     => '2024-11-05',
+					'protocol'     => $versions[0],
 					'transport'    => 'http',
 					'capabilities' => array( 'tools' => array( 'listChanged' => false ) ),
 				),
@@ -84,11 +91,42 @@ class EVF_MCP_Server {
 					$responses[] = $resp;
 				}
 			}
-			return new WP_REST_Response( $responses, 200 );
+			return array() === $responses ? new WP_REST_Response( null, 202 ) : new WP_REST_Response( $responses, 200 );
 		}
 
 		$resp = self::dispatch( $body );
-		return new WP_REST_Response( $resp, 200 );
+
+		// A notification gets 202 Accepted with no body, as the Streamable HTTP transport requires.
+		return null === $resp ? new WP_REST_Response( null, 202 ) : new WP_REST_Response( $resp, 200 );
+	}
+
+	/**
+	 * Protocol versions this server speaks, newest first.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return string[]
+	 */
+	public static function protocol_versions() {
+		return array( '2025-06-18', '2025-03-26', '2024-11-05' );
+	}
+
+	/**
+	 * Send the 202 and 405 answers of the MCP route without a body, as the transport requires.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param bool             $served  Whether the request was already served.
+	 * @param WP_HTTP_Response $result  Result to send.
+	 * @param WP_REST_Request  $request Request.
+	 * @return bool
+	 */
+	public static function serve_empty( $served, $result, $request ) {
+		if ( $served || ! in_array( $result->get_status(), array( 202, 405 ), true ) || '/everest-forms/v1/mcp' !== $request->get_route() ) {
+			return $served;
+		}
+
+		return true;
 	}
 
 	/**
@@ -107,8 +145,10 @@ class EVF_MCP_Server {
 
 		switch ( $method ) {
 			case 'initialize':
-				$result = array(
-					'protocolVersion' => '2024-11-05',
+				$versions = self::protocol_versions();
+				$asked    = isset( $params['protocolVersion'] ) ? (string) $params['protocolVersion'] : '';
+				$result   = array(
+					'protocolVersion' => in_array( $asked, $versions, true ) ? $asked : $versions[0],
 					'serverInfo'      => array(
 						'name'    => 'everest-forms-mcp',
 						'version' => defined( 'EVF_VERSION' ) ? EVF_VERSION : '0.0.0',

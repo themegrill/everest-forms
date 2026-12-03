@@ -651,6 +651,8 @@ class EVF_Abilities {
 	 * Register the in-plugin MCP HTTP endpoint.
 	 */
 	public static function register_mcp_route() {
+		add_filter( 'rest_pre_serve_request', array( 'EVF_MCP_Server', 'serve_empty' ), 10, 3 );
+
 		register_rest_route(
 			'everest-forms/v1',
 			'/mcp',
