@@ -191,8 +191,8 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Keep the definitions of the chosen areas, or none while AI abilities are off. While changes are off, the
-	 * abilities that change things stay listed but refuse to run, so the AI can tell the site owner why.
+	 * Keep every placed ability, or none while AI abilities are off. The list stays the same whatever areas are
+	 * chosen, because AI apps keep the list from when they connected; each ability checks the settings when it runs.
 	 *
 	 * @since 3.6.8
 	 *
@@ -204,25 +204,72 @@ class EVF_AI_Access {
 			return array();
 		}
 
-		$areas     = self::enabled_areas();
-		$change    = self::can_change();
 		$abilities = self::abilities();
 		$kept      = array();
 
 		foreach ( $definitions as $definition ) {
-			if ( ! isset( $abilities[ $definition['name'] ] ) || ! in_array( $abilities[ $definition['name'] ][0], $areas, true ) ) {
+			if ( ! isset( $abilities[ $definition['name'] ] ) ) {
 				continue;
 			}
 
-			if ( ! $change && 'read' !== $abilities[ $definition['name'] ][1] ) {
-				$definition['args']['description']         = __( 'Switched off: the site owner has not allowed changes.', 'everest-forms' ) . ' ' . $definition['args']['description'];
-				$definition['args']['permission_callback'] = array( __CLASS__, 'changes_off_error' );
-			}
+			$name       = $definition['name'];
+			$permission = isset( $definition['args']['permission_callback'] ) ? $definition['args']['permission_callback'] : null;
+
+			$definition['args']['permission_callback'] = function ( $input = array() ) use ( $name, $permission ) {
+				$blocked = EVF_AI_Access::blocked( $name );
+
+				if ( $blocked ) {
+					return $blocked;
+				}
+
+				return is_callable( $permission ) ? call_user_func( $permission, $input ) : true;
+			};
 
 			$kept[] = $definition;
 		}
 
 		return $kept;
+	}
+
+	/**
+	 * Why an ability cannot run right now under the AI Integration settings, or null when it can.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $name Ability name.
+	 * @return WP_Error|null
+	 */
+	public static function blocked( $name ) {
+		$abilities = self::abilities();
+
+		if ( ! self::is_on() || ! isset( $abilities[ $name ] ) ) {
+			return new WP_Error(
+				'evf_ai_off',
+				__( 'AI abilities are switched off on this site. The site owner can turn them on under Everest Forms, Settings, AI Integration.', 'everest-forms' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$area  = $abilities[ $name ][0];
+		$areas = self::areas();
+
+		if ( ! in_array( $area, self::enabled_areas(), true ) ) {
+			return new WP_Error(
+				'evf_ai_area_off',
+				sprintf(
+					/* translators: %s: name of the ability area, such as Entries. */
+					__( '%s is switched off for AI apps on this site. The site owner can turn it on under Everest Forms, Settings, AI Integration, Enabled Abilities.', 'everest-forms' ),
+					isset( $areas[ $area ]['label'] ) ? $areas[ $area ]['label'] : $area
+				),
+				array( 'status' => 403 )
+			);
+		}
+
+		if ( 'read' !== $abilities[ $name ][1] && ! self::can_change() ) {
+			return self::changes_off_error();
+		}
+
+		return null;
 	}
 
 	/**
@@ -257,7 +304,7 @@ class EVF_AI_Access {
 			),
 			array(
 				'title'    => esc_html__( 'Enable AI Abilities', 'everest-forms' ),
-				'desc'     => esc_html__( 'Let AI apps such as Claude, Codex and Cursor connect to this site through MCP. Once on, you choose what they can do.', 'everest-forms' ),
+				'desc'     => esc_html__( 'Let AI apps such as Claude, Codex and Cursor connect to this site through MCP. Once on, you choose what they can do. An app that tried to connect while this was off needs to reconnect.', 'everest-forms' ),
 				'id'       => self::ENABLED_OPTION,
 				'type'     => 'toggle',
 				'default'  => 'yes',
@@ -265,7 +312,7 @@ class EVF_AI_Access {
 			),
 			array(
 				'title'    => esc_html__( 'Enabled Abilities', 'everest-forms' ),
-				'desc'     => esc_html__( 'The parts of Everest Forms AI apps can work with. They can only read them, unless you allow changes below.', 'everest-forms' ),
+				'desc'     => esc_html__( 'The parts of Everest Forms AI apps can work with. They can only read them, unless you allow changes below. Changes here reach apps that are already connected right away.', 'everest-forms' ),
 				'id'       => self::AREAS_OPTION,
 				'type'     => 'multiselect',
 				'class'    => 'evf-enhanced-select',
