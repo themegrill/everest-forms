@@ -127,7 +127,8 @@ function evf_get_entry_statuses( $form_data = array() ) {
 /**
  * Search entries.
  *
- * @param  array $args Search arguments.
+ * @param  array $args Search arguments. Optional form_status (form statuses to search, default publish), exclude_status
+ *                     (entry statuses to leave out), date_after and date_before (GMT).
  * @return array       Array of entry IDs.
  */
 function evf_search_entries( $args ) {
@@ -149,9 +150,7 @@ function evf_search_entries( $args ) {
 	}
 
 	if ( ! empty( $args['form_id'] ) ) {
-		$all_forms = evf_get_all_forms();
-
-		if ( ! array_key_exists( $args['form_id'], $all_forms ) ) {
+		if ( empty( $args['form_status'] ) && ! array_key_exists( $args['form_id'], evf_get_all_forms() ) ) {
 			return array();
 		}
 
@@ -167,8 +166,9 @@ function evf_search_entries( $args ) {
 	$allowed_form_ids = evf()->form->get(
 		'',
 		array(
-			'fields' => 'ids',
-			'cap'    => $args['cap'],
+			'fields'      => 'ids',
+			'cap'         => $args['cap'],
+			'post_status' => empty( $args['form_status'] ) ? 'publish' : $args['form_status'],
 		)
 	);
 
@@ -221,6 +221,18 @@ function evf_search_entries( $args ) {
 
 	if ( empty( $args['status'] ) || 'draft' !== $args['status'] ) {
 		$query[] = $wpdb->prepare( 'AND `status` <> %s', 'draft' );
+	}
+
+	foreach ( isset( $args['exclude_status'] ) ? (array) $args['exclude_status'] : array() as $excluded ) {
+		$query[] = $wpdb->prepare( 'AND `status` <> %s', $excluded );
+	}
+
+	if ( ! empty( $args['date_after'] ) ) {
+		$query[] = $wpdb->prepare( 'AND `date_created` >= %s', $args['date_after'] );
+	}
+
+	if ( ! empty( $args['date_before'] ) ) {
+		$query[] = $wpdb->prepare( 'AND `date_created` < %s', $args['date_before'] );
 	}
 
 	$valid_fields = array( 'date', 'form_id', 'title', 'status' );

@@ -236,6 +236,10 @@ class EVF_AI_Activity {
 			);
 		}
 
+		if ( is_array( $result ) && ! empty( $result['dry_run'] ) ) {
+			return array( 'code' => 'dry_run' );
+		}
+
 		if ( is_array( $result ) && isset( $result['items'] ) && is_array( $result['items'] ) ) {
 			return array( 'items' => count( $result['items'] ) );
 		}
