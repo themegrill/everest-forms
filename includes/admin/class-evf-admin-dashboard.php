@@ -65,6 +65,17 @@ class EVF_Admin_Dashboard {
 		return $manually_skipped || $is_configured;
 	}
 
+	/**
+	 * Check if the AI Integration step is completed: AI abilities are on, or the step was skipped.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return bool
+	 */
+	public static function is_ai_step_completed() {
+		return ( class_exists( 'EVF_AI_Access' ) && EVF_AI_Access::is_on() ) || (bool) get_option( 'everest_forms_ai_integration_skipped', false );
+	}
+
 
 	/**
 	 * Handles output of the reports page in admin.
@@ -99,7 +110,6 @@ class EVF_Admin_Dashboard {
 					'adminURL'             => esc_url( admin_url() ),
 					'adminEmail'           => get_option( 'admin_email' ),
 					'settingsURL'          => esc_url( admin_url( '/admin.php?page=evf-settings' ) ),
-					'aiIntegrationURL'     => EVF_Abilities::has_abilities_api() ? esc_url_raw( admin_url( 'admin.php?page=evf-settings&tab=' . EVF_AI_Access::TAB ) ) : '',
 					'siteURL'              => esc_url( home_url( '/' ) ),
 					'liveDemoURL'          => esc_url_raw( 'https://everestforms.demoswp.net/' ),
 					'assetsURL'            => esc_url( EVF()->plugin_url() . '/assets/' ),
@@ -120,6 +130,7 @@ class EVF_Admin_Dashboard {
 															(bool) get_option( 'everest_forms_create_form_skipped', false )
 															&& self::is_spam_protection_completed()
 															&& (bool) get_option( 'everest_forms_test_email_sent', false )
+															&& self::is_ai_step_completed()
 														) ? '1' : '0',
 					'plugins'              => array_reduce(
 						$allowed_plugin_slugs,
