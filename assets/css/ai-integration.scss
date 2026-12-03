@@ -686,9 +686,6 @@ $evf-ai-bad: #c62828;
 }
 
 .evf-ai-abilities-open {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
 	margin: 0 16px 0 auto;
 	padding: 7px 0;
 	border: 0;
@@ -698,24 +695,10 @@ $evf-ai-bad: #c62828;
 	line-height: 20px;
 	cursor: pointer;
 
-	svg {
-		width: 16px;
-		height: 16px;
-	}
-
 	&:hover,
 	&:focus-visible {
 		color: $evf-ai-primary-dark;
 		text-decoration: underline;
-	}
-
-	#evf-ai-abilities-count {
-		padding: 0 7px;
-		border-radius: 999px;
-		background: $evf-ai-soft;
-		color: $evf-ai-primary-dark;
-		font-size: 12px;
-		line-height: 18px;
 	}
 
 	+ .evf-ai-ready {

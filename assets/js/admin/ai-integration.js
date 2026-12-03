@@ -57,7 +57,6 @@
 			}
 		});
 
-		$("#evf-ai-abilities-count").text(on + "/" + all);
 		$("#evf-ai-abilities-open").attr("title", i18n.abilitiesOn.replace("%1$d", on).replace("%2$d", all));
 	}
 
