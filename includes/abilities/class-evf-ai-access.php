@@ -258,7 +258,7 @@ class EVF_AI_Access {
 				'evf_ai_area_off',
 				sprintf(
 					/* translators: %s: name of the ability area, such as Entries. */
-					__( '%s is switched off for AI apps on this site. The site owner can turn it on under Everest Forms, Settings, AI Integration, Enabled Abilities.', 'everest-forms' ),
+					__( '%s is not in the Enabled Abilities list, so AI apps cannot use it on this site. AI abilities are on; only this area is left out. The site owner can add it to the Enabled Abilities list under Everest Forms, Settings, AI Integration.', 'everest-forms' ),
 					isset( $areas[ $area ]['label'] ) ? $areas[ $area ]['label'] : $area
 				),
 				array( 'status' => 403 )
