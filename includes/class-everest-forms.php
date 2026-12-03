@@ -335,7 +335,11 @@ final class EverestForms {
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities-handlers.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-mcp-server.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-ai-access.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-ai-connect.php';
 		EVF_Abilities::init();
+		EVF_AI_Access::init();
+		EVF_AI_Connect::init();
 
 		/**
 		 * Preview Confirmation Class

@@ -145,7 +145,7 @@ class EVF_Abilities {
 			return;
 		}
 
-		foreach ( self::ability_definitions() as $def ) {
+		foreach ( EVF_AI_Access::filter_definitions( self::ability_definitions() ) as $def ) {
 			$args        = $def['args'];
 			$destructive = self::is_destructive( $def['name'] );
 
@@ -165,6 +165,7 @@ class EVF_Abilities {
 					'idempotent'  => ! $destructive,
 				)
 			);
+			$meta['mcp']          = array( 'public' => true );
 			$args['meta'] = $meta;
 
 			wp_register_ability( self::NAMESPACE_ID . '/' . $def['name'], $args );
@@ -175,7 +176,7 @@ class EVF_Abilities {
 	 * Register abilities into our internal registry. Always runs.
 	 */
 	public static function self_register() {
-		EVF_Abilities_Registry::instance()->bulk_register( self::ability_definitions() );
+		EVF_Abilities_Registry::instance()->bulk_register( EVF_AI_Access::filter_definitions( self::ability_definitions() ) );
 	}
 
 	/**
@@ -183,7 +184,7 @@ class EVF_Abilities {
 	 *
 	 * @return array
 	 */
-	protected static function ability_definitions() {
+	public static function ability_definitions() {
 		return array(
 			array(
 				'name' => 'list-forms',

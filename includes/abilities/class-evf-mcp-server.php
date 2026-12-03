@@ -40,6 +40,12 @@ class EVF_MCP_Server {
 		if ( ! is_user_logged_in() ) {
 			return new WP_Error( 'evf_mcp_unauthorized', 'Authentication required.', array( 'status' => 401 ) );
 		}
+		if ( ! EVF_AI_Access::is_on() ) {
+			return new WP_Error( 'evf_mcp_ai_off', 'AI abilities are switched off on this site. The site owner can turn them on under Everest Forms, Settings, Advanced, AI Integration.', array( 'status' => 403 ) );
+		}
+		if ( ! current_user_can( 'manage_everest_forms' ) && ! current_user_can( 'everest_forms_view_forms' ) && ! current_user_can( 'everest_forms_view_entries' ) ) {
+			return new WP_Error( 'evf_mcp_forbidden', 'This account cannot use Everest Forms.', array( 'status' => 403 ) );
+		}
 		return true;
 	}
 
