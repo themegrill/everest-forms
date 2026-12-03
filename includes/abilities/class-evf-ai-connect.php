@@ -57,6 +57,7 @@ class EVF_AI_Connect {
 		add_action( 'wp_ajax_evf_ai_connect_remove', array( __CLASS__, 'ajax_remove' ) );
 		add_action( 'wp_ajax_evf_ai_connect_revoke', array( __CLASS__, 'ajax_revoke' ) );
 		add_action( 'wp_ajax_evf_ai_connect_adapter', array( __CLASS__, 'ajax_adapter' ) );
+		add_action( 'wp_ajax_evf_ai_connect_log', array( __CLASS__, 'ajax_log' ) );
 	}
 
 	/**
@@ -359,6 +360,7 @@ class EVF_AI_Connect {
 	public static function checks() {
 		$has_pass = array() !== self::passwords();
 		$adapter  = self::adapter_active();
+		$logging  = 'yes' === get_option( 'everest_forms_enable_log', 'no' );
 
 		return array(
 			array(
@@ -386,6 +388,13 @@ class EVF_AI_Connect {
 				'ok'    => $has_pass,
 				'fix'   => __( 'Generate a password in the Connect MCP tab.', 'everest-forms' ),
 				'do'    => $has_pass ? '' : 'connect',
+			),
+			array(
+				'label'    => __( 'AI actions are recorded in Tools, Logs (optional)', 'everest-forms' ),
+				'ok'       => $logging,
+				'fix'      => __( 'The AI works without it, but nothing is recorded. Turn on Enable Log to keep a record of what AI apps read, change and delete.', 'everest-forms' ),
+				'do'       => $logging ? '' : 'log',
+				'optional' => true,
 			),
 			array(
 				'label'    => __( 'MCP Adapter plugin (optional)', 'everest-forms' ),
@@ -477,6 +486,7 @@ class EVF_AI_Connect {
 			'activate' => __( 'Activate', 'everest-forms' ),
 			'install'  => __( 'Install and activate', 'everest-forms' ),
 			'connect'  => __( 'Go to Connect MCP', 'everest-forms' ),
+			'log'      => __( 'Turn on logging', 'everest-forms' ),
 		);
 
 		if ( empty( $check['do'] ) || ! isset( $labels[ $check['do'] ] ) ) {
@@ -693,6 +703,8 @@ class EVF_AI_Connect {
 				'confirmOne'      => __( 'Remove this password? The app using it stops working until you make a new one.', 'everest-forms' ),
 				'confirmAll'      => __( 'Remove every AI password? Apps already connected stop working until you make a new one.', 'everest-forms' ),
 				'confirmActivate' => __( 'Activate the MCP Adapter plugin?', 'everest-forms' ),
+				'confirmLog'      => __( 'Turn on Enable Log? Everest Forms then writes its logs, including what AI apps read, change and delete.', 'everest-forms' ),
+				'logOn'           => __( 'Logging is on.', 'everest-forms' ),
 				'confirmInstall'  => sprintf(
 					/* translators: %s: version of the MCP Adapter plugin. */
 					__( 'Install the MCP Adapter plugin, version %s, and activate it? It is made by the WordPress project and is downloaded from github.com/WordPress/mcp-adapter to your site.', 'everest-forms' ),
@@ -874,6 +886,19 @@ class EVF_AI_Connect {
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => wp_strip_all_tags( $result->get_error_message() ) ), 400 );
 		}
+
+		wp_send_json_success( self::state() );
+	}
+
+	/**
+	 * Switch on the general Enable Log setting, so AI actions are recorded, and run the checks again.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function ajax_log() {
+		self::guard();
+
+		update_option( 'everest_forms_enable_log', 'yes' );
 
 		wp_send_json_success( self::state() );
 	}

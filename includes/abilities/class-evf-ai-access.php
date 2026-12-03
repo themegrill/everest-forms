@@ -213,17 +213,26 @@ class EVF_AI_Access {
 			}
 
 			$name       = $definition['name'];
+			$level      = 'read' === $abilities[ $name ][1] ? 'read' : ( false !== strpos( $name, 'delete' ) ? 'delete' : 'write' );
 			$permission = isset( $definition['args']['permission_callback'] ) ? $definition['args']['permission_callback'] : null;
 
-			$definition['args']['permission_callback'] = function ( $input = array() ) use ( $name, $permission ) {
-				$blocked = EVF_AI_Access::blocked( $name );
+			$definition['args']['permission_callback'] = EVF_AI_Activity::wrap_permission(
+				$name,
+				$level,
+				function ( $input = array() ) use ( $name, $permission ) {
+					$blocked = EVF_AI_Access::blocked( $name );
 
-				if ( $blocked ) {
-					return $blocked;
+					if ( $blocked ) {
+						return $blocked;
+					}
+
+					return is_callable( $permission ) ? call_user_func( $permission, $input ) : true;
 				}
+			);
 
-				return is_callable( $permission ) ? call_user_func( $permission, $input ) : true;
-			};
+			if ( isset( $definition['args']['execute_callback'] ) ) {
+				$definition['args']['execute_callback'] = EVF_AI_Activity::wrap_execute( $name, $level, $definition['args']['execute_callback'] );
+			}
 
 			$kept[] = $definition;
 		}

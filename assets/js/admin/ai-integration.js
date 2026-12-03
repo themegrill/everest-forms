@@ -490,6 +490,31 @@
 			});
 		});
 
+		$(document).on("click", '.evf-ai-fix[data-do="log"]', function () {
+			var button = $(this);
+			var row = button.closest("li");
+
+			ask({ text: i18n.confirmLog, ok: i18n["continue"] }, function () {
+				button.prop("disabled", true).addClass("evf-ai-busy");
+				post("evf_ai_connect_log")
+					.done(function (response) {
+						if (response.success) {
+							applyState(response.data);
+							toast(i18n.logOn, "success");
+							return;
+						}
+
+						row.find("em").text(message(response));
+					})
+					.fail(function (xhr) {
+						row.find("em").text(message(xhr.responseJSON));
+					})
+					.always(function () {
+						button.prop("disabled", false).removeClass("evf-ai-busy");
+					});
+			});
+		});
+
 		$(document).on("click", '.evf-ai-fix[data-do="connect"]', function () {
 			setPop(false);
 			$(document).trigger("evf-ai-show-connect");
