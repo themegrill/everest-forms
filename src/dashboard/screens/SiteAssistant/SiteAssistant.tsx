@@ -209,10 +209,10 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 				description:
 					'enable' === action
 						? __(
-								'AI Abilities are on. Connect Claude, Codex or Cursor from AI Integration settings.',
+								'AI Abilities are on. Connect Claude, Codex or Cursor from AI Abilities settings.',
 								'everest-forms',
 						  )
-						: __('AI Integration step skipped.', 'everest-forms'),
+						: __('AI Abilities step skipped.', 'everest-forms'),
 				status: 'success',
 				duration: 4000,
 				isClosable: true,
@@ -223,7 +223,7 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 				title: __('Error', 'everest-forms'),
 				description:
 					error?.message ||
-					__('Could not update the AI Integration step.', 'everest-forms'),
+					__('Could not update the AI Abilities step.', 'everest-forms'),
 				status: 'error',
 				duration: 3000,
 				isClosable: true,
@@ -1288,7 +1288,7 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 								onClick={handleOpenAiSettings}
 								cursor="pointer"
 							>
-								{__('AI Integration settings', 'everest-forms')}
+								{__('AI Abilities settings', 'everest-forms')}
 							</Link>
 							.
 						</Text>

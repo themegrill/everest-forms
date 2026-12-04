@@ -292,7 +292,7 @@ class EVF_Site_Assistant {
 	 */
 	public function enable_ai() {
 		if ( ! class_exists( 'EVF_AI_Access' ) ) {
-			return new \WP_Error( 'evf_ai_unavailable', __( 'AI Integration is not available on this site.', 'everest-forms' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'evf_ai_unavailable', __( 'AI Abilities are not available on this site.', 'everest-forms' ), array( 'status' => 400 ) );
 		}
 
 		update_option( EVF_AI_Access::ENABLED_OPTION, 'yes' );

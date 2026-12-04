@@ -66,7 +66,7 @@ class EVF_Admin_Dashboard {
 	}
 
 	/**
-	 * Check if the AI Integration step is completed: AI abilities are on, or the step was skipped.
+	 * Check if the AI Abilities step is completed: AI abilities are on, or the step was skipped.
 	 *
 	 * @since 3.6.8
 	 *

@@ -1,6 +1,6 @@
 <?php
 /**
- * EverestForms AI Integration Settings
+ * EverestForms AI Abilities Settings
  *
  * @package EverestForms\Admin
  * @version 3.6.8
@@ -22,7 +22,7 @@ class EVF_Settings_AI_Integration extends EVF_Settings_Page {
 	 */
 	public function __construct() {
 		$this->id    = EVF_AI_Access::TAB;
-		$this->label = esc_html__( 'AI Integration', 'everest-forms' );
+		$this->label = esc_html__( 'AI Abilities', 'everest-forms' );
 
 		parent::__construct();
 	}

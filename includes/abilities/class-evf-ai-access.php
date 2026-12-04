@@ -1,6 +1,6 @@
 <?php
 /**
- * AI Integration settings: what AI apps can use.
+ * AI Abilities settings: what AI apps can use.
  *
  * @package EverestForms\Abilities
  */
@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Decides which abilities AI apps can use and holds the AI Integration settings.
+ * Decides which abilities AI apps can use and holds the AI Abilities settings.
  */
 class EVF_AI_Access {
 
@@ -241,7 +241,7 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Why an ability cannot run right now under the AI Integration settings, or null when it can.
+	 * Why an ability cannot run right now under the AI Abilities settings, or null when it can.
 	 *
 	 * @since 3.6.8
 	 *
@@ -254,7 +254,7 @@ class EVF_AI_Access {
 		if ( ! self::is_on() || ! isset( $abilities[ $name ] ) ) {
 			return new WP_Error(
 				'evf_ai_off',
-				__( 'AI abilities are switched off on this site. The site owner can turn them on under Everest Forms, Settings, AI Integration.', 'everest-forms' ),
+				__( 'AI abilities are switched off on this site. The site owner can turn them on under Everest Forms, Settings, AI Abilities.', 'everest-forms' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -267,7 +267,7 @@ class EVF_AI_Access {
 				'evf_ai_area_off',
 				sprintf(
 					/* translators: %s: name of the ability area, such as Entries. */
-					__( '%s is not in the Enabled Abilities list, so AI apps cannot use it on this site. AI abilities are on; only this area is left out. The site owner can add it to the Enabled Abilities list under Everest Forms, Settings, AI Integration.', 'everest-forms' ),
+					__( '%s is not in the Enabled Abilities list, so AI apps cannot use it on this site. AI abilities are on; only this area is left out. The site owner can add it to the Enabled Abilities list under Everest Forms, Settings, AI Abilities.', 'everest-forms' ),
 					isset( $areas[ $area ]['label'] ) ? $areas[ $area ]['label'] : $area
 				),
 				array( 'status' => 403 )
@@ -291,13 +291,13 @@ class EVF_AI_Access {
 	public static function changes_off_error() {
 		return new WP_Error(
 			'evf_ai_changes_off',
-			__( 'Changes are switched off, so AI apps can only read on this site. The site owner can turn on Allow changes under Everest Forms, Settings, AI Integration.', 'everest-forms' ),
+			__( 'Changes are switched off, so AI apps can only read on this site. The site owner can turn on Allow changes under Everest Forms, Settings, AI Abilities.', 'everest-forms' ),
 			array( 'status' => 403 )
 		);
 	}
 
 	/**
-	 * Settings of the AI Integration tab.
+	 * Settings of the AI Abilities tab.
 	 *
 	 * @since 3.6.8
 	 *
@@ -306,7 +306,7 @@ class EVF_AI_Access {
 	public static function get_settings() {
 		return array(
 			array(
-				'title' => esc_html__( 'AI Integration', 'everest-forms' ),
+				'title' => esc_html__( 'AI Abilities', 'everest-forms' ),
 				'type'  => 'title',
 				'desc'  => '',
 				'id'    => 'ai_integration_options',
@@ -398,7 +398,7 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Load the script and styles on the AI Integration tab.
+	 * Load the script and styles on the AI Abilities tab.
 	 *
 	 * @since 3.6.8
 	 */
