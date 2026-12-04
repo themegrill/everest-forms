@@ -38,6 +38,13 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	protected $request_files = array();
 
 	/**
+	 * Media Library attachment IDs created during this request.
+	 *
+	 * @var array
+	 */
+	protected $request_attachments = array();
+
+	/**
 	 * Temporary files given their plain name for Everest Forms Pro older than 1.9.24, keyed by plain path.
 	 *
 	 * @var array
@@ -1473,6 +1480,10 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 					$file['path'] = $file['tmp_path'];
 
 					$file = $this->generate_file_attachment( $file );
+
+					if ( ! empty( $file['attachment_id'] ) ) {
+						$this->request_attachments[] = absint( $file['attachment_id'] );
+					}
 				} elseif (
 					! isset( $file['external'] )
 					&& file_exists( $file['tmp_path'] )
@@ -1759,6 +1770,21 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	}
 
 	/**
+	 * Delete Media Library attachments uploaded in this request that nothing else uses.
+	 *
+	 * @since x.x.x
+	 */
+	public function delete_request_attachments() {
+		foreach ( $this->request_attachments as $attachment_id ) {
+			if ( ! evf_is_attachment_in_use( $attachment_id ) ) {
+				wp_delete_attachment( $attachment_id, true );
+			}
+		}
+
+		$this->request_attachments = array();
+	}
+
+	/**
 	 * Remove CSV file attachment after email sent.
 	 *
 	 * @param string  $attachment    Attachment enable parameter.
@@ -1774,6 +1800,10 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 			// File URLs in the entry can come from the request (old_files), so only delete what this request uploaded.
 			foreach ( $this->request_files as $file_path ) {
 				wp_delete_file( $file_path );
+			}
+
+			if ( ! empty( $this->request_attachments ) ) {
+				add_action( 'shutdown', array( $this, 'delete_request_attachments' ) );
 			}
 
 			$this->request_files = array();
