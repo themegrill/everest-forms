@@ -69,16 +69,19 @@ jQuery( function ( $ ) {
 		update_address_states: function() {
 			var $country = $( this ),
 				country  = $country.val(),
-				stateId  = this.id.replace( /-country$/, '-state' );
+				stateId  = this.id.replace( /-country$/, '-state' ),
+				$state   = $( document.getElementById( stateId ) );
 
-			if ( 'undefined' !== typeof evf_state_drop_down_params || ! document.getElementById( stateId ) ) {
+			if ( 'undefined' !== typeof evf_state_drop_down_params || ! $state.length ) {
 				return;
 			}
 
-			$.post( everest_forms_params.ajax_url, { action: 'everest_forms_get_states', country: country }, function( response ) {
+			$state.prop( 'disabled', true );
+
+			$.post( everest_forms_params.ajax_url, { action: 'everest_forms_get_states', country: country } ).always( function( response ) {
 				var $current    = $( document.getElementById( stateId ) ),
 					placeholder = $current.attr( 'placeholder' ),
-					states      = response && response.success ? response.data : {},
+					states      = response && true === response.success ? response.data : {},
 					$field      = $.isEmptyObject( states ) ? $( '<input type="text">' ) : $( '<select></select>' );
 
 				if ( ! $current.length || $country.val() !== country ) {
@@ -86,7 +89,7 @@ jQuery( function ( $ ) {
 				}
 
 				$.each( $current[0].attributes, function( i, attr ) {
-					if ( 'type' !== attr.name && 'value' !== attr.name ) {
+					if ( -1 === $.inArray( attr.name, [ 'type', 'value', 'disabled' ] ) ) {
 						$field.attr( attr.name, attr.value );
 					}
 				} );
