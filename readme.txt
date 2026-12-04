@@ -14,9 +14,9 @@ AI form builder for WordPress. Build contact forms, payment forms, quiz, survey 
 
 AI form builder for WordPress. Build contact forms, payment forms, quiz, survey & conversational forms with built-in AI or drag & drop builder.
 
-Everest Forms combines a drag-and-drop form builder, AI-powered form creator, payment processing, quiz builder, and survey tool, along with 40+ form fields and unlimited submissions, all in a single plugin.
+Everest Forms combines a drag-and-drop form builder, AI-powered form creator, and survey fields with 30+ free form fields and unlimited submissions. Everest Forms Pro adds payment processing, quizzes, and more, for 50+ form fields in total.
 
-Over 100,000+ WordPress websites trust it for everything from simple contact forms to complex applications.
+Over 90,000 WordPress websites trust it for everything from simple contact forms to complex applications.
 
 Everest Forms includes pro-level features like Form Entries, File Uploads, Admin Approval, and Survey Fields in the free version, so you can build professional forms from day one.
 
@@ -24,7 +24,7 @@ Everest Forms includes pro-level features like Form Entries, File Uploads, Admin
 
 [youtube https://youtu.be/AvK0KU2ycqc ]
 
-From contact forms to complex applications with Conditional Logic, Payment Processing, and Webhooks, Everest Forms grows alongside your business needs. Now with AI Form Builder, you can describe any form in plain words and have it built for you in seconds — fields, logic, and layout included.
+Start with contact forms for free, then build complex applications with Conditional Logic, Payment Processing, and Webhooks in Everest Forms Pro. Everest Forms grows alongside your business needs. Now with AI Form Builder, you can describe any form in plain words and have it built for you in seconds — fields, logic, and layout included.
 
 [Explore All Features](https://everestforms.net/features/?utm_source=wporg&utm_medium=all-feature-link&utm_campaign=evf-readme) | [Upgrade to Everest Forms Pro](https://everestforms.net/pricing/?utm_source=wporg&utm_medium=docs-top-link&utm_campaign=evf-readme)
 
@@ -57,11 +57,11 @@ Built-in WordPress Abilities support lets AI assistants easily access and work w
 
 ## More Features in Free Version
 
-While other plugins charge premium prices for file uploads and advanced fields, Everest Forms includes file uploads, image uploads, and 35+ essential form fields absolutely free. No artificial limitations.
+While other plugins charge premium prices for file uploads and advanced fields, Everest Forms includes file uploads, image uploads, and 30+ essential form fields absolutely free. No artificial limitations.
 
 ## Built for Real Businesses
 
-Create payment forms with Stripe and PayPal, generate PDF submissions for invoices and contracts, and collect entries with unlimited storage—all without upgrading.
+Collect entries with unlimited storage, free. Upgrade to Everest Forms Pro to create payment forms with Stripe and PayPal and generate PDF submissions for invoices and contracts.
 
 ## Designed for Speed and Simplicity
 
@@ -69,7 +69,7 @@ Our intuitive drag-and-drop builder lets you create professional forms in under 
 
 ## Enterprise Features at Startup Prices
 
-Get advanced capabilities like multi-step forms, conversational forms, AI-powered contact forms, and landing pages—features that cost thousands on other platforms.
+Everest Forms Pro adds advanced capabilities like multi-step forms, conversational forms, AI-powered contact forms, and landing pages—features that cost thousands on other platforms.
 
 ## Drag and Drop Form Builder
 
@@ -83,16 +83,18 @@ Get advanced capabilities like multi-step forms, conversational forms, AI-powere
 
 * **Unlimited Entry Storage** Store every form submission securely in your WordPress database with no limits on volume.
 * **Powerful Entry Dashboard** View, search, sort, and filter all submissions from an organized admin interface.
-* **Entry Management Tools** Edit entries, delete spam submissions, restore deleted entries, and bulk manage data effortlessly.
+* **Entry Management Tools** Delete spam submissions, restore deleted entries, and bulk manage data effortlessly. Edit entries with Everest Forms Pro.
 * **Export Submissions** Download entries as CSV files for analysis in Excel, Google Sheets, or other data tools.
 
 ## Antispam and Security
 
-* **Multi-Layer Spam Defense** Protect forms with Google reCAPTCHA, hCAPTCHA, Cloudflare Turnstile, custom CAPTCHA, Honeypot, and Akismet integration.
+* **Multi-Layer Spam Defense** Protect forms with Google reCAPTCHA, hCAPTCHA, Cloudflare Turnstile, Honeypot, and Akismet integration, plus custom CAPTCHA in Everest Forms Pro.
 * **CleanTalk Anti-Spam** Stop spam in real time with cloud-based filtering that blocks bots without frustrating real users.
 * **GDPR Compliance Tools** Add privacy policy checkboxes, consent fields, and data handling disclosures to meet privacy regulations.
 
 ### Everest Forms Complete Feature List (Free and Pro)
+
+Features marked (Pro) need Everest Forms Pro.
 
 ## Intuitive From Builder
 
@@ -100,7 +102,7 @@ Get advanced capabilities like multi-step forms, conversational forms, AI-powere
 * Powerful Form Builder
 * AI Form Builder
 * AI Abilities (MCP Ready)
-* 35+ Form Fields
+* 30+ Form Fields (50+ with Pro)
 * Style Customizer
 * Entry Management
 * File Uploads
@@ -115,8 +117,8 @@ Get advanced capabilities like multi-step forms, conversational forms, AI-powere
 
 * Unlimited Entries
 * Admin Approval for Entries
-* PDF from Submission
-* Cloud Storage
+* PDF from Submission (Pro)
+* Cloud Storage (Pro)
 * Search Entries
 * Entry Report
 * Sort Entries
@@ -127,7 +129,7 @@ Get advanced capabilities like multi-step forms, conversational forms, AI-powere
 
 ## Antispam and Security
 
-* Custom CAPTCHA
+* Custom CAPTCHA (Pro)
 * Google reCAPTCHA
 * hCaptcha
 * Honeypot
@@ -135,7 +137,7 @@ Get advanced capabilities like multi-step forms, conversational forms, AI-powere
 * CleanTalk
 * Domain Whitelist/Blacklist
 * Cloudflare Turnstile
-* IP Blocking
+* IP Blocking (Pro)
 * GDPR Compliance
 
 ## Page Builder Compatibility
@@ -147,7 +149,7 @@ Get advanced capabilities like multi-step forms, conversational forms, AI-powere
 * Beaver Builder
 * WPBakery Builder
 
-## Payment & Ecommerce
+## Payment & Ecommerce (Pro)
 
 * Payment & eCommerce
 * Stripe
@@ -161,36 +163,36 @@ Get advanced capabilities like multi-step forms, conversational forms, AI-powere
 
 ## Advanced Form Features
 
-* Survey, Polls, and Quiz
-* Multi Step Forms
-* Conversational Forms
-* Frontend Listing
-* Save and Continue
-* Repeater Fields
-* User Registration
-* Calculations
-* Post Submissions
-* Form Landing Page
-* QR Generator
-* E-signature
-* Conditional Logic
-* Webhook
-* Advanced Form Analytics
-* Geolocation
-* Form Restriction
+* Survey, Polls, and Quiz (Pro)
+* Multi Step Forms (Pro)
+* Conversational Forms (Pro)
+* Frontend Listing (Pro)
+* Save and Continue (Pro)
+* Repeater Fields (Pro)
+* User Registration (Pro)
+* Calculations (Pro)
+* Post Submissions (Pro)
+* Form Landing Page (Pro)
+* QR Generator (Pro)
+* E-signature (Pro)
+* Conditional Logic (Pro)
+* Webhook (Pro)
+* Advanced Form Analytics (Pro)
+* Geolocation (Pro)
+* Form Restriction (Pro)
 * Smart Tags Support
 * AJAX Submission
 
 ## Notification and Communication
 * Email Notifications
 * Multiple Email Recipients
-* Email Templates
-* Twilio
-* ClickSend
-* Telegram
-* Slack
+* Email Templates (Pro)
+* Twilio (Pro)
+* ClickSend (Pro)
+* Telegram (Pro)
+* Slack (Pro)
 
-## CRM Integration
+## CRM Integration (Pro)
 * HubSpot
 * OnePageCRM
 * Pipedrive
@@ -199,7 +201,7 @@ Get advanced capabilities like multi-step forms, conversational forms, AI-powere
 * Salesflare
 * amoCRM
 
-## Email Marketing Integrations
+## Email Marketing Integrations (Pro)
 * MailPoet
 * Moosend
 * Mailchimp
@@ -216,7 +218,7 @@ Get advanced capabilities like multi-step forms, conversational forms, AI-powere
 * CleverReach
 * GetGist
 
-## Advanced Integrations
+## Advanced Integrations (Pro)
 * Zapier
 * Google Sheets
 * Google Calendar
@@ -296,8 +298,9 @@ Love Everest Forms? Why not check out more WordPress themes and plugins from us?
 
 = Minimum Requirements =
 
-* PHP version 5.4 or greater (PHP 7.2 or greater is recommended)
-* MySQL version 5.0 or greater (MySQL 5.6 or greater is recommended)
+* WordPress 5.5 or greater
+* PHP version 7.2 or greater
+* A MySQL or MariaDB version supported by your WordPress version
 
 = Automatic installation =
 
@@ -329,15 +332,15 @@ You can build absolutely any type of form you imagine with Everest Forms. For ex
 
 = Can I integrate my WordPress forms with email marketing services? =
 
-Yes, absolutely. You can easily integrate your WordPress forms with popular email marketing services like Mailchimp, Sendinblue, Constant Contact, Drip and more. We provide a dedicated integration addon for these. Plus, you can also integrate hundreds of more powerful services like CRMs, online tools, etc. with our Zapier addon.
+Yes, with Everest Forms Pro. You can easily integrate your WordPress forms with popular email marketing services like Mailchimp, Brevo, Constant Contact, Drip and more. Plus, you can also integrate hundreds of more powerful services like CRMs, online tools, etc. with our Zapier addon.
 
 = Can I integrate payment services with my Everest Forms? =
 
-Yes. You can easily integrate your WordPress forms with PayPal, Stripe, and Razorpay. Using them, you can create payment forms in WordPress and accept payments.
+Yes, with Everest Forms Pro. You can easily integrate your WordPress forms with PayPal, Stripe, Razorpay, Square, Mollie, and Authorize.Net. Using them, you can create payment forms in WordPress and accept payments.
 
 = How do I protect my WordPress forms from spam? =
 
-Everest Forms comes with a set of robust spam protection features. You can easily integrate Google reCAPTCHA as well as custom CAPTCHA like math equations, custom question-answer-based CAPTCHA to protect your site from spam and bots.
+Everest Forms comes with a set of robust spam protection features. You can easily integrate Google reCAPTCHA, hCaptcha, Cloudflare Turnstile, Honeypot, Akismet, and CleanTalk to protect your site from spam and bots. Everest Forms Pro adds custom CAPTCHA like math equations and question-answer-based CAPTCHA.
 
 = Everest Forms is awesome! Can I contribute? =
 
