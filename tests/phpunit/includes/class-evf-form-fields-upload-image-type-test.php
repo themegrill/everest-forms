@@ -122,9 +122,14 @@ class EVF_Form_Fields_Upload_Image_Type_Test extends WP_UnitTestCase {
 	public function test_submit_rejects_temp_pdf_in_image_field() {
 		$this->submit_tmp_file( 'evf-1259-doc.pdf', 'doc.pdf', $this->pdf() );
 
-		$this->expectException( 'WPDieException' );
+		try {
+			$this->format();
+		} catch ( Exception $e ) {
+			$this->assertSame( 'File type is not allowed.', evf()->task->errors[ self::FORM_ID ]['img'] );
+			return;
+		}
 
-		$this->format();
+		$this->fail( 'A PDF submitted through an Image Upload field was accepted.' );
 	}
 
 	/**
