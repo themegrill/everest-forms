@@ -533,6 +533,23 @@ jQuery( function( $ ) {
 												};
 											}
 										});
+									} else if ( err_msg && 'object' === typeof err_msg ) {
+										fid       = 'evf-' + form_id + '-field_' + fld_id;
+										err_field = $();
+										lbl       = false;
+
+										$.each( err_msg, function( key, msg ) {
+											var sub_field = $( '#' + fid + ( 'primary' === key || 'address1' === key ? '' : '-' + key ) ),
+												sub_error = '<label id="' + sub_field.attr( 'id' ) + '-error" class="evf-error" for="' + sub_field.attr( 'id' ) + '">' + msg + '</label>';
+
+											if ( sub_field.parents( 'span.input-wrapper' ).length ) {
+												sub_field.parents( 'span.input-wrapper' ).after( sub_error );
+											} else {
+												sub_field.after( sub_error );
+											}
+
+											err_field = err_field.add( sub_field );
+										} );
 									} else {
 										fid       = 'evf-' + form_id + '-field_' + fld_id;
 										err_field = $( '#' + fid );
