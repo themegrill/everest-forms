@@ -163,7 +163,8 @@ Features marked (Pro) need Everest Forms Pro.
 
 ## Advanced Form Features
 
-* Survey, Polls, and Quiz (Pro)
+* Survey Fields (Likert, Rating, Scale Rating, Yes/No)
+* Survey Reports, Polls, and Quiz (Pro)
 * Multi Step Forms (Pro)
 * Conversational Forms (Pro)
 * Frontend Listing (Pro)
