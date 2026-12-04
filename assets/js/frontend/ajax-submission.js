@@ -518,21 +518,6 @@ jQuery( function( $ ) {
 												tbl_header.children().find( '#' + id ).show();
 											}
 										});
-									} else if ($('#'+fld_container_id).hasClass('evf-field-address')) { //When field type is address
-										fid       = 'evf-' + form_id + '-field_' + fld_id;
-										err_field = $( '[id^="' + fid + '"]' );
-
-										err_field.each( function ( index, element ) {
-											var fieldId =  String( $( element ).attr( 'id' ) );
-
-											if ( fieldId.includes( '-container' ) || fieldId.includes( '-address2' ) ) {
-												err_field.splice( index, 1 );
-											} else  {
-												if ( 'undefined' !== typeof $( element ).val() ) {
-													err_field.splice( index, 1 );
-												};
-											}
-										});
 									} else if ( err_msg && 'object' === typeof err_msg ) {
 										fid       = 'evf-' + form_id + '-field_' + fld_id;
 										err_field = $();
