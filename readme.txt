@@ -5,8 +5,8 @@ Requires at least: 5.5
 Tested up to: 7.1.5
 Requires PHP: 7.2
 Stable tag: 3.6.7
-License: GPLv2 or later
-License URI: https://www.gnu.org/licenses/gpl-2.0.html
+License: GPLv3
+License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
 Free AI form builder for WordPress. Create a contact form, payment form, quiz or multi step form by describing it, or drag and drop it.
 
