@@ -375,7 +375,7 @@ class EVF_Template_Loader {
 				esc_html__( 'Multi-Part Forms', 'everest-forms' ),
 				esc_html__( 'PDF Form Submission', 'everest-forms' ),
 				esc_html__( 'Email Templates', 'everest-forms' ),
-				esc_html__( 'Surveys, Polls, and Quizzes', 'everest-forms' ),
+				esc_html__( 'Survey, Polls and Quizzes', 'everest-forms' ),
 				esc_html__( 'PayPal Standard', 'everest-forms' ),
 				esc_html__( 'Repeater Fields', 'everest-forms' ),
 			);
