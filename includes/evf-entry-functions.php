@@ -127,7 +127,8 @@ function evf_get_entry_statuses( $form_data = array() ) {
 /**
  * Search entries.
  *
- * @param  array $args Search arguments.
+ * @param  array $args Search arguments. Optional form_status (form statuses to search, default publish), exclude_status
+ *                     (entry statuses to leave out), date_after and date_before (GMT).
  * @return array       Array of entry IDs.
  */
 function evf_search_entries( $args ) {
@@ -149,9 +150,7 @@ function evf_search_entries( $args ) {
 	}
 
 	if ( ! empty( $args['form_id'] ) ) {
-		$all_forms = evf_get_all_forms();
-
-		if ( ! array_key_exists( $args['form_id'], $all_forms ) ) {
+		if ( empty( $args['form_status'] ) && ! array_key_exists( $args['form_id'], evf_get_all_forms() ) ) {
 			return array();
 		}
 
@@ -167,8 +166,9 @@ function evf_search_entries( $args ) {
 	$allowed_form_ids = evf()->form->get(
 		'',
 		array(
-			'fields' => 'ids',
-			'cap'    => $args['cap'],
+			'fields'      => 'ids',
+			'cap'         => $args['cap'],
+			'post_status' => empty( $args['form_status'] ) ? 'publish' : $args['form_status'],
 		)
 	);
 
@@ -221,6 +221,18 @@ function evf_search_entries( $args ) {
 
 	if ( empty( $args['status'] ) || 'draft' !== $args['status'] ) {
 		$query[] = $wpdb->prepare( 'AND `status` <> %s', 'draft' );
+	}
+
+	foreach ( isset( $args['exclude_status'] ) ? (array) $args['exclude_status'] : array() as $excluded ) {
+		$query[] = $wpdb->prepare( 'AND `status` <> %s', $excluded );
+	}
+
+	if ( ! empty( $args['date_after'] ) ) {
+		$query[] = $wpdb->prepare( 'AND `date_created` >= %s', $args['date_after'] );
+	}
+
+	if ( ! empty( $args['date_before'] ) ) {
+		$query[] = $wpdb->prepare( 'AND `date_created` < %s', $args['date_before'] );
 	}
 
 	$valid_fields = array( 'date', 'form_id', 'title', 'status' );
@@ -334,4 +346,132 @@ function evf_get_entries_by_form_id( $form_id, $start_date = '', $end_date = '',
 	}
 
 	return $results;
+}
+
+/**
+ * Permanently delete an entry the way the Entries screen does: its files, booked slot and meta go with it.
+ *
+ * @since 3.6.8
+ *
+ * @param int $entry_id Entry ID.
+ * @param int $form_id  Form ID. Looked up when not given.
+ * @return int|false Number of rows deleted, or false on a database error.
+ */
+function evf_delete_entry( $entry_id, $form_id = 0 ) {
+	global $wpdb;
+
+	$entry_id = absint( $entry_id );
+
+	if ( ! $form_id ) {
+		$form_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT form_id FROM {$wpdb->prefix}evf_entries WHERE entry_id = %d", $entry_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	do_action( 'everest_forms_before_delete_entries', $entry_id );
+
+	$delete = $wpdb->delete( $wpdb->prefix . 'evf_entries', array( 'entry_id' => $entry_id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+	if ( apply_filters( 'everest_forms_delete_entrymeta', true ) ) {
+		$wpdb->delete( $wpdb->prefix . 'evf_entrymeta', array( 'entry_id' => $entry_id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	wp_cache_delete( $entry_id, 'evf-entry' );
+	wp_cache_delete( $entry_id, 'evf-entrymeta' );
+
+	do_action( 'everest_forms_after_delete_entries', $form_id, $entry_id );
+
+	return $delete;
+}
+
+/**
+ * Move an entry to the trash the way the Entries screen does, keeping its status so a restore brings it back.
+ *
+ * @since 3.6.8
+ *
+ * @param int $entry_id Entry ID.
+ * @return int|false Number of rows changed, or false on a database error.
+ */
+function evf_trash_entry( $entry_id ) {
+	global $wpdb;
+
+	$entry_id = absint( $entry_id );
+	$current  = $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$wpdb->prefix}evf_entries WHERE entry_id = %d", $entry_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+	if ( null === $current ) {
+		return 0;
+	}
+
+	if ( 'trash' !== $current ) {
+		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prefix . 'evf_entrymeta',
+			array(
+				'entry_id'   => $entry_id,
+				'meta_key'   => '_evf_trash_entry_status', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value' => sanitize_text_field( $current ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			)
+		);
+	}
+
+	$update = $wpdb->update( $wpdb->prefix . 'evf_entries', array( 'status' => 'trash' ), array( 'entry_id' => $entry_id ), array( '%s' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+	wp_cache_delete( $entry_id, 'evf-entry' );
+	wp_cache_delete( $entry_id, 'evf-entrymeta' );
+
+	if ( false !== $update && $update > 0 ) {
+		do_action( 'everest_forms_entry_status_updated', $entry_id, 'trash' );
+	}
+
+	return $update;
+}
+
+/**
+ * Remove a deleted form's entries and their meta. Runs for every deleted form, wherever it was deleted from.
+ *
+ * @since 3.6.8
+ *
+ * @param int          $form_id Form ID.
+ * @param WP_Post|null $post    The deleted post, when called from the deleted_post hook.
+ */
+function evf_delete_form_entries( $form_id, $post = null ) {
+	global $wpdb;
+
+	if ( $post instanceof WP_Post && 'everest_form' !== $post->post_type ) {
+		return;
+	}
+
+	foreach ( evf_get_entries_ids( $form_id ) as $entry_id ) {
+		$wpdb->delete( $wpdb->prefix . 'evf_entries', array( 'entry_id' => $entry_id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete( $wpdb->prefix . 'evf_entrymeta', array( 'entry_id' => $entry_id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		wp_cache_delete( $entry_id, 'evf-entry' );
+		wp_cache_delete( $entry_id, 'evf-entrymeta' );
+	}
+}
+
+/**
+ * Free the date-time slot a deleted entry had booked.
+ *
+ * @since 3.6.8
+ *
+ * @param int $form_id  Form ID.
+ * @param int $entry_id Entry ID.
+ */
+function evf_release_booked_slot( $form_id, $entry_id ) {
+	$form = $form_id ? get_post( $form_id ) : null;
+
+	if ( ! $form ) {
+		return;
+	}
+
+	$form_content = json_decode( $form->post_content, true );
+	$form_fields  = isset( $form_content['form_fields'] ) && is_array( $form_content['form_fields'] ) ? $form_content['form_fields'] : array();
+
+	foreach ( $form_fields as $field ) {
+		if ( isset( $field['type'] ) && 'date-time' === $field['type'] && isset( $field['slot_booking_advanced'] ) && evf_string_to_bool( $field['slot_booking_advanced'] ) ) {
+			$booked_slot = evf_maybe_unserialize( get_option( 'evf_booked_slot', '' ) );
+
+			if ( ! empty( $booked_slot ) && array_key_exists( $form_id, $booked_slot ) && array_key_exists( $entry_id, $booked_slot[ $form_id ] ) ) {
+				unset( $booked_slot[ $form_id ][ $entry_id ] );
+				update_option( 'evf_booked_slot', maybe_serialize( $booked_slot ) );
+			}
+		}
+	}
 }

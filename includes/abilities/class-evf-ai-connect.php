@@ -1,0 +1,908 @@
+<?php
+/**
+ * Connect MCP: connects an AI app to the site.
+ *
+ * @package EverestForms\Abilities
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Makes the AI user and its application passwords, builds what each AI app needs and checks the site is ready.
+ */
+class EVF_AI_Connect {
+
+	/**
+	 * Nonce action of the Connect MCP requests.
+	 */
+	const NONCE = 'evf_ai_connect';
+
+	/**
+	 * Role of the AI user. It holds the form and entry capabilities only.
+	 */
+	const ROLE = 'everest_forms_ai';
+
+	/**
+	 * Plugin file of the WordPress MCP Adapter.
+	 */
+	const ADAPTER_FILE = 'mcp-adapter/mcp-adapter.php';
+
+	/**
+	 * MCP Adapter version installed from here.
+	 */
+	const ADAPTER_VERSION = '0.7.2';
+
+	/**
+	 * Download address of that version. A fixed release, so what is installed is known.
+	 */
+	const ADAPTER_ZIP = 'https://github.com/WordPress/mcp-adapter/releases/download/v0.7.2/mcp-adapter.zip';
+
+	/**
+	 * SHA-256 of that download, checked before it is unpacked.
+	 */
+	const ADAPTER_SHA256 = 'baab734f26bd347a87947d141bb0728a8594ab7f17af03d2ae2e95e31d828b5b';
+
+	/**
+	 * REST route of the MCP Adapter default server.
+	 */
+	const ADAPTER_ROUTE = 'mcp/mcp-adapter-default-server';
+
+	/**
+	 * Hook the Connect MCP pane and its requests.
+	 */
+	public static function init() {
+		add_action( 'everest_forms_admin_field_evf_ai_connect', array( __CLASS__, 'render' ) );
+		add_action( 'wp_ajax_evf_ai_connect_create', array( __CLASS__, 'ajax_create' ) );
+		add_action( 'wp_ajax_evf_ai_connect_check', array( __CLASS__, 'ajax_check' ) );
+		add_action( 'wp_ajax_evf_ai_connect_remove', array( __CLASS__, 'ajax_remove' ) );
+		add_action( 'wp_ajax_evf_ai_connect_revoke', array( __CLASS__, 'ajax_revoke' ) );
+		add_action( 'wp_ajax_evf_ai_connect_adapter', array( __CLASS__, 'ajax_adapter' ) );
+		add_action( 'wp_ajax_evf_ai_connect_log', array( __CLASS__, 'ajax_log' ) );
+	}
+
+	/**
+	 * MCP address AI apps connect to: the MCP Adapter when it is active, otherwise the Everest Forms endpoint.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return string
+	 */
+	public static function endpoint() {
+		return rest_url( self::adapter_active() ? self::ADAPTER_ROUTE : EVF_Abilities::NAMESPACE_ID . '/v1/mcp' );
+	}
+
+	/**
+	 * Whether the MCP Adapter plugin is active on a WordPress that has the Abilities API.
+	 *
+	 * @return bool
+	 */
+	private static function adapter_active() {
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		return function_exists( 'wp_register_ability' ) && is_plugin_active( self::ADAPTER_FILE );
+	}
+
+	/**
+	 * The AI user, if one was made.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return WP_User|null
+	 */
+	public static function ai_user() {
+		$users = get_users(
+			array(
+				'role'   => self::ROLE,
+				'number' => 1,
+			)
+		);
+
+		return $users ? $users[0] : null;
+	}
+
+	/**
+	 * Application passwords of the AI user.
+	 *
+	 * @return array
+	 */
+	private static function passwords() {
+		$user = self::ai_user();
+
+		return $user && class_exists( 'WP_Application_Passwords' ) ? WP_Application_Passwords::get_user_application_passwords( $user->ID ) : array();
+	}
+
+	/**
+	 * Add the AI role when it is missing.
+	 */
+	private static function ensure_role() {
+		if ( get_role( self::ROLE ) ) {
+			return;
+		}
+
+		$capabilities = EVF_Install::get_core_capabilities();
+		$granted      = array(
+			'read'                                => true,
+			'everest_forms_view_payment_settings' => true,
+		);
+
+		foreach ( array_merge( $capabilities['forms'], $capabilities['entries'] ) as $capability ) {
+			$granted[ $capability ] = true;
+		}
+
+		add_role( self::ROLE, __( 'Everest Forms AI', 'everest-forms' ), $granted );
+	}
+
+	/**
+	 * Make the AI user. Its password is random and never shown, so it signs in only with application passwords.
+	 *
+	 * @return WP_User|WP_Error
+	 */
+	private static function create_user() {
+		$host  = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$login = 'evf-ai-assistant';
+		$count = 1;
+
+		while ( username_exists( $login ) ) {
+			++$count;
+			$login = 'evf-ai-assistant-' . $count;
+		}
+
+		$id = wp_insert_user(
+			array(
+				'user_login'           => $login,
+				'user_pass'            => wp_generate_password( 64 ),
+				'user_email'           => $login . '@' . ( false !== strpos( $host, '.' ) ? $host : 'example.invalid' ),
+				'display_name'         => __( 'Everest Forms AI', 'everest-forms' ),
+				'role'                 => self::ROLE,
+				'show_admin_bar_front' => 'false',
+			)
+		);
+
+		return is_wp_error( $id ) ? $id : get_userdata( $id );
+	}
+
+	/**
+	 * Make the AI user if there is none, and an application password for it.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $app_name Name of the AI app, saved as the name of the application password.
+	 * @return array|WP_Error Login, password (shown once), endpoint and snippets.
+	 */
+	public static function create_connection( $app_name ) {
+		if ( ! class_exists( 'WP_Application_Passwords' ) || ! wp_is_application_passwords_available() ) {
+			return new WP_Error( 'evf_ai_passwords_off', __( 'Application passwords are turned off on this site. Your host or a security plugin may have turned them off.', 'everest-forms' ) );
+		}
+
+		self::ensure_role();
+
+		$user = self::ai_user();
+
+		if ( ! $user ) {
+			$user = self::create_user();
+
+			if ( is_wp_error( $user ) ) {
+				return $user;
+			}
+		}
+
+		$app_name = substr( sanitize_text_field( $app_name ), 0, 100 );
+		$created  = WP_Application_Passwords::create_new_application_password( $user->ID, array( 'name' => '' === $app_name ? __( 'AI app', 'everest-forms' ) : $app_name ) );
+
+		if ( is_wp_error( $created ) ) {
+			return $created;
+		}
+
+		$code     = base64_encode( $user->user_login . ':' . $created[0] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Builds the Basic authorization header.
+		$endpoint = self::endpoint();
+
+		return array(
+			'login'    => $user->user_login,
+			'password' => WP_Application_Passwords::chunk_password( $created[0] ),
+			'endpoint' => $endpoint,
+			'snippets' => self::snippets( $endpoint, $code ),
+		);
+	}
+
+	/**
+	 * Remove application passwords of the AI user: one by UUID, or all of them.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $uuid Password UUID, or an empty string for all.
+	 * @return int How many were removed.
+	 */
+	public static function revoke( $uuid ) {
+		$user  = self::ai_user();
+		$count = 0;
+
+		foreach ( self::passwords() as $item ) {
+			if ( '' === $uuid || $uuid === $item['uuid'] ) {
+				$count += WP_Application_Passwords::delete_application_password( $user->ID, $item['uuid'] ) ? 1 : 0;
+			}
+		}
+
+		return $count;
+	}
+
+	/**
+	 * Build what each AI app needs to connect.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $endpoint MCP address.
+	 * @param string $code     Base64 of login:password.
+	 * @return array Snippets keyed desktop, claude, cursor, codex and prompt.
+	 */
+	public static function snippets( $endpoint, $code ) {
+		$host = sanitize_title( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$name = 'everest-forms' . ( '' === $host ? '' : '-' . $host );
+		$json = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES;
+
+		return array(
+			'desktop' => wp_json_encode(
+				array(
+					'mcpServers' => array(
+						$name => array(
+							'command' => 'npx',
+							'args'    => array( '-y', 'mcp-remote', $endpoint, '--header', 'Authorization:${EVF_AI_AUTH}' ),
+							'env'     => array( 'EVF_AI_AUTH' => 'Basic ' . $code ),
+						),
+					),
+				),
+				$json
+			),
+			'claude'  => 'claude mcp remove --scope user ' . $name . "\n" . 'claude mcp add --transport http --scope user ' . $name . ' "' . $endpoint . '" --header "Authorization: Basic ' . $code . '"',
+			'cursor'  => wp_json_encode(
+				array(
+					'mcpServers' => array(
+						$name => array(
+							'url'     => $endpoint,
+							'headers' => array( 'Authorization' => 'Basic ' . $code ),
+						),
+					),
+				),
+				$json
+			),
+			'codex'   => "[mcp_servers.{$name}]\nurl = \"{$endpoint}\"\nhttp_headers = { Authorization = \"Basic {$code}\" }",
+			'prompt'  => 'Add an MCP server to your own configuration. Name: ' . $name . '. Type: HTTP. URL: ' . $endpoint . '. Header: Authorization: Basic ' . $code . '. Then list my Everest Forms forms to check it works.',
+		);
+	}
+
+	/**
+	 * The AI apps offered, in tab order.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array Key => label, intro and the snippets it shows.
+	 */
+	public static function apps() {
+		return array(
+			'claude' => array(
+				'label'    => 'Claude',
+				'intro'    => __( 'One password works for Claude Code and Claude Desktop.', 'everest-forms' ),
+				'snippets' => array(
+					array(
+						'key'   => 'claude',
+						'label' => 'Claude Code',
+						'hint'  => __( 'Run these in your terminal, then start a new Claude Code session.', 'everest-forms' ),
+					),
+					array(
+						'key'   => 'desktop',
+						'label' => 'Claude Desktop',
+						'hint'  => __( 'Add this to claude_desktop_config.json (Settings, Developer, Edit Config), then restart Claude Desktop. It needs Node.js installed.', 'everest-forms' ),
+					),
+				),
+			),
+			'codex'  => array(
+				'label'    => 'Codex',
+				'intro'    => __( 'Generate a password, then add it to the Codex config.', 'everest-forms' ),
+				'snippets' => array(
+					array(
+						'key'   => 'codex',
+						'label' => 'config.toml',
+						'hint'  => __( 'Add this to ~/.codex/config.toml, then restart Codex.', 'everest-forms' ),
+					),
+				),
+			),
+			'cursor' => array(
+				'label'    => 'Cursor',
+				'intro'    => __( 'Generate a password, then add it to the Cursor config.', 'everest-forms' ),
+				'snippets' => array(
+					array(
+						'key'   => 'cursor',
+						'label' => 'mcp.json',
+						'hint'  => __( 'Add this to ~/.cursor/mcp.json, or to Settings, MCP, then reload Cursor.', 'everest-forms' ),
+					),
+				),
+			),
+			'other'  => array(
+				'label'    => __( 'Other', 'everest-forms' ),
+				'intro'    => __( 'For any other AI app that can add an MCP server.', 'everest-forms' ),
+				'snippets' => array(
+					array(
+						'key'   => 'prompt',
+						'label' => __( 'Prompt', 'everest-forms' ),
+						'hint'  => __( 'Paste this into the app. It asks the app to set itself up.', 'everest-forms' ),
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Questions to try once connected.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return string[]
+	 */
+	public static function prompts() {
+		return array(
+			__( 'How did my forms do in the last 30 days? Show the top forms by entries and any that got none.', 'everest-forms' ),
+			__( 'Show my unread entries from this week across all forms, with each person\'s name and email.', 'everest-forms' ),
+			__( 'Summarize the latest 20 entries of my Contact Form and group them by topic.', 'everest-forms' ),
+			__( 'Create an Event Registration form with Name, Email, Phone and a Ticket Type dropdown.', 'everest-forms' ),
+			__( 'Add a Phone field and a \'How did you hear about us?\' dropdown to my Contact Form.', 'everest-forms' ),
+			__( 'Duplicate my Contact Form as Support Request and change its submit button text to \'Get Help\'.', 'everest-forms' ),
+			__( 'Check today\'s entries and mark the obvious spam as Spam.', 'everest-forms' ),
+			__( 'Star every entry from this month that mentions a refund.', 'everest-forms' ),
+			__( 'Turn off my Newsletter form so it stops taking new entries.', 'everest-forms' ),
+		);
+	}
+
+	/**
+	 * Checks that the site is ready for an AI app to connect.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array Each with label, ok, fix and optionally do (a fix button) and optional (not counted).
+	 */
+	public static function checks() {
+		$has_pass = array() !== self::passwords();
+		$adapter  = self::adapter_active();
+		$logging  = 'yes' === get_option( 'everest_forms_enable_log', 'no' );
+
+		return array(
+			array(
+				'label' => __( 'AI abilities are switched on', 'everest-forms' ),
+				'ok'    => EVF_AI_Access::is_on(),
+				'fix'   => __( 'Switch on Enable AI Abilities and save.', 'everest-forms' ),
+			),
+			array(
+				'label' => __( 'The AI can see at least one ability', 'everest-forms' ),
+				'ok'    => array() !== EVF_AI_Access::enabled_areas(),
+				'fix'   => __( 'Choose at least one area in Enabled Abilities and save.', 'everest-forms' ),
+			),
+			array(
+				'label' => __( 'The site address is secure', 'everest-forms' ),
+				'ok'    => is_ssl() || in_array( wp_get_environment_type(), array( 'local', 'development' ), true ),
+				'fix'   => __( 'Use https. Application passwords need it on a live site.', 'everest-forms' ),
+			),
+			array(
+				'label' => __( 'Application passwords are available', 'everest-forms' ),
+				'ok'    => class_exists( 'WP_Application_Passwords' ) && wp_is_application_passwords_available(),
+				'fix'   => __( 'Your host or a security plugin has turned application passwords off. Turn them back on.', 'everest-forms' ),
+			),
+			array(
+				'label' => __( 'A user for the AI exists, with a password', 'everest-forms' ),
+				'ok'    => $has_pass,
+				'fix'   => __( 'Generate a password in the Connect MCP tab.', 'everest-forms' ),
+				'do'    => $has_pass ? '' : 'connect',
+			),
+			array(
+				'label'    => __( 'AI actions are recorded in Tools, Logs (optional)', 'everest-forms' ),
+				'ok'       => $logging,
+				'fix'      => __( 'The AI works without it, but nothing is recorded. Turn on Enable Log to keep a record of what AI apps read, change and delete.', 'everest-forms' ),
+				'do'       => $logging ? '' : 'log',
+				'optional' => true,
+			),
+			array(
+				'label'    => __( 'MCP Adapter plugin (optional)', 'everest-forms' ),
+				'ok'       => $adapter,
+				'fix'      => __( 'AI apps connect through the Everest Forms endpoint without it. Add it for one connection to every plugin that supports WordPress abilities.', 'everest-forms' ),
+				'do'       => $adapter ? '' : self::adapter_step(),
+				'optional' => true,
+			),
+		);
+	}
+
+	/**
+	 * What can be done about a missing MCP Adapter from this screen.
+	 *
+	 * @return string install, activate, or an empty string when nothing can be done here.
+	 */
+	private static function adapter_step() {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return '';
+		}
+
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		if ( ! array_key_exists( self::ADAPTER_FILE, get_plugins() ) ) {
+			return current_user_can( 'install_plugins' ) && current_user_can( 'activate_plugins' ) && wp_is_file_mod_allowed( 'evf_ai_install_adapter' ) ? 'install' : '';
+		}
+
+		return current_user_can( 'activate_plugins' ) ? 'activate' : '';
+	}
+
+	/**
+	 * Say in one line how the checks went.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $checks Checks from self::checks().
+	 * @return array ok and text.
+	 */
+	public static function checks_summary( $checks ) {
+		$failed = 0;
+
+		foreach ( $checks as $check ) {
+			$failed += $check['ok'] || ! empty( $check['optional'] ) ? 0 : 1;
+		}
+
+		if ( 0 === $failed ) {
+			return array(
+				'ok'   => true,
+				'text' => __( 'Your site is ready', 'everest-forms' ),
+			);
+		}
+
+		return array(
+			'ok'   => false,
+			/* translators: %d: number of checks that did not pass. */
+			'text' => sprintf( _n( '%d thing needs attention', '%d things need attention', $failed, 'everest-forms' ), $failed ),
+		);
+	}
+
+	/**
+	 * Build the list of checks.
+	 *
+	 * @param array $checks Checks from self::checks().
+	 * @return string Escaped markup.
+	 */
+	private static function checks_html( $checks ) {
+		$html = '';
+
+		foreach ( $checks as $check ) {
+			$state = $check['ok'] ? 'is-ok' : ( empty( $check['optional'] ) ? 'is-bad' : 'is-optional' );
+			$mark  = $check['ok'] ? '&#10003;' : ( 'is-bad' === $state ? '&#10005;' : '&#8211;' );
+			$html .= '<li class="' . $state . '"><span class="evf-ai-checks__mark" aria-hidden="true">' . $mark . '</span><span>' . esc_html( $check['label'] )
+				. ( $check['ok'] ? '' : ' <em>' . esc_html( $check['fix'] ) . '</em>' . self::fix_button( $check ) ) . '</span></li>';
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Make the button that fixes a check from this screen, when it has one.
+	 *
+	 * @param array $check A check.
+	 * @return string Escaped markup, empty when there is nothing to press.
+	 */
+	private static function fix_button( $check ) {
+		$labels = array(
+			'activate' => __( 'Activate', 'everest-forms' ),
+			'install'  => __( 'Install and activate', 'everest-forms' ),
+			'connect'  => __( 'Go to Connect MCP', 'everest-forms' ),
+			'log'      => __( 'Turn on logging', 'everest-forms' ),
+		);
+
+		if ( empty( $check['do'] ) || ! isset( $labels[ $check['do'] ] ) ) {
+			return '';
+		}
+
+		return '<button type="button" class="button button-small evf-ai-fix" data-do="' . esc_attr( $check['do'] ) . '">' . esc_html( $labels[ $check['do'] ] ) . '</button>';
+	}
+
+	/**
+	 * Install the pinned MCP Adapter when it is missing, then activate it.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function install_adapter() {
+		$step = self::adapter_step();
+
+		if ( 'install' === $step ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+
+			if ( 'direct' !== get_filesystem_method() ) {
+				return new WP_Error( 'evf_ai_adapter_filesystem', __( 'This site cannot install plugins by itself. Install the MCP Adapter plugin from the Plugins screen.', 'everest-forms' ) );
+			}
+
+			$skin     = new WP_Ajax_Upgrader_Skin();
+			$upgrader = new Plugin_Upgrader( $skin );
+
+			add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_adapter_download' ), 10, 2 );
+			$result = $upgrader->install( self::ADAPTER_ZIP );
+			remove_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_adapter_download' ), 10 );
+
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+
+			if ( $skin->get_errors()->has_errors() ) {
+				return $skin->get_errors();
+			}
+
+			if ( ! $result ) {
+				return new WP_Error( 'evf_ai_adapter_install', __( 'The MCP Adapter plugin could not be installed. Install it from the Plugins screen.', 'everest-forms' ) );
+			}
+
+			wp_clean_plugins_cache();
+		} elseif ( 'activate' !== $step ) {
+			return self::adapter_active() ? true : new WP_Error( 'evf_ai_adapter_permission', __( 'You cannot install or activate plugins on this site.', 'everest-forms' ) );
+		}
+
+		$activated = activate_plugin( self::ADAPTER_FILE );
+
+		return is_wp_error( $activated ) ? $activated : true;
+	}
+
+	/**
+	 * Download the pinned MCP Adapter and check its SHA-256 before WordPress unpacks it.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param bool|string|WP_Error $reply   False to let the upgrader download.
+	 * @param string               $package Package address.
+	 * @return bool|string|WP_Error
+	 */
+	public static function verify_adapter_download( $reply, $package ) {
+		if ( self::ADAPTER_ZIP !== $package ) {
+			return $reply;
+		}
+
+		$file = download_url( $package );
+
+		if ( is_wp_error( $file ) ) {
+			return $file;
+		}
+
+		if ( ! hash_equals( self::ADAPTER_SHA256, (string) hash_file( 'sha256', $file ) ) ) {
+			wp_delete_file( $file );
+
+			return new WP_Error( 'evf_ai_adapter_checksum', __( 'The MCP Adapter download did not match the expected file, so it was not installed. Install the plugin from the Plugins screen.', 'everest-forms' ) );
+		}
+
+		return $file;
+	}
+
+	/**
+	 * The words in the Generate confirmation. Once the AI user exists, only a new password is made.
+	 *
+	 * @return string
+	 */
+	private static function consent_text() {
+		if ( self::ai_user() ) {
+			return __( 'This creates a new application password for the AI user. It is shown once, so copy it right away.', 'everest-forms' );
+		}
+
+		return __( 'This creates a user just for the AI, limited to forms and entries, and an application password for it. The password is shown once, so copy it right away.', 'everest-forms' );
+	}
+
+	/**
+	 * Build the list of generated passwords.
+	 *
+	 * @return string Escaped markup.
+	 */
+	private static function connections_html() {
+		$user  = self::ai_user();
+		$items = self::passwords();
+		$head  = '<div class="evf-ai-conn__head"><h4>' . esc_html__( 'Passwords', 'everest-forms' ) . '</h4>';
+
+		if ( ! $user ) {
+			return $head . '</div><p class="evf-ai-conn__empty">' . esc_html__( 'No passwords generated yet.', 'everest-forms' ) . '</p>';
+		}
+
+		$login = '<a class="evf-ai-conn__user" href="' . esc_url( get_edit_user_link( $user->ID ) ) . '">' . esc_html( $user->user_login ) . '</a>';
+
+		if ( ! $items ) {
+			/* translators: %s: login of the AI user. */
+			return $head . '</div><p class="evf-ai-conn__empty">' . sprintf( esc_html__( 'No passwords generated yet. The AI user %s is ready.', 'everest-forms' ), $login ) . '</p>';
+		}
+
+		$html = $head . '<span class="evf-ai-conn__count">' . count( $items ) . '</span>'
+			/* translators: %s: login of the AI user. */
+			. '<span class="evf-ai-conn__as">' . sprintf( esc_html__( 'signed in as %s', 'everest-forms' ), $login ) . '</span>'
+			. '<button type="button" class="evf-ai-link evf-ai-link--danger" id="evf-ai-revoke">' . esc_html__( 'Remove all', 'everest-forms' ) . '</button></div><ul class="evf-ai-conn">';
+
+		foreach ( $items as $item ) {
+			$used = empty( $item['last_used'] )
+				? __( 'Never used', 'everest-forms' )
+				/* translators: %s: how long ago, such as 2 hours. */
+				: sprintf( __( 'Last used %s ago', 'everest-forms' ), human_time_diff( (int) $item['last_used'] ) );
+			/* translators: 1: how long ago the password was made, 2: when it was last used. */
+			$meta = sprintf( __( 'Added %1$s ago · %2$s', 'everest-forms' ), human_time_diff( (int) $item['created'] ), $used );
+			/* translators: %s: name of the password. */
+			$label = sprintf( __( 'Remove %s', 'everest-forms' ), $item['name'] );
+			$html .= '<li><strong>' . esc_html( $item['name'] ) . '</strong><span>' . esc_html( $meta ) . '</span>'
+				. '<button type="button" class="evf-ai-iconbtn evf-ai-remove-one" data-uuid="' . esc_attr( $item['uuid'] ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '">' . self::icon( 'trash' ) . '</button></li>';
+		}
+
+		return $html . '</ul>';
+	}
+
+	/**
+	 * Copy icon, and a check mark shown for a moment after copying.
+	 *
+	 * @return string Fixed markup.
+	 */
+	private static function copy_icon() {
+		return '<svg class="evf-ai-iconbtn__copy" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+			. '<svg class="evf-ai-iconbtn__done" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+	}
+
+	/**
+	 * A small fixed icon.
+	 *
+	 * @param string $name One of trash, warning, close or shuffle.
+	 * @return string Fixed markup.
+	 */
+	private static function icon( $name ) {
+		$shapes = array(
+			'trash'   => '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+			'warning' => '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+			'close'   => '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+			'shuffle' => '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
+		);
+
+		return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $shapes[ $name ] . '</svg>';
+	}
+
+	/**
+	 * Data for the settings script.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array
+	 */
+	public static function script_data() {
+		return array(
+			'ajaxUrl'   => admin_url( 'admin-ajax.php' ),
+			'nonce'     => wp_create_nonce( self::NONCE ),
+			'switchId'  => EVF_AI_Access::ENABLED_OPTION,
+			'areasId'   => EVF_AI_Access::AREAS_OPTION,
+			'changesId' => EVF_AI_Access::CHANGES_OPTION,
+			'fieldIds'  => array( EVF_AI_Access::AREAS_OPTION, EVF_AI_Access::CHANGES_OPTION ),
+			'showcase'  => EVF_AI_Access::showcase(),
+			'apps'      => self::apps(),
+			'asks'      => self::prompts(),
+			'copyIcon'  => self::copy_icon(),
+			'consent'   => self::consent_text(),
+			'i18n'      => array(
+				/* translators: 1: abilities AI apps can use now, 2: all abilities. */
+				'abilitiesOn'     => __( '%1$d of %2$d abilities on.', 'everest-forms' ),
+				'abilitiesTitle'  => __( 'What AI apps can do', 'everest-forms' ),
+				'canRead'         => __( 'Can read', 'everest-forms' ),
+				'canChange'       => __( 'Can change', 'everest-forms' ),
+				'areaOff'         => __( 'Off', 'everest-forms' ),
+				'pro'             => __( 'Pro', 'everest-forms' ),
+				'readOnlyNote'    => __( 'Allow changes is off, so AI apps can only read.', 'everest-forms' ),
+				'tabAbilities'    => __( 'AI Abilities', 'everest-forms' ),
+				'tabConnect'      => __( 'Connect MCP', 'everest-forms' ),
+				'needsOn'         => __( 'Turn on Enable AI Abilities first.', 'everest-forms' ),
+				/* translators: %s: name of the AI app. */
+				'title'           => __( 'Connect %s through MCP', 'everest-forms' ),
+				'manual'          => __( 'Manual setup', 'everest-forms' ),
+				'generateTitle'   => __( 'Generate a password?', 'everest-forms' ),
+				'generate'        => __( 'Generate', 'everest-forms' ),
+				'remove'          => __( 'Remove', 'everest-forms' ),
+				'removeAll'       => __( 'Remove all', 'everest-forms' ),
+				'continue'        => __( 'Continue', 'everest-forms' ),
+				'cancel'          => __( 'Cancel', 'everest-forms' ),
+				'copy'            => __( 'Copy', 'everest-forms' ),
+				'copied'          => __( 'Copied', 'everest-forms' ),
+				'failed'          => __( 'Something went wrong. Try again.', 'everest-forms' ),
+				'checking'        => __( 'Checking…', 'everest-forms' ),
+				'removed'         => __( 'Removed.', 'everest-forms' ),
+				'confirmOne'      => __( 'Remove this password? The app using it stops working until you make a new one.', 'everest-forms' ),
+				'confirmAll'      => __( 'Remove every AI password? Apps already connected stop working until you make a new one.', 'everest-forms' ),
+				'confirmActivate' => __( 'Activate the MCP Adapter plugin?', 'everest-forms' ),
+				'confirmLog'      => __( 'Turn on Enable Log? Everest Forms then writes its logs, including what AI apps read, change and delete.', 'everest-forms' ),
+				'logOn'           => __( 'Logging is on.', 'everest-forms' ),
+				'confirmInstall'  => sprintf(
+					/* translators: %s: version of the MCP Adapter plugin. */
+					__( 'Install the MCP Adapter plugin, version %s, and activate it? It is made by the WordPress project and is downloaded from github.com/WordPress/mcp-adapter to your site.', 'everest-forms' ),
+					self::ADAPTER_VERSION
+				),
+			),
+		);
+	}
+
+	/**
+	 * Draw the Connect MCP pane.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function render() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$checks  = self::checks();
+		$summary = self::checks_summary( $checks );
+		$asks    = self::prompts();
+		$user    = self::ai_user();
+		?>
+		<button type="button" class="evf-ai-abilities-open" id="evf-ai-abilities-open"><?php esc_html_e( 'View abilities', 'everest-forms' ); ?></button>
+		<div class="evf-ai-ready" id="evf-ai-ready">
+			<button type="button" class="evf-ai-ready__status <?php echo $summary['ok'] ? 'is-ok' : 'is-bad'; ?>" id="evf-ai-ready-status" aria-haspopup="true" aria-expanded="false" aria-controls="evf-ai-ready-pop"><?php echo esc_html( $summary['text'] ); ?></button>
+			<div class="evf-ai-ready__pop" id="evf-ai-ready-pop" role="dialog" aria-label="<?php esc_attr_e( 'Site checks', 'everest-forms' ); ?>" hidden>
+				<div class="evf-ai-ready__pophead"><strong><?php esc_html_e( 'Site checks', 'everest-forms' ); ?></strong><button type="button" class="button button-small" id="evf-ai-check"><?php esc_html_e( 'Check again', 'everest-forms' ); ?></button></div>
+				<ul class="evf-ai-checks" id="evf-ai-checks"><?php echo self::checks_html( $checks ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in checks_html(). ?></ul>
+			</div>
+		</div>
+
+		<div class="everest-forms-card evf-ai-connect" id="evf-ai-connect">
+			<div class="evf-ai-box">
+				<div class="evf-ai-box__head">
+					<div class="evf-ai-box__title">
+						<h4 id="evf-ai-panel-title"></h4>
+						<p id="evf-ai-panel-intro"></p>
+					</div>
+					<div class="evf-ai-apps" role="tablist">
+						<?php foreach ( self::apps() as $key => $app ) : ?>
+							<button type="button" role="tab" class="evf-ai-apps__tab<?php echo 'claude' === $key ? ' is-active' : ''; ?>" data-app="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $app['label'] ); ?></button>
+						<?php endforeach; ?>
+					</div>
+				</div>
+
+				<div class="evf-ai-box__actions">
+					<button type="button" class="everest-forms-btn everest-forms-btn-primary" id="evf-ai-create"><?php esc_html_e( 'Generate', 'everest-forms' ); ?></button>
+					<button type="button" class="evf-ai-link" id="evf-ai-manual-toggle" aria-controls="evf-ai-out"><?php esc_html_e( 'Manual setup', 'everest-forms' ); ?></button>
+				</div>
+
+				<div class="evf-ai-out" id="evf-ai-out" hidden>
+					<div class="evf-ai-out__head">
+						<div class="evf-ai-out__tabs" id="evf-ai-out-tabs" role="tablist"></div>
+						<span class="evf-ai-once" id="evf-ai-once" hidden><?php echo self::icon( 'warning' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?><?php esc_html_e( 'Shown once. Copy it now.', 'everest-forms' ); ?></span>
+						<button type="button" class="evf-ai-iconbtn" id="evf-ai-out-close" aria-label="<?php esc_attr_e( 'Close', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Close', 'everest-forms' ); ?>"><?php echo self::icon( 'close' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
+					</div>
+					<div id="evf-ai-prompts"></div>
+					<dl class="evf-ai-manual" id="evf-ai-manual" hidden>
+						<dt><?php esc_html_e( 'Server address', 'everest-forms' ); ?></dt>
+						<dd><code id="evf-ai-m-endpoint"><?php echo esc_html( self::endpoint() ); ?></code></dd>
+						<dt><?php esc_html_e( 'User', 'everest-forms' ); ?></dt>
+						<dd><code id="evf-ai-m-user"><?php echo esc_html( $user ? $user->user_login : '-' ); ?></code></dd>
+						<dt><?php esc_html_e( 'Application password', 'everest-forms' ); ?></dt>
+						<dd><code id="evf-ai-m-pass">-</code> <button type="button" class="evf-ai-iconbtn" id="evf-ai-copy-pass" aria-label="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>" hidden><?php echo self::copy_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button></dd>
+						<dt><?php esc_html_e( 'How it signs in', 'everest-forms' ); ?></dt>
+						<dd><?php esc_html_e( 'HTTP header Authorization: Basic, with the user and the application password.', 'everest-forms' ); ?></dd>
+					</dl>
+				</div>
+			</div>
+
+			<section id="evf-ai-connections"><?php echo self::connections_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in connections_html(). ?></section>
+
+			<p class="evf-ai-try">
+				<span class="evf-ai-try__label"><?php esc_html_e( 'Try asking', 'everest-forms' ); ?></span>
+				<span class="evf-ai-try__text" id="evf-ai-ask-text"><?php echo esc_html( $asks[0] ); ?></span>
+				<span class="evf-ai-try__actions">
+					<button type="button" class="evf-ai-iconbtn" id="evf-ai-ask-next" aria-label="<?php esc_attr_e( 'Show a different question', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Show a different question', 'everest-forms' ); ?>"><?php echo self::icon( 'shuffle' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
+					<button type="button" class="evf-ai-iconbtn" id="evf-ai-ask-copy" aria-label="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>"><?php echo self::copy_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
+				</span>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Check the nonce and that the user manages the site, or end the request.
+	 *
+	 * @param string $capability Extra capability needed.
+	 */
+	private static function guard( $capability = 'manage_options' ) {
+		check_ajax_referer( self::NONCE, 'security' );
+
+		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( $capability ) ) {
+			wp_send_json_error( array( 'message' => __( 'You do not have permission to do this.', 'everest-forms' ) ), 403 );
+		}
+	}
+
+	/**
+	 * Current checks and passwords, for the page to redraw.
+	 *
+	 * @return array
+	 */
+	private static function state() {
+		$checks = self::checks();
+
+		return array(
+			'checks'      => self::checks_html( $checks ),
+			'summary'     => self::checks_summary( $checks ),
+			'connections' => self::connections_html(),
+			'consent'     => self::consent_text(),
+		);
+	}
+
+	/**
+	 * Make the AI user and a password, and answer with what the AI app needs.
+	 */
+	public static function ajax_create() {
+		self::guard( 'create_users' );
+
+		if ( ! EVF_AI_Access::is_on() ) {
+			wp_send_json_error( array( 'message' => __( 'Switch on Enable AI Abilities and save first.', 'everest-forms' ) ), 400 );
+		}
+
+		$app    = isset( $_POST['app'] ) ? sanitize_text_field( wp_unslash( $_POST['app'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in self::guard().
+		$result = self::create_connection( $app );
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+		}
+
+		wp_send_json_success( $result + self::state() );
+	}
+
+	/**
+	 * Run the checks again.
+	 */
+	public static function ajax_check() {
+		self::guard();
+
+		wp_send_json_success( self::state() );
+	}
+
+	/**
+	 * Remove one password of the AI user.
+	 */
+	public static function ajax_remove() {
+		self::guard();
+
+		$uuid = isset( $_POST['uuid'] ) ? sanitize_text_field( wp_unslash( $_POST['uuid'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in self::guard().
+
+		if ( '' === $uuid || 0 === self::revoke( $uuid ) ) {
+			wp_send_json_error( array( 'message' => __( 'That password was not found. Reload the page to see the current list.', 'everest-forms' ) ), 404 );
+		}
+
+		wp_send_json_success( self::state() );
+	}
+
+	/**
+	 * Remove every password of the AI user.
+	 */
+	public static function ajax_revoke() {
+		self::guard();
+
+		self::revoke( '' );
+
+		wp_send_json_success( self::state() );
+	}
+
+	/**
+	 * Install or activate the MCP Adapter.
+	 */
+	public static function ajax_adapter() {
+		self::guard( 'activate_plugins' );
+
+		$result = self::install_adapter();
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => wp_strip_all_tags( $result->get_error_message() ) ), 400 );
+		}
+
+		wp_send_json_success( self::state() );
+	}
+
+	/**
+	 * Switch on the general Enable Log setting, so AI actions are recorded, and run the checks again.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function ajax_log() {
+		self::guard();
+
+		update_option( 'everest_forms_enable_log', 'yes' );
+
+		wp_send_json_success( self::state() );
+	}
+}

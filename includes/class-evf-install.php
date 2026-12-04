@@ -328,6 +328,11 @@ class EVF_Install {
 	 * Sets up the default options used on the settings page.
 	 */
 	private static function create_options() {
+		if ( self::is_new_install() ) {
+			add_option( EVF_AI_Access::ENABLED_OPTION, 'no' );
+			add_option( EVF_AI_Access::CHANGES_OPTION, 'no' );
+		}
+
 		// Include settings so that we can run through defaults.
 		include_once __DIR__ . '/admin/class-evf-admin-settings.php';
 
@@ -515,7 +520,7 @@ class EVF_Install {
 	 *
 	 * @return array $capabilities Core capabilities.
 	 */
-	private static function get_core_capabilities() {
+	public static function get_core_capabilities() {
 		$capabilities = array();
 
 		$capabilities['core'] = array(

@@ -715,6 +715,7 @@ class EVF_Admin_Assets {
 				'allStepsCompleted' => (
 					EVF_Admin_Dashboard::is_spam_protection_completed()
 					&& (bool) get_option( 'everest_forms_test_email_sent', false )
+					&& EVF_Admin_Dashboard::is_ai_step_completed()
 				) ? '1' : '0',
 			)
 		);
