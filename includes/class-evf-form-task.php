@@ -570,6 +570,8 @@ class EVF_Form_Task {
 			// Pass the form created date into the form data.
 			$this->form_data['created'] = $form->post_date;
 
+			$files_to_delete = array();
+
 			// Format and Sanitize inputs.
 			foreach ( (array) $this->form_data['form_fields'] as $field ) {
 				$field_id     = $field['id'];
@@ -598,51 +600,13 @@ class EVF_Form_Task {
 						$deleted_files = isset( $_POST[ 'everest_forms_' . $form_id . '_delete_' . $field_id ] )
 							? stripslashes_deep( $_POST[ 'everest_forms_' . $form_id . '_delete_' . $field_id ] )
 							: '';
+						$deleted_files = is_string( $deleted_files ) ? json_decode( $deleted_files, true ) : array();
 
-						if ( ! empty( $deleted_files ) ) {
-							$deleted_files = json_decode( $deleted_files, true );
+						foreach ( (array) $deleted_files as $file ) {
+							$file = is_string( $file ) ? json_decode( $file, true ) : null;
 
-							if ( is_array( $deleted_files ) ) {
-								$upload_dir      = wp_get_upload_dir();
-								$uploads_baseurl = trailingslashit( $upload_dir['baseurl'] );
-								$uploads_basedir = wp_normalize_path( trailingslashit( $upload_dir['basedir'] ) );
-
-								foreach ( $deleted_files as $file ) {
-									$file = json_decode( $file, true );
-
-									if ( empty( $file['value'] ) || ! is_string( $file['value'] ) ) {
-										continue;
-									}
-
-									$file_url = esc_url_raw( $file['value'] );
-
-									if ( 0 !== strpos( $file_url, $uploads_baseurl ) ) {
-										continue;
-									}
-
-									$path      = wp_parse_url( $file_url, PHP_URL_PATH );
-									$base_path = wp_parse_url( $uploads_baseurl, PHP_URL_PATH );
-
-									if ( ! is_string( $path ) || ! is_string( $base_path ) || 0 !== strpos( $path, $base_path ) ) {
-										continue;
-									}
-
-									$relative_path = ltrim( substr( $path, strlen( $base_path ) ), '/' );
-									$candidate     = wp_normalize_path( $uploads_basedir . $relative_path );
-									$resolved_path = realpath( $candidate );
-
-									if ( false === $resolved_path ) {
-										continue;
-									}
-
-									$resolved_path = wp_normalize_path( $resolved_path );
-
-									if ( 0 !== strpos( $resolved_path, $uploads_basedir ) ) {
-										continue;
-									}
-
-									FormHelper::remove_file( $file_url );
-								}
+							if ( FormHelper::is_valid_file_key( $form_id, $field_id, $file ) ) {
+								$files_to_delete[] = $file['value'];
 							}
 						}
 					}
@@ -797,6 +761,12 @@ class EVF_Form_Task {
 				}
 			}
 			$entry_id = $this->entry_save( $this->form_fields, $entry, $this->form_data['id'], $this->form_data );
+
+			if ( ! is_wp_error( $entry_id ) ) {
+				foreach ( $files_to_delete as $file_url ) {
+					FormHelper::remove_file( $file_url );
+				}
+			}
 
 			do_action( 'everest_forms_process_user_registration', $this->form_fields, $entry, $this->form_data, $entry_id );
 
@@ -1697,7 +1667,7 @@ class EVF_Form_Task {
 	 */
 	public function load_previous_field_value( $properties, $field, $form_data ) {
 
-		if ( ! isset( $_POST['everest_forms'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! isset( $_POST['everest_forms'] ) || in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return $properties;
 		}
 		$data = ! empty( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
