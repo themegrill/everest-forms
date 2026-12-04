@@ -61,8 +61,48 @@ jQuery( function ( $ ) {
 				everest_forms.onSubmitErrorScroll();
 			});
 
+			$( document.body ).on( 'change', '.evf-field-address-country', this.update_address_states );
+
 			// Trigger custom event
 			$(document.body).trigger('everest_forms_loaded');
+		},
+		update_address_states: function() {
+			var $country = $( this ),
+				country  = $country.val(),
+				stateId  = this.id.replace( /-country$/, '-state' );
+
+			if ( 'undefined' !== typeof evf_state_drop_down_params || ! document.getElementById( stateId ) ) {
+				return;
+			}
+
+			$.post( everest_forms_params.ajax_url, { action: 'everest_forms_get_states', country: country }, function( response ) {
+				var $current    = $( document.getElementById( stateId ) ),
+					placeholder = $current.attr( 'placeholder' ),
+					states      = response && response.success ? response.data : {},
+					$field      = $.isEmptyObject( states ) ? $( '<input type="text">' ) : $( '<select></select>' );
+
+				if ( ! $current.length || $country.val() !== country ) {
+					return;
+				}
+
+				$.each( $current[0].attributes, function( i, attr ) {
+					if ( 'type' !== attr.name && 'value' !== attr.name ) {
+						$field.attr( attr.name, attr.value );
+					}
+				} );
+
+				if ( $field.is( 'select' ) ) {
+					if ( placeholder ) {
+						$field.append( $( '<option class="placeholder" value="" selected disabled></option>' ).text( placeholder ) );
+					}
+
+					$.each( states, function( key, label ) {
+						$field.append( $( '<option></option>' ).val( key ).text( label ) );
+					} );
+				}
+
+				$current.replaceWith( $field );
+			} );
 		},
 		init_inputMask: function() {
 			// Only load if jQuery inputMask library exists.

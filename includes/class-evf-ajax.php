@@ -143,6 +143,7 @@ class EVF_AJAX {
 			'update_tags_in_bulk'             => false,
 			'save_clean_talk_settings'        => true,
 			'get_form_update_nonce'           => true,
+			'get_states'                      => true,
 		);
 
 		foreach ( $ajax_events as $ajax_event => $nopriv ) {
@@ -2380,6 +2381,18 @@ class EVF_AJAX {
 		}
 
 		wp_send_json_success( wp_create_nonce( 'everest-forms_process_submit' ) );
+	}
+
+	/**
+	 * Get the states of a country for the address field.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function get_states() {
+		$country = isset( $_POST['country'] ) ? sanitize_text_field( wp_unslash( $_POST['country'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$states  = evf_get_states();
+
+		wp_send_json_success( ! empty( $states[ $country ] ) ? $states[ $country ] : array() );
 	}
 }
 
