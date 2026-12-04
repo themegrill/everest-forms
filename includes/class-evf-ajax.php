@@ -619,7 +619,7 @@ class EVF_AJAX {
 
 		$stored_form = evf()->form->get( absint( $data['id'] ), array( 'content_only' => true ) );
 
-		if ( ! empty( $stored_form['payments'] ) && is_array( $stored_form['payments'] ) ) {
+		if ( empty( $stored_form['is_new_form'] ) && ! empty( $stored_form['payments'] ) && is_array( $stored_form['payments'] ) ) {
 			foreach ( $stored_form['payments'] as $gateway => $gateway_settings ) {
 				if ( ! isset( $data['payments'][ $gateway ] ) ) {
 					$data['payments'][ $gateway ] = wp_slash( $gateway_settings );
