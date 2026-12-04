@@ -95,7 +95,7 @@ class EVF_Field_Wysiwyg extends EVF_Form_Fields {
 	 */
 	public function entry_single_data( $meta, $entry ) {
 		foreach ( evf_decode( $entry->fields ) as $key => $entry ) {
-			if ( $this->type === $entry['type'] ) {
+			if ( $this->type === $entry['type'] && ! is_array( $meta[ $entry['meta_key'] ] ?? null ) ) {
 				$meta[ $entry['meta_key'] ] = serialize(
 					array(
 						'type'  => $this->type,
