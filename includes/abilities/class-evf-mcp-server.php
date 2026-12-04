@@ -28,6 +28,18 @@ defined( 'ABSPATH' ) || exit;
 class EVF_MCP_Server {
 
 	/**
+	 * Seconds to wait for the user's answer.
+	 */
+	const ASK_WAIT = 120;
+
+	/**
+	 * The request being answered: whether its reply may be a stream, its MCP session, and a session it opens.
+	 *
+	 * @var array
+	 */
+	protected static $context = array();
+
+	/**
 	 * REST permission check.
 	 *
 	 * Authenticated users only. Per-tool checks are enforced again inside
@@ -77,10 +89,19 @@ class EVF_MCP_Server {
 			);
 		}
 
+		if ( 'DELETE' === $request->get_method() ) {
+			return new WP_REST_Response( null, 405, array( 'Allow' => 'GET, POST' ) );
+		}
+
 		$body = $request->get_json_params();
 		if ( empty( $body ) || ! is_array( $body ) ) {
 			return self::jsonrpc_error( null, -32700, 'Parse error: invalid JSON body.' );
 		}
+
+		self::$context = array(
+			'stream'  => ! isset( $body[0] ) && false !== strpos( (string) $request->get_header( 'accept' ), 'text/event-stream' ),
+			'session' => sanitize_key( (string) $request->get_header( 'mcp-session-id' ) ),
+		);
 
 		// Batch support per JSON-RPC 2.0.
 		if ( isset( $body[0] ) ) {
@@ -97,7 +118,11 @@ class EVF_MCP_Server {
 		$resp = self::dispatch( $body );
 
 		// A notification gets 202 Accepted with no body, as the Streamable HTTP transport requires.
-		return null === $resp ? new WP_REST_Response( null, 202 ) : new WP_REST_Response( $resp, 200 );
+		if ( null === $resp ) {
+			return new WP_REST_Response( null, 202 );
+		}
+
+		return new WP_REST_Response( $resp, 200, empty( self::$context['new_session'] ) ? array() : array( 'Mcp-Session-Id' => self::$context['new_session'] ) );
 	}
 
 	/**
@@ -143,8 +168,18 @@ class EVF_MCP_Server {
 		// Notifications (no id) get no response.
 		$is_notification = ! array_key_exists( 'id', $msg );
 
+		if ( '' === $method && null !== $id && ( isset( $msg['result'] ) || isset( $msg['error'] ) ) ) {
+			self::store_answer( (string) $id, $msg );
+			return null;
+		}
+
 		switch ( $method ) {
 			case 'initialize':
+				if ( isset( $params['capabilities']['elicitation'] ) ) {
+					self::$context['new_session'] = wp_generate_uuid4();
+					set_transient( 'evf_mcp_ask_' . self::$context['new_session'], get_current_user_id(), WEEK_IN_SECONDS );
+				}
+
 				$versions = self::protocol_versions();
 				$asked    = isset( $params['protocolVersion'] ) ? (string) $params['protocolVersion'] : '';
 				$result   = array(
@@ -177,7 +212,7 @@ class EVF_MCP_Server {
 				if ( '' === $name ) {
 					return self::jsonrpc_error( $id, -32602, 'Missing required parameter: name.' );
 				}
-				$result = self::tools_call( $name, $args );
+				$result = self::tools_call( $name, $args, $id );
 				if ( is_wp_error( $result ) ) {
 					return self::jsonrpc_error( $id, -32000, $result->get_error_message(), $result->get_error_data() );
 				}
@@ -297,7 +332,7 @@ class EVF_MCP_Server {
 			'- Multi-part and conversational are MUTUALLY EXCLUSIVE on the same form — never set both.',
 			'',
 			'## Addon-required errors — how to react',
-			'- action:"activate" -> addon is installed but inactive. activate-addon is TWO-STEP: first call WITHOUT confirm returns confirmation_required and does nothing. You MUST ask the user to confirm, then call activate-addon again with confirm:true, then retry the original call. Never set confirm:true unless the user explicitly agreed in this conversation.',
+			'- action:"activate" -> addon is installed but inactive. When your app can ask the user directly, activate-addon asks them itself and returns the outcome in one call. Otherwise it is TWO-STEP: first call WITHOUT confirm returns confirmation_required and does nothing. You MUST ask the user to confirm, then call activate-addon again with confirm:true, then retry the original call. Never set confirm:true unless the user explicitly agreed in this conversation.',
 			'- action:"install_or_upgrade" -> addon is NOT installed. Do NOT call activate-addon (it will fail). Tell the user to install/purchase it from their Everest Forms account or upgrade their plan.',
 			'- If the user declines either, omit the offending field/setting and proceed with the rest.',
 			'- You can pre-check availability with list-addons (look at fully_operational) before building.',
@@ -339,9 +374,10 @@ class EVF_MCP_Server {
 	 *
 	 * @param string $tool_name Tool name (MCP-side, e.g. "list-forms").
 	 * @param array  $arguments Arguments.
+	 * @param mixed  $id        JSON-RPC id of the call, for a reply streamed after asking the user.
 	 * @return array|WP_Error Result envelope for MCP, or error.
 	 */
-	protected static function tools_call( $tool_name, $arguments ) {
+	protected static function tools_call( $tool_name, $arguments, $id = null ) {
 		// Accept either the bare name ("list-forms") or the fully-qualified
 		// ability id ("everest-forms/list-forms"). Sanitize and validate
 		// against the actual registry so unknown names fail fast with a clear
@@ -361,14 +397,31 @@ class EVF_MCP_Server {
 			);
 		}
 
+		$ask = 'activate-addon' === $bare && self::can_ask();
+		if ( $ask ) {
+			unset( $arguments['confirm'] );
+		}
+
 		$result = EVF_Abilities_Registry::instance()->execute( $ability_id, $arguments );
 
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
 
-		// MCP expects "content" array of typed parts. We return a single
-		// JSON text part so clients can both parse it and show it.
+		if ( $ask && ! empty( $result['requires_confirm'] ) ) {
+			self::ask_and_reply( $id, $ability_id, $arguments, $result );
+		}
+
+		return self::tool_result( $result );
+	}
+
+	/**
+	 * Wrap an ability result as MCP tool content: one JSON text part, so clients can both parse it and show it.
+	 *
+	 * @param mixed $result Ability result.
+	 * @return array
+	 */
+	protected static function tool_result( $result ) {
 		return array(
 			'content' => array(
 				array(
@@ -378,6 +431,151 @@ class EVF_MCP_Server {
 			),
 			'isError' => false,
 		);
+	}
+
+	/**
+	 * Whether this call can ask the user: the AI app said it can at initialize, and the reply may be a stream.
+	 *
+	 * @return bool
+	 */
+	protected static function can_ask() {
+		return ! empty( self::$context['stream'] ) && ! empty( self::$context['session'] ) && get_current_user_id() === (int) get_transient( 'evf_mcp_ask_' . self::$context['session'] );
+	}
+
+	/**
+	 * Ask the user in the AI app (MCP elicitation), wait for the answer, run the ability only on yes, and stream the
+	 * reply. Ends the request.
+	 *
+	 * @param mixed  $id         JSON-RPC id of the tool call.
+	 * @param string $ability_id Ability id.
+	 * @param array  $arguments  Tool arguments, without confirm.
+	 * @param array  $pending    What the ability returned before approval, with its question.
+	 */
+	protected static function ask_and_reply( $id, $ability_id, $arguments, $pending ) {
+		global $wpdb;
+
+		$ask_id = 'evf-ask-' . wp_generate_uuid4();
+		$option = 'evf_mcp_answer_' . md5( $ask_id );
+
+		add_option(
+			$option,
+			array(
+				'user'    => get_current_user_id(),
+				'session' => self::$context['session'],
+				'answer'  => null,
+			),
+			'',
+			'no'
+		);
+
+		header( 'Content-Type: text/event-stream' );
+		header( 'Cache-Control: no-cache' );
+		header( 'X-Accel-Buffering: no' );
+		while ( ob_get_level() > 0 ) {
+			ob_end_flush();
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			set_time_limit( self::ASK_WAIT + 30 );
+		}
+
+		self::send_event(
+			array(
+				'jsonrpc' => '2.0',
+				'id'      => $ask_id,
+				'method'  => 'elicitation/create',
+				'params'  => array(
+					'message'         => isset( $pending['question'] ) ? $pending['question'] : $pending['message'],
+					'requestedSchema' => array(
+						'type'       => 'object',
+						'properties' => array(
+							'confirm' => array(
+								'type'    => 'boolean',
+								'title'   => __( 'Yes, go ahead', 'everest-forms' ),
+								'default' => true,
+							),
+						),
+					),
+				),
+			)
+		);
+
+		$answer = null;
+		$until  = time() + self::ASK_WAIT;
+		$beat   = time();
+
+		while ( null === $answer && time() < $until && ! connection_aborted() ) {
+			usleep( 500000 );
+			$stored = maybe_unserialize( $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $option ) ) );
+			$answer = is_array( $stored ) ? $stored['answer'] : null;
+
+			if ( time() - $beat >= 10 ) {
+				echo ": keep-alive\n\n";
+				flush();
+				$beat = time();
+			}
+		}
+
+		delete_option( $option );
+
+		$name = substr( $ability_id, strlen( EVF_Abilities::NAMESPACE_ID ) + 1 );
+		$yes  = isset( $answer['action'] ) && 'accept' === $answer['action'] && ( ! isset( $answer['content']['confirm'] ) || true === $answer['content']['confirm'] );
+
+		if ( $yes ) {
+			$final = EVF_Abilities_Registry::instance()->execute( $ability_id, array_merge( $arguments, array( 'confirm' => true ) ) );
+		} elseif ( isset( $answer['error'] ) ) {
+			delete_transient( 'evf_mcp_ask_' . self::$context['session'] );
+			$final = $pending;
+		} else {
+			EVF_AI_Activity::record(
+				array(
+					'ability' => $name,
+					'level'   => 'write',
+					'outcome' => 'refused',
+					'code'    => null === $answer ? 'no_answer' : 'user_declined',
+				)
+			);
+			$final = array(
+				'status'  => null === $answer ? 'no_answer' : 'declined',
+				'message' => null === $answer ? 'The user did not answer in time, so nothing changed. Ask them in chat whether they still want this, then call again.' : 'The user said no, so nothing changed. Do not ask again unless they bring it up.',
+			);
+		}
+
+		self::send_event(
+			is_wp_error( $final ) ? self::jsonrpc_error( $id, -32000, $final->get_error_message(), $final->get_error_data() ) : array(
+				'jsonrpc' => '2.0',
+				'id'      => $id,
+				'result'  => self::tool_result( $final ),
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Send one JSON-RPC message on the event stream.
+	 *
+	 * @param array $message JSON-RPC message.
+	 */
+	protected static function send_event( $message ) {
+		echo 'event: message' . "\n" . 'data: ' . wp_json_encode( $message ) . "\n\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-RPC for the MCP client, not HTML.
+		flush();
+	}
+
+	/**
+	 * Keep the user's answer to a question this site asked, when it comes from the same user and session.
+	 *
+	 * @param string $ask_id JSON-RPC id of the question.
+	 * @param array  $msg    The AI app's response.
+	 */
+	protected static function store_answer( $ask_id, $msg ) {
+		$option = 'evf_mcp_answer_' . md5( $ask_id );
+		$record = get_option( $option );
+
+		if ( ! is_array( $record ) || null !== $record['answer'] || get_current_user_id() !== (int) $record['user'] || self::$context['session'] !== $record['session'] ) {
+			return;
+		}
+
+		$record['answer'] = isset( $msg['result'] ) && is_array( $msg['result'] ) ? $msg['result'] : array( 'error' => true );
+		update_option( $option, $record, false );
 	}
 
 	/**

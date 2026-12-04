@@ -449,11 +449,13 @@ class EVF_Abilities_Handlers {
 		if ( ! $confirmed ) {
 			$name = isset( $installed[ $plugin ]['Name'] ) ? $installed[ $plugin ]['Name'] : $plugin;
 			return array(
-				'status'             => 'confirmation_required',
-				'plugin'             => $plugin,
-				'addon'              => $name,
-				'requires_confirm'   => true,
-				'message'            => sprintf( 'Activating the "%s" addon will change this site. Ask the user to confirm, then call activate-addon again with confirm:true to proceed. Do NOT activate without the user\'s explicit agreement.', $name ),
+				'status'           => 'confirmation_required',
+				'plugin'           => $plugin,
+				'addon'            => $name,
+				'requires_confirm' => true,
+				'message'          => sprintf( 'Activating the "%s" addon will change this site. Ask the user to confirm, then call activate-addon again with confirm:true to proceed. Do NOT activate without the user\'s explicit agreement.', $name ),
+				/* translators: %s: addon name */
+				'question'         => sprintf( __( 'Activate the "%s" addon on this site?', 'everest-forms' ), $name ),
 			);
 		}
 

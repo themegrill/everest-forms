@@ -420,7 +420,7 @@ class EVF_Abilities {
 				'name' => 'activate-addon',
 				'args' => array(
 					'label'               => __( 'Activate an Everest Forms addon', 'everest-forms' ),
-					'description'         => __( 'Activate an installed Everest Forms addon plugin by its plugin file (e.g. "everest-forms-survey-polls-quiz/everest-forms-survey-polls-quiz.php"). TWO-STEP: calling without confirm:true returns status:"confirmation_required" and does NOT activate — you must ask the user to confirm, then call again with confirm:true. Activating plugins changes site state, so never confirm on the user\'s behalf. If the plugin is not installed, the response indicates the user must install/upgrade it from their Everest Forms account.', 'everest-forms' ),
+					'description'         => __( 'Activate an installed Everest Forms addon plugin by its plugin file (e.g. "everest-forms-survey-polls-quiz/everest-forms-survey-polls-quiz.php"). If your app can ask the user directly (MCP elicitation), the site asks them and this one call returns the outcome: activated, declined or no_answer. Otherwise it is TWO-STEP: calling without confirm:true returns status:"confirmation_required" and does NOT activate — you must ask the user to confirm, then call again with confirm:true. Activating plugins changes site state, so never confirm on the user\'s behalf. If the plugin is not installed, the response indicates the user must install/upgrade it from their Everest Forms account.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'plugin' ),
@@ -718,7 +718,7 @@ class EVF_Abilities {
 			'everest-forms/v1',
 			'/mcp',
 			array(
-				'methods'             => array( 'POST', 'GET' ),
+				'methods'             => array( 'POST', 'GET', 'DELETE' ),
 				'callback'            => array( 'EVF_MCP_Server', 'handle_request' ),
 				'permission_callback' => array( 'EVF_MCP_Server', 'permission_check' ),
 			)
