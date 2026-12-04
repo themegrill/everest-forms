@@ -22,7 +22,7 @@
       "slug": "everest-forms-captcha",
       "name": "Everest Forms Captcha",
       "image": "extensions-json/sections/images/custom-captcha.png",
-      "excerpt": "Stop bot submissions with custom question or math captchas.",
+      "excerpt": "Stop bot submissions with custom question or math CAPTCHAs.",
       "link": "https://docs.everestforms.net/docs/captcha/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "16/07/2019",
       "plan": [
@@ -36,7 +36,7 @@
       "popular_rank": 2
     },
     {
-      "title": "Multi Part Forms",
+      "title": "Multi-Part Forms",
       "slug": "everest-forms-multi-part",
       "name": "Everest Forms Multi Part",
       "image": "extensions-json/sections/images/Multi-Part-Forms.png",
@@ -90,7 +90,7 @@
       "popular_rank": 5
     },
     {
-      "title": "Survey Polls and Quiz",
+      "title": "Surveys, Polls, and Quizzes",
       "slug": "everest-forms-survey-polls-quiz",
       "name": "Everest Forms Survey, Polls and Quiz",
       "image": "extensions-json/sections/images/survey-polls-quiz.png",
@@ -144,7 +144,7 @@
       "popular_rank": 9
     },
     {
-      "title": "Save And Continue",
+      "title": "Save and Continue",
       "slug": "everest-forms-save-and-continue",
       "name": "Everest Forms Save And Continue",
       "image": "extensions-json/sections/images/Save-And-Continue.png",
@@ -202,7 +202,7 @@
       "slug": "everest-forms-geolocation",
       "name": "Everest Forms Geolocation",
       "image": "extensions-json/sections/images/Geolocation.png",
-      "excerpt": "Collect the IP, country and postal code of your leads.",
+      "excerpt": "Collect the IP address, country and postal code of your leads.",
       "link": "https://docs.everestforms.net/docs/geolocation/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "15/09/2018",
       "plan": [
@@ -310,7 +310,7 @@
       "slug": "everest-forms-cloud-storage",
       "name": "Everest Forms Cloud Storage",
       "image": "extensions-json/sections/images/cloud-storage.png",
-      "excerpt": "Upload form submission & files to Amazon S3 and OneDrive.",
+      "excerpt": "Upload form submissions and files to Amazon S3 and OneDrive.",
       "link": "https://docs.everestforms.net/docs/cloud-storage/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "31/08/2022",
       "plan": [
@@ -324,7 +324,7 @@
       "popular_rank": 23
     },
     {
-      "title": "Hubspot",
+      "title": "HubSpot",
       "slug": "everest-forms-hubspot",
       "name": "Everest Forms Hubspot",
       "image": "extensions-json/sections/images/Hubspot.png",
@@ -382,7 +382,7 @@
       "slug": "everest-forms-razorpay",
       "name": "Everest Forms Razorpay",
       "image": "extensions-json/sections/images/Razorpay.png",
-      "excerpt": "Add Razorpay payment to your forms to accept payments from India.",
+      "excerpt": "Accept payments in India with Razorpay in your forms.",
       "link": "https://docs.everestforms.net/docs/razorpay/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "19/05/2022",
       "plan": [
@@ -400,7 +400,7 @@
       "slug": "everest-forms-zoho",
       "name": "Everest Forms Zoho CRM",
       "image": "extensions-json/sections/images/zoho.png",
-      "excerpt": "Collect leads through Everest Forms and add them to Zoho CRM.",
+      "excerpt": "Send leads from your forms to Zoho CRM.",
       "link": "https://docs.everestforms.net/docs/zoho-crm/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "19/07/2022",
       "plan": [
@@ -471,7 +471,7 @@
       "slug": "everest-forms-icontact",
       "name": "Everest Forms- iContact",
       "image": "extensions-json/sections/images/iContact.png",
-      "excerpt": "Add contacts to iContact mailing list with field data on form submission.",
+      "excerpt": "Add contacts to your iContact lists when a form is submitted.",
       "link": "https://docs.everestforms.net/docs/icontact/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "20/05/2024",
       "plan": [
@@ -484,7 +484,7 @@
       "demo_video_url": "Lqdh-LujsUA"
     },
     {
-      "title": "Woocommerce",
+      "title": "WooCommerce",
       "slug": "everest-forms-woocommerce",
       "name": "Everest Forms- Woocommerce",
       "image": "extensions-json/sections/images/Woocommerce.png",
@@ -505,7 +505,7 @@
       "slug": "everest-forms-moosend",
       "name": "Everest Forms- Moosend",
       "image": "extensions-json/sections/images/Moosend.png",
-      "excerpt": "Add leads captured from forms to Moosend marketing list.",
+      "excerpt": "Add leads from your forms to your Moosend mailing lists.",
       "link": "https://docs.everestforms.net/docs/moosend/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "20/05/2024",
       "plan": [
@@ -518,7 +518,7 @@
       "demo_video_url": "xeTf9YP9cpM"
     },
     {
-      "title": "Mailpoet",
+      "title": "MailPoet",
       "slug": "everest-forms-mailpoet",
       "name": "Everest Forms- Mailpoet",
       "image": "extensions-json/sections/images/MailPoet.png",
@@ -556,7 +556,7 @@
       "slug": "everest-forms-telegram",
       "name": "Everest Forms Telegram",
       "image": "extensions-json/sections/images/Telegram.png",
-      "excerpt": "Receive notification on Telegram on each successful form entry.",
+      "excerpt": "Get a Telegram notification for each new form entry.",
       "link": "https://docs.everestforms.net/docs/telegram/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "07/08/2024",
       "plan": [
@@ -627,7 +627,7 @@
       "slug": "everest-forms-getresponse",
       "name": "Everest Forms GetResponse",
       "image": "extensions-json/sections/images/getresponse.png",
-      "excerpt": "Add contacts to GetResponse email list through Everest Forms.",
+      "excerpt": "Add contacts to your GetResponse lists when a form is submitted.",
       "link": "https://docs.everestforms.net/docs/getresponse/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "26/09/2022",
       "plan": [
@@ -661,7 +661,7 @@
       "slug": "everest-forms-constant-contact",
       "name": "Everest Forms Constant Contact",
       "image": "extensions-json/sections/images/constant-contact.png",
-      "excerpt": "Connect Everest Forms to Constant Contact to manage captured leads.",
+      "excerpt": "Add contacts to your Constant Contact lists from your forms.",
       "link": "https://docs.everestforms.net/docs/constant-contact/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "31/08/2022",
       "plan": [
@@ -784,7 +784,7 @@
       "slug": "everest-forms-landingpages",
       "name": "Everest Forms- LandingPages",
       "image": "extensions-json/sections/images/LandingPage.png",
-      "excerpt": "Create distraction-free custom landing pages for lead-generation.",
+      "excerpt": "Create distraction-free custom landing pages for lead generation.",
       "link": "https://docs.everestforms.net/docs/landing-page/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "07/08/2024",
       "plan": [
@@ -797,7 +797,7 @@
       "demo_video_url": "r2N26kMvEtE"
     },
     {
-      "title": "Aweber",
+      "title": "AWeber",
       "slug": "everest-forms-aweber",
       "name": "Everest Forms- Aweber",
       "image": "extensions-json/sections/images/aweber.png",
@@ -818,7 +818,7 @@
       "slug": "everest-forms-calculations",
       "name": "Everest Forms Calculations",
       "image": "extensions-json/sections/images/calculations.png",
-      "excerpt": "Build calculators like price estimators and BMI with your fields.",
+      "excerpt": "Build price, BMI and other calculators from your form fields.",
       "link": "https://docs.everestforms.net/docs/calculations/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "29/03/2022",
       "plan": [
@@ -921,7 +921,7 @@
       "slug": "everest-forms-activecampaign",
       "name": "Everest Forms ActiveCampaign",
       "image": "extensions-json/sections/images/activecampaign.png",
-      "excerpt": "Add contacts to ActiveCampaign lists and groups with a note.",
+      "excerpt": "Add contacts to ActiveCampaign lists, with tags and notes.",
       "link": "https://docs.everestforms.net/docs/activecampaign/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "15/07/2020",
       "plan": [
@@ -939,7 +939,7 @@
       "slug": "everest-forms-getgist",
       "name": "Everest Forms GetGist",
       "image": "extensions-json/sections/images/getgist.png",
-      "excerpt": "Capture leads through Everest Forms for GetGist campaign.",
+      "excerpt": "Add leads from your forms to GetGist, with tags.",
       "link": "https://docs.everestforms.net/docs/getgist/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "xx/xx/2024",
       "plan": [
@@ -1006,7 +1006,7 @@
       "demo_video_url": ""
     },
     {
-      "title": "WP Bakery Builder",
+      "title": "WPBakery Page Builder",
       "slug": "everest-forms-wpbakery-builder",
       "name": "Everest Forms WP Bakery Builder",
       "image": "extensions-json/sections/images/wpbakery.png",
@@ -1027,7 +1027,7 @@
       "slug": "everest-forms-sms-notifications",
       "name": "Everest Forms SMS Notifications",
       "image": "extensions-json/sections/images/sms-notifications.png",
-      "excerpt": "Notify users of successful form submission using SMS Notifications.",
+      "excerpt": "Send SMS notifications when a form is submitted.",
       "link": "https://docs.everestforms.net/docs/sms-notification/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "19/05/2022",
       "plan": [
