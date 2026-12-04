@@ -67,6 +67,14 @@ class EVF_Form_Task {
 	public $evf_notice_print = false;
 
 	/**
+	 * Success message, display location and form state set for a same-page submission.
+	 *
+	 * @since 3.6.7
+	 * @var array
+	 */
+	public $success_state = array();
+
+	/**
 	 * Primary class constructor.
 	 *
 	 * @since 1.0.0
@@ -1019,8 +1027,8 @@ class EVF_Form_Task {
 				evf_add_notice( $message, 'success' );
 			}
 
-			$form_state_type                 = isset( $this->form_data['settings']['form_state_type'] ) ? $this->form_data['settings']['form_state_type'] : 'hide';
-			$_REQUEST['evf_form_state_type'] = sanitize_text_field( $form_state_type );
+			$form_state_type                        = isset( $this->form_data['settings']['form_state_type'] ) ? $this->form_data['settings']['form_state_type'] : 'hide';
+			$this->success_state['form_state_type'] = sanitize_text_field( $form_state_type );
 
 		} elseif ( ! empty( $submission_redirection_process ) && 'same' == $submission_redirection_process['redirect_to'] ) {
 			$form_state_type = $submission_redirection_process['settings']['form_state_type'];
@@ -1035,9 +1043,11 @@ class EVF_Form_Task {
 				evf_add_notice( $message, 'success' );
 			}
 			// Setting message to reflect back after page refresh.
-			$_REQUEST['evf_message_display_location'] = sanitize_text_field( $message_display_location );
-			$_REQUEST['evf_form_state_type']          = sanitize_text_field( $form_state_type );
-			$_REQUEST['evf_popup_message']            = wp_kses_post( $message );
+			$this->success_state = array(
+				'message_display_location' => sanitize_text_field( $message_display_location ),
+				'form_state_type'          => sanitize_text_field( $form_state_type ),
+				'message'                  => wp_kses_post( $message ),
+			);
 		}
 		$logger->info(
 			'Everest Forms After success Message.',

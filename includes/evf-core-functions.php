@@ -1053,7 +1053,7 @@ function evf_html_attributes($id = '', $class = array(), $datas = array(), $atts
 				if ('style' == $escaped_att && $is_edit_entry) {
 					$parts[] = 'style = "display: block"';
 				} else {
-					$parts[] = $escaped_att . '="' . esc_attr($val) . '"';
+					$parts[] = $escaped_att . '="' . ( 'value' === $escaped_att ? str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_attr( $val ) ) : esc_attr( $val ) ) . '"';
 				}
 			}
 		}
