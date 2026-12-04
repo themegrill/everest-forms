@@ -168,6 +168,26 @@ if ( ! class_exists( 'EVF_Stats' ) ) {
 				);
 			}
 
+			foreach ( $all_plugins as $plugin_file => $plugin ) {
+				$slug = dirname( $plugin_file );
+
+				if (
+					0 !== strpos( $slug, 'everest-forms-' ) ||
+					'everest-forms-pro' === $slug ||
+					isset( $addons_data['active_addons'][ $slug ] ) ||
+					! is_plugin_active( $plugin_file )
+				) {
+					continue;
+				}
+
+				$addons_data['active_addons'][ $slug ] = array(
+					'product_name'    => trim( $plugin['Name'] ),
+					'product_version' => $plugin['Version'],
+					'product_type'    => 'addon',
+					'product_slug'    => $slug,
+				);
+			}
+
 			return $addons_data;
 		}
 
