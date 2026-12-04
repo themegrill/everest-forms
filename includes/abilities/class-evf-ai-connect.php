@@ -341,12 +341,15 @@ class EVF_AI_Connect {
 	 */
 	public static function prompts() {
 		return array(
-			__( 'Which of my forms got the most entries in the last 30 days?', 'everest-forms' ),
-			__( 'Summarize the latest 10 entries of my contact form.', 'everest-forms' ),
-			__( 'Which forms have had no entries this month?', 'everest-forms' ),
-			__( 'Create a contact form with name, email and message fields.', 'everest-forms' ),
-			__( 'Duplicate my contact form and call it Support Request.', 'everest-forms' ),
-			__( 'Star every entry from this week that mentions a refund.', 'everest-forms' ),
+			__( 'How did my forms do in the last 30 days? Show the top forms by entries and any that got none.', 'everest-forms' ),
+			__( 'Show my unread entries from this week across all forms, with each person\'s name and email.', 'everest-forms' ),
+			__( 'Summarize the latest 20 entries of my Contact Form and group them by topic.', 'everest-forms' ),
+			__( 'Create an Event Registration form with Name, Email, Phone and a Ticket Type dropdown.', 'everest-forms' ),
+			__( 'Add a Phone field and a \'How did you hear about us?\' dropdown to my Contact Form.', 'everest-forms' ),
+			__( 'Duplicate my Contact Form as Support Request and change its submit button text to \'Get Help\'.', 'everest-forms' ),
+			__( 'Check today\'s entries and mark the obvious spam as Spam.', 'everest-forms' ),
+			__( 'Star every entry from this month that mentions a refund.', 'everest-forms' ),
+			__( 'Turn off my Newsletter form so it stops taking new entries.', 'everest-forms' ),
 		);
 	}
 
