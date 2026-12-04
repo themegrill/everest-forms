@@ -5,7 +5,7 @@
       "slug": "ai-contact-form",
       "name": "AI Contact Form",
       "image": "extensions-json/sections/images/ai.png",
-      "excerpt": "Integrated ChatGPT-powered chatbot into your form.",
+      "excerpt": "Add a ChatGPT-powered chatbot to your forms.",
       "link": "https://docs.everestforms.net/docs/ai/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "23/11/2023",
       "plan": [
@@ -22,7 +22,7 @@
       "slug": "everest-forms-captcha",
       "name": "Everest Forms Captcha",
       "image": "extensions-json/sections/images/custom-captcha.png",
-      "excerpt": "Avoid bot and spam submissions by adding custom questions and match captcha to your forms.",
+      "excerpt": "Stop bot submissions with custom question or math captchas.",
       "link": "https://docs.everestforms.net/docs/captcha/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "16/07/2019",
       "plan": [
@@ -40,7 +40,7 @@
       "slug": "everest-forms-multi-part",
       "name": "Everest Forms Multi Part",
       "image": "extensions-json/sections/images/Multi-Part-Forms.png",
-      "excerpt": "Break your forms into multiple smaller parts for better user engagement.",
+      "excerpt": "Break long forms into smaller steps for better engagement.",
       "link": "https://docs.everestforms.net/docs/multi-part-form/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "31/10/2018",
       "plan": [
@@ -58,7 +58,7 @@
       "slug": "everest-forms-pdf-submission",
       "name": "Everest Forms PDF Submission",
       "image": "extensions-json/sections/images/pdf-submission.png",
-      "excerpt": "Export individual form entries as PDF with option to download and send as email attachment.",
+      "excerpt": "Export entries as PDFs to download or attach to emails.",
       "link": "https://docs.everestforms.net/docs/pdf-form-submission/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "10/09/2018",
       "plan": [
@@ -76,7 +76,7 @@
       "slug": "everest-forms-email-templates",
       "name": "Everest Forms Email Templates",
       "image": "extensions-json/sections/images/email-templates.png",
-      "excerpt": "Perfect your email design using no-code customization tool and live preview.",
+      "excerpt": "Design your emails with a no-code editor and live preview.",
       "link": "https://docs.everestforms.net/docs/email-template/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "23/09/2022",
       "plan": [
@@ -94,7 +94,7 @@
       "slug": "everest-forms-survey-polls-quiz",
       "name": "Everest Forms Survey, Polls and Quiz",
       "image": "extensions-json/sections/images/survey-polls-quiz.png",
-      "excerpt": "Create interactive surveys, polls, and quizzes using Everest Forms to engage your users.",
+      "excerpt": "Create surveys, polls and quizzes to engage your users.",
       "link": "https://docs.everestforms.net/docs/survey-polls-and-quiz/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "22/03/2019",
       "plan": [
@@ -112,7 +112,7 @@
       "slug": "everest-forms-paypal-standard",
       "name": "Everest Forms PayPal Standard",
       "image": "extensions-json/sections/images/payment-paypal.png",
-      "excerpt": "Integrate PayPal with Everest Forms to collect deposits, payments, and donations.",
+      "excerpt": "Collect payments, deposits and donations with PayPal.",
       "link": "https://docs.everestforms.net/docs/paypal-standard/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "10/09/2018",
       "plan": [
@@ -130,7 +130,7 @@
       "slug": "everest-forms-google-sheets",
       "name": "Everest Forms Google Sheets",
       "image": "extensions-json/sections/images/google-sheets.png",
-      "excerpt": "Connect your forms to Google Sheets and sync form entries and submitted data.",
+      "excerpt": "Sync form entries to your Google Sheets.",
       "link": "https://docs.everestforms.net/docs/google-sheets/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "29/03/2022",
       "plan": [
@@ -148,7 +148,7 @@
       "slug": "everest-forms-save-and-continue",
       "name": "Everest Forms Save And Continue",
       "image": "extensions-json/sections/images/Save-And-Continue.png",
-      "excerpt": "Boost form completion rate by allowing users to save draft and complete submission later.",
+      "excerpt": "Let users save a draft and finish the form later.",
       "link": "https://docs.everestforms.net/docs/save-and-continue/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "16/09/2021",
       "plan": [
@@ -166,7 +166,7 @@
       "slug": "everest-forms-stripe",
       "name": "Everest Forms Stripe",
       "image": "extensions-json/sections/images/payment-stripe.png",
-      "excerpt": "Connect your Everest forms with Stripe to easily collect deposits, payments, and donations.",
+      "excerpt": "Collect payments, deposits and donations with Stripe.",
       "link": "https://docs.everestforms.net/docs/stripe/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "04/04/2019",
       "plan": [
@@ -202,7 +202,7 @@
       "slug": "everest-forms-geolocation",
       "name": "Everest Forms Geolocation",
       "image": "extensions-json/sections/images/Geolocation.png",
-      "excerpt": "Collect geolocation data like IP, Country, and Postal/Zip of your leads during form submission.",
+      "excerpt": "Collect the IP, country and postal code of your leads.",
       "link": "https://docs.everestforms.net/docs/geolocation/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "15/09/2018",
       "plan": [
@@ -220,7 +220,7 @@
       "slug": "everest-forms-form-restriction",
       "name": "Everest Forms Form Restriction",
       "image": "extensions-json/sections/images/form-restriction.png",
-      "excerpt": "Restrict form access to users based on number of entries, country, submission date, and password.",
+      "excerpt": "Limit forms by entry count, country, date or password.",
       "link": "https://docs.everestforms.net/docs/form-restriction/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "15/07/2020",
       "plan": [
@@ -238,7 +238,7 @@
       "slug": "everest-forms-post-submissions",
       "name": "Everest Forms Post Submissions",
       "image": "extensions-json/sections/images/Post-Submissions.png",
-      "excerpt": "Allow users to submit post content from front-end form without access to dashboard.",
+      "excerpt": "Let users submit posts from a front-end form.",
       "link": "https://docs.everestforms.net/docs/post-submissions/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "16/07/2019",
       "plan": [
@@ -256,7 +256,7 @@
       "slug": "everest-forms-conversational-forms",
       "name": "Everest Forms Conversational Forms",
       "image": "extensions-json/sections/images/conversational-forms.png",
-      "excerpt": "Increase conversions by transforming forms into engaging, conversation-style experiences.",
+      "excerpt": "Turn forms into one-question-at-a-time conversations.",
       "link": "https://docs.everestforms.net/docs/conversational-forms/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "18/10/2022",
       "plan": [
@@ -274,7 +274,7 @@
       "slug": "everest-forms-frontend-listing",
       "name": "Everest Forms Frontend Listing",
       "image": "extensions-json/sections/images/frontend-listing.png",
-      "excerpt": "Display form entries on the front-end for visitors. You can control which fields to show.",
+      "excerpt": "Show form entries on your site and pick which fields appear.",
       "link": "https://docs.everestforms.net/docs/frontend-listing/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "15/06/2022",
       "plan": [
@@ -292,7 +292,7 @@
       "slug": "everest-forms-zapier",
       "name": "Everest Forms Zapier",
       "image": "extensions-json/sections/images/Zapier.png",
-      "excerpt": "Connect Everest Forms with 7000+ popular web apps through Zapier for automated workflows.",
+      "excerpt": "Connect your forms to 7,000+ apps through Zapier.",
       "link": "https://docs.everestforms.net/docs/zapier/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "02/05/2019",
       "plan": [
@@ -328,7 +328,7 @@
       "slug": "everest-forms-hubspot",
       "name": "Everest Forms Hubspot",
       "image": "extensions-json/sections/images/Hubspot.png",
-      "excerpt": "Use Everest Forms as the entry point for HubSpot's lead generation process.",
+      "excerpt": "Send leads from your forms to HubSpot.",
       "link": "https://docs.everestforms.net/docs/hubspot/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "26/09/2022 ",
       "plan": [
@@ -346,7 +346,7 @@
       "slug": "everest-forms-salesforce",
       "name": "Everest Forms Salesforce",
       "image": "extensions-json/sections/images/Salesforce.png",
-      "excerpt": "Connect Everest Forms to Salesforce account to manage your leads effectively.",
+      "excerpt": "Send leads from your forms to Salesforce.",
       "link": "https://docs.everestforms.net/docs/salesforce/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "31/08/2022",
       "plan": [
@@ -364,7 +364,7 @@
       "slug": "everest-forms-authorize-net",
       "name": "Everest Forms Authorize.Net",
       "image": "extensions-json/sections/images/authorize-net.png",
-      "excerpt": "Integrate Authorize.Net into your payment forms to collect deposits, charges, and donations.",
+      "excerpt": "Collect payments, deposits and donations with Authorize.Net.",
       "link": "https://docs.everestforms.net/docs/authorize-net/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "14/06/2023",
       "plan": [
@@ -420,7 +420,7 @@
       "slug": "everest-forms-coupons",
       "name": "Everest Forms Coupons",
       "image": "extensions-json/sections/images/Coupons.png",
-      "excerpt": "Create discount codes and add them to checkout and payment forms to boost sales.",
+      "excerpt": "Create discount codes customers can use in your payment forms.",
       "link": "https://docs.everestforms.net/docs/coupons/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "23/09/2020",
       "plan": [
@@ -438,7 +438,7 @@
       "slug": "everest-forms-style-customizer",
       "name": "Everest Forms Style Customizer",
       "image": "extensions-json/sections/images/Style-Customizer.png",
-      "excerpt": "Enhance the appearance of your forms by no-code customization and styling options like colors, fonts, spacing, background, alignment and more.",
+      "excerpt": "Style your forms without code: colors, fonts, spacing and more.",
       "link": "https://docs.everestforms.net/docs/style-customizer/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "22/03/2019",
       "plan": [
@@ -454,7 +454,7 @@
       "slug": "everest-forms-trello",
       "name": "Everest Forms- Trello",
       "image": "extensions-json/sections/images/Trello.png",
-      "excerpt": "Send form entries data directly to your Trello account as task on form submission.",
+      "excerpt": "Turn form submissions into tasks on your Trello boards.",
       "link": "https://docs.everestforms.net/docs/trello/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "20/05/2024",
       "plan": [
@@ -488,7 +488,7 @@
       "slug": "everest-forms-woocommerce",
       "name": "Everest Forms- Woocommerce",
       "image": "extensions-json/sections/images/Woocommerce.png",
-      "excerpt": "Add custom fields to WooCommerce product page to collect user information.",
+      "excerpt": "Add custom fields to WooCommerce product pages.",
       "link": "https://docs.everestforms.net/docs/woocommerce/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "20/05/2024",
       "plan": [
@@ -522,7 +522,7 @@
       "slug": "everest-forms-mailpoet",
       "name": "Everest Forms- Mailpoet",
       "image": "extensions-json/sections/images/MailPoet.png",
-      "excerpt": "Add contacts to Mailpoet feed and list on successful form submission.",
+      "excerpt": "Add contacts to your MailPoet lists when a form is submitted.",
       "link": "https://docs.everestforms.net/docs/mailpoet/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "20/05/2024",
       "plan": [
@@ -539,7 +539,7 @@
       "slug": "everest-forms-onepagecrm",
       "name": "Everest Forms- OnePageCRM",
       "image": "extensions-json/sections/images/OnePageCRM.png",
-      "excerpt": "Combine Everest Forms and OnePageCRM for effective lead management.",
+      "excerpt": "Send leads from your forms to OnePageCRM.",
       "link": "https://docs.everestforms.net/docs/onepagecrm/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "20/05/2024",
       "plan": [
@@ -573,7 +573,7 @@
       "slug": "everest-forms-brevo",
       "name": "Everest Forms Brevo",
       "image": "extensions-json/sections/images/brevo.png",
-      "excerpt": "Add contacts to Brevo mailing list with field data on form submission, also supports double opt-in.",
+      "excerpt": "Add contacts to your Brevo lists, with double opt-in support.",
       "link": "https://docs.everestforms.net/docs/sendinblue/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "26/09/2022",
       "plan": [
@@ -591,7 +591,7 @@
       "slug": "everest-forms-drip",
       "name": "Everest Forms Drip",
       "image": "extensions-json/sections/images/Drip.png",
-      "excerpt": "Add contacts to Drip mailing lists with tags and EU consent using Everest Froms.",
+      "excerpt": "Add contacts to your Drip lists with tags and EU consent.",
       "link": "https://docs.everestforms.net/docs/drip/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "15/06/2022",
       "plan": [
@@ -609,7 +609,7 @@
       "slug": "everest-forms-convertkit",
       "name": "Everest Forms ConvertKit",
       "image": "extensions-json/sections/images/convertkit.png",
-      "excerpt": "Allows you to efficiently grow your business by generating more leads with ConvertKit. It also helps increase automated emails for better lead generation.",
+      "excerpt": "Grow your ConvertKit list with subscribers from your forms.",
       "link": "https://docs.everestforms.net/docs/convertkit/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "10/08/2018",
       "plan": [
@@ -644,7 +644,7 @@
       "slug": "everest-forms-salesflare",
       "name": "Everest Forms- Salesflare",
       "image": "extensions-json/sections/images/Salesflare.png",
-      "excerpt": "Combine Everest Forms with Salesflare's simple and powerful B2BCRM solution.",
+      "excerpt": "Send leads from your forms to Salesflare CRM.",
       "link": "https://docs.everestforms.net/docs/salesflare-integrations/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "07/08/2024",
       "plan": [
@@ -679,7 +679,7 @@
       "slug": "everest-forms-pipedrive",
       "name": "Everest Forms Pipedrive",
       "image": "extensions-json/sections/images/Pipedrive.png",
-      "excerpt": "Add leads captured from Everest Form to Pipedrive CRM for contact management and marketing automation.",
+      "excerpt": "Send leads from your forms to Pipedrive CRM.",
       "link": "https://docs.everestforms.net/docs/pipedrive/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "15/06/2022",
       "plan": [
@@ -697,7 +697,7 @@
       "slug": "everest-forms-square",
       "name": "Everest Forms - Square",
       "image": "extensions-json/sections/images/square-payment.png",
-      "excerpt": "Integrate Square into your WordPress forms to collect payments online securely.",
+      "excerpt": "Collect secure online payments with Square in your forms.",
       "link": "https://docs.everestforms.net/docs/square/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "07/08/2024",
       "plan": [
@@ -714,7 +714,7 @@
       "slug": "everest-forms-airtable",
       "name": "Everest Forms- Airtable",
       "image": "extensions-json/sections/images/Airtable.png",
-      "excerpt": "Sync form entry data between Everest Form and Airtable database.",
+      "excerpt": "Sync form entries with your Airtable database.",
       "link": "https://docs.everestforms.net/docs/airtable/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "07/08/2024",
       "plan": [
@@ -731,7 +731,7 @@
       "slug": "everest-forms-mailerlite",
       "name": "Everest Forms MailerLite",
       "image": "extensions-json/sections/images/mailerlite.png",
-      "excerpt": "Add contacts to your MailerLite email list directly on form submission through Everest Forms.",
+      "excerpt": "Add contacts to your MailerLite lists when a form is submitted.",
       "link": "https://docs.everestforms.net/docs/mailerlite/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "15/07/2020",
       "plan": [
@@ -749,7 +749,7 @@
       "slug": "everest-forms-mailchimp",
       "name": "Everest Forms Mailchimp",
       "image": "extensions-json/sections/images/Mailchimp.png",
-      "excerpt": "Use this integration to add subscribers directly to MailChimp email list and groups.",
+      "excerpt": "Add subscribers to your Mailchimp lists and groups.",
       "link": "https://docs.everestforms.net/docs/mailchimp/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "10/08/2018",
       "plan": [
@@ -767,7 +767,7 @@
       "slug": "everest-forms-mollie",
       "name": "Everest Forms Mollie",
       "image": "extensions-json/sections/images/Mollie.png",
-      "excerpt": "Integrate Mollie Pay into Everest Forms to collect payments through forms.",
+      "excerpt": "Collect payments in your forms with Mollie.",
       "link": "https://docs.everestforms.net/docs/mollie/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "07/08/2024",
       "plan": [
@@ -801,7 +801,7 @@
       "slug": "everest-forms-aweber",
       "name": "Everest Forms- Aweber",
       "image": "extensions-json/sections/images/aweber.png",
-      "excerpt": "Add contacts to Aweber mailing list with field data on form submission.",
+      "excerpt": "Add contacts to your AWeber mailing lists from your forms.",
       "link": "https://docs.everestforms.net/docs/aweber/?utm_source=dashboard-all-features&utm_medium=card-documentation-link",
       "released_date": "13/09/2024",
       "plan": [
@@ -818,7 +818,7 @@
       "slug": "everest-forms-calculations",
       "name": "Everest Forms Calculations",
       "image": "extensions-json/sections/images/calculations.png",
-      "excerpt": "Create calculators like price estimator, BMI, Interest calculator. By enabling calculation in fields.",
+      "excerpt": "Build calculators like price estimators and BMI with your fields.",
       "link": "https://docs.everestforms.net/docs/calculations/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "29/03/2022",
       "plan": [
@@ -836,7 +836,7 @@
       "slug": "everest-forms-oxygen-builder",
       "name": "Everest Forms Oxygen Builder",
       "image": "extensions-json/sections/images/oxygen.png",
-      "excerpt": "Add forms from Everest Forms directly to your website using Oxygen Builder.",
+      "excerpt": "Add your forms to pages built with Oxygen Builder.",
       "link": "https://docs.everestforms.net/docs/how-to-use-oxygen-builder-with-the-everest-forms/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "03/12/2024",
       "plan": [
@@ -853,7 +853,7 @@
       "slug": "everest-forms-slack",
       "name": "Everest Forms Slack",
       "image": "extensions-json/sections/images/Slack.png",
-      "excerpt": "Get real-time form submission notification on your Slack channel along with entry information.",
+      "excerpt": "Get Slack notifications with entry details on each submission.",
       "link": "https://docs.everestforms.net/docs/slack/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "xx/xx/xx",
       "plan": [
@@ -870,7 +870,7 @@
       "slug": "everest-forms-bricks-builder",
       "name": "Everest Forms Bricks Builder",
       "image": "extensions-json/sections/images/bricks-builder.png",
-      "excerpt": "Add forms from Everest Forms directly to your website using Bricks Builder.",
+      "excerpt": "Add your forms to pages built with Bricks Builder.",
       "link": "https://docs.everestforms.net/docs/how-to-use-bricks-builder-theme-with-everest-forms/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "03/12/2024",
       "plan": [
@@ -887,7 +887,7 @@
       "slug": "everest-forms-divi-builder",
       "name": "Everest Forms Divi Builder",
       "image": "extensions-json/sections/images/divi.png",
-      "excerpt": "Add forms from Everest Forms directly to your website using Divi Builder.",
+      "excerpt": "Add your forms to pages built with Divi Builder.",
       "link": "https://docs.everestforms.net/docs/how-to-use-divi-builder-with-everest-forms/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "03/12/2024",
       "plan": [
@@ -904,7 +904,7 @@
       "slug": "everest-forms-beaver-builder",
       "name": "Everest Forms Beaver Builder",
       "image": "extensions-json/sections/images/beaver-builder.png",
-      "excerpt": "Add forms from Everest Forms directly to your website using Beaver Builder.",
+      "excerpt": "Add your forms to pages built with Beaver Builder.",
       "link": "https://docs.everestforms.net/docs/how-to-use-beaver-builder-with-everest-forms/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "03/12/2024",
       "plan": [
@@ -921,7 +921,7 @@
       "slug": "everest-forms-activecampaign",
       "name": "Everest Forms ActiveCampaign",
       "image": "extensions-json/sections/images/activecampaign.png",
-      "excerpt": "Add contacts to ActiveCampaign email list and group with custom note through Everest Forms.",
+      "excerpt": "Add contacts to ActiveCampaign lists and groups with a note.",
       "link": "https://docs.everestforms.net/docs/activecampaign/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "15/07/2020",
       "plan": [
@@ -957,7 +957,7 @@
       "slug": "everest-forms-user-registration",
       "name": "Everest Forms User Registration",
       "image": "extensions-json/sections/images/user-registration.png",
-      "excerpt": "Create custom WordPress sign-up forms with Everest Forms using this user registration fields.",
+      "excerpt": "Create custom WordPress sign-up forms with registration fields.",
       "link": "https://docs.everestforms.net/docs/user-registration/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "16/07/2019",
       "plan": [
@@ -975,7 +975,7 @@
       "slug": "everest-forms-campaign-monitor",
       "name": "Everest Forms Campaign Monitor",
       "image": "extensions-json/sections/images/campaign-monitor.png",
-      "excerpt": "Use Everest Forms as subscription form for our Campaign Monitor marketing list.",
+      "excerpt": "Add subscribers to your Campaign Monitor lists from your forms.",
       "link": "https://docs.everestforms.net/docs/campaign-monitor/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "16/10/2020",
       "plan": [
@@ -993,7 +993,7 @@
       "slug": "everest-forms-cleverreach",
       "name": "Everest Forms CleverReach",
       "image": "extensions-json/sections/images/cleverreach.png",
-      "excerpt": "Sync form submission data with CleverReach to build and manage email campaigns.",
+      "excerpt": "Sync form submissions with your CleverReach campaigns.",
       "link": "https://docs.everestforms.net/docs/clever-reach/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "03/12/2024",
       "plan": [
@@ -1010,7 +1010,7 @@
       "slug": "everest-forms-wpbakery-builder",
       "name": "Everest Forms WP Bakery Builder",
       "image": "extensions-json/sections/images/wpbakery.png",
-      "excerpt": "Add forms from Everest Forms directly to your website using WPBakery Page Builder.",
+      "excerpt": "Add your forms to pages built with WPBakery Page Builder.",
       "link": "https://docs.everestforms.net/docs/how-to-use-wp-bakery-page-builder-with-the-everest-forms/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "03/12/2024",
       "plan": [
@@ -1062,7 +1062,7 @@
       "slug": "everest-forms-amocrm",
       "name": "Everest Forms amoCRM",
       "image": "extensions-json/sections/images/amoCRM.png",
-      "excerpt": "Smoothly sync form submissions with amoCRM for effortless lead management.",
+      "excerpt": "Send form submissions to amoCRM to manage your leads.",
       "link": "https://docs.everestforms.net/docs/amocrm/?utm_source=dashboard-all-feature&utm_medium=card-documentation-link",
       "released_date": "xx/xx/xx",
       "plan": [
