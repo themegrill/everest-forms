@@ -242,15 +242,15 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Areas used until the list is saved: forms, entries and field types, with or without Pro. Every other area waits
-	 * until the site owner chooses it.
+	 * Areas used until the list is saved: forms, entries and field types, plus analytics with Pro. Every other area
+	 * waits until the site owner chooses it.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return string[]
 	 */
 	public static function default_areas() {
-		return array_values( array_intersect( array( 'forms', 'entries', 'fields' ), array_keys( self::areas() ) ) );
+		return array_values( array_intersect( array( 'forms', 'entries', 'fields', 'analytics' ), array_keys( self::areas() ) ) );
 	}
 
 	/**
