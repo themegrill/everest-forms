@@ -1053,7 +1053,7 @@ function evf_html_attributes($id = '', $class = array(), $datas = array(), $atts
 				if ('style' == $escaped_att && $is_edit_entry) {
 					$parts[] = 'style = "display: block"';
 				} else {
-					$parts[] = $escaped_att . '="' . esc_attr($val) . '"';
+					$parts[] = $escaped_att . '="' . ( 'value' === $escaped_att ? str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_attr( $val ) ) : esc_attr( $val ) ) . '"';
 				}
 			}
 		}
@@ -4878,6 +4878,26 @@ function evf_sanitize_entry($entry = array())
 				case 'repeater-fields':
 					$entry['form_fields'][$key] = $entry['form_fields'][$key];
 					break;
+				case 'likert':
+					if ( ! is_array( $entry['form_fields'][ $key ] ) ) {
+						$entry['form_fields'][ $key ] = sanitize_text_field( $entry['form_fields'][ $key ] );
+						break;
+					}
+
+					$likert = array();
+					foreach ( $entry['form_fields'][ $key ] as $row_key => $row_value ) {
+						$row_key = sanitize_text_field( $row_key );
+						if ( is_array( $row_value ) ) {
+							$likert[ $row_key ] = array();
+							foreach ( $row_value as $answer_key => $answer ) {
+								$likert[ $row_key ][ sanitize_text_field( $answer_key ) ] = is_scalar( $answer ) ? sanitize_text_field( $answer ) : '';
+							}
+						} else {
+							$likert[ $row_key ] = sanitize_text_field( $row_value );
+						}
+					}
+					$entry['form_fields'][ $key ] = $likert;
+					break;
 				default:
 					if (is_array($entry['form_fields'][$key])) {
 						foreach ($entry['form_fields'][$key] as $field_key => $value) {
@@ -5731,6 +5751,23 @@ function evf_form_confirmation_backward_compatibility($form_data)
 	}
 
 	return $form_data;
+}
+
+/**
+ * Whether a Media Library attachment is still used by a post, as its featured image or attached to it.
+ *
+ * @since x.x.x
+ *
+ * @param int $attachment_id Attachment ID.
+ * @return bool
+ */
+function evf_is_attachment_in_use( $attachment_id ) {
+	global $wpdb;
+
+	$attachment_id = absint( $attachment_id );
+	$in_use        = $attachment_id && ( wp_get_post_parent_id( $attachment_id ) || $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_thumbnail_id' AND meta_value = %d LIMIT 1", $attachment_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+	return (bool) apply_filters( 'everest_forms_is_attachment_in_use', $in_use, $attachment_id );
 }
 
 if ( ! function_exists( 'evf_get_upload_tmp_file_path' ) ) {
