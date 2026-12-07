@@ -270,4 +270,129 @@ class EVF_Form_Fields_Upload_Attachment_Test extends WP_UnitTestCase {
 
 		$this->assertSame( array( $upload ), $attachments );
 	}
+
+	/**
+	 * Run the post-email cleanup for attachments created during the request.
+	 *
+	 * @param array  $attachment_ids     Attachment IDs created in the request.
+	 * @param string $disabled_entries   The form's disabled_entries setting.
+	 */
+	protected function run_email_cleanup( $attachment_ids, $disabled_entries ) {
+		$property = new ReflectionProperty( 'EVF_Field_File_Upload', 'request_attachments' );
+		$property->setAccessible( true );
+		$property->setValue( $this->field, $attachment_ids );
+
+		$this->field->remove_csv_file_after_email_send( array(), array(), array( 'settings' => array( 'disabled_entries' => $disabled_entries ) ), 'entry-email', 'connection_1', 0 );
+
+		if ( has_action( 'shutdown', array( $this->field, 'delete_request_attachments' ) ) ) {
+			remove_action( 'shutdown', array( $this->field, 'delete_request_attachments' ) );
+			$this->field->delete_request_attachments();
+		}
+	}
+
+	/**
+	 * Create a Media Library attachment backed by a real file.
+	 *
+	 * @param string $name File name.
+	 * @return int Attachment ID.
+	 */
+	protected function create_media_attachment( $name ) {
+		$file          = $this->make_file( $this->uploads_dir . '/evf-media-test/' . $name );
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => 'application/pdf',
+				'post_title'     => $name,
+				'post_status'    => 'inherit',
+			),
+			$file
+		);
+
+		return (int) $attachment_id;
+	}
+
+	/**
+	 * With entry storage disabled, Media Library uploads made in the request are removed after the email.
+	 */
+	public function test_request_media_attachment_is_removed_when_entries_are_disabled() {
+		$attachment_id = $this->create_media_attachment( 'evf-media-disabled.pdf' );
+		$file          = get_attached_file( $attachment_id );
+
+		$this->run_email_cleanup( array( $attachment_id ), '1' );
+
+		$this->assertNull( get_post( $attachment_id ) );
+		$this->assertFileNotExists( $file );
+	}
+
+	/**
+	 * With entry storage disabled, the attachment is deleted at shutdown, not right after the email.
+	 */
+	public function test_request_media_attachment_deletion_waits_for_shutdown() {
+		$attachment_id = $this->create_media_attachment( 'evf-media-deferred.pdf' );
+
+		$property = new ReflectionProperty( 'EVF_Field_File_Upload', 'request_attachments' );
+		$property->setAccessible( true );
+		$property->setValue( $this->field, array( $attachment_id ) );
+
+		$this->field->remove_csv_file_after_email_send( array(), array(), array( 'settings' => array( 'disabled_entries' => '1' ) ), 'entry-email', 'connection_1', 0 );
+
+		$this->assertNotNull( get_post( $attachment_id ) );
+		$this->assertNotFalse( has_action( 'shutdown', array( $this->field, 'delete_request_attachments' ) ) );
+
+		remove_action( 'shutdown', array( $this->field, 'delete_request_attachments' ) );
+		$this->field->delete_request_attachments();
+
+		$this->assertNull( get_post( $attachment_id ) );
+	}
+
+	/**
+	 * With entry storage disabled, an attachment set as a post's featured image is kept.
+	 */
+	public function test_request_media_attachment_used_as_featured_image_is_kept() {
+		$attachment_id = $this->create_media_attachment( 'evf-media-featured.pdf' );
+		$file          = get_attached_file( $attachment_id );
+		$post_id       = self::factory()->post->create();
+		update_post_meta( $post_id, '_thumbnail_id', $attachment_id );
+
+		$this->run_email_cleanup( array( $attachment_id ), '1' );
+
+		$this->assertNotNull( get_post( $attachment_id ) );
+		$this->assertFileExists( $file );
+
+		wp_delete_attachment( $attachment_id, true );
+	}
+
+	/**
+	 * With entry storage disabled, an attachment attached to a post is kept.
+	 */
+	public function test_request_media_attachment_attached_to_post_is_kept() {
+		$attachment_id = $this->create_media_attachment( 'evf-media-attached.pdf' );
+		$post_id       = self::factory()->post->create();
+		wp_update_post(
+			array(
+				'ID'          => $attachment_id,
+				'post_parent' => $post_id,
+			)
+		);
+
+		$this->run_email_cleanup( array( $attachment_id ), '1' );
+
+		$this->assertNotNull( get_post( $attachment_id ) );
+
+		wp_delete_attachment( $attachment_id, true );
+	}
+
+	/**
+	 * With entry storage on, the email cleanup keeps the request's Media Library uploads.
+	 */
+	public function test_request_media_attachment_is_kept_when_entries_are_stored() {
+		$attachment_id = $this->create_media_attachment( 'evf-media-stored.pdf' );
+		$file          = get_attached_file( $attachment_id );
+
+		$this->run_email_cleanup( array( $attachment_id ), '0' );
+
+		$this->assertNotNull( get_post( $attachment_id ) );
+		$this->assertFileExists( $file );
+
+		wp_delete_attachment( $attachment_id, true );
+	}
 }
