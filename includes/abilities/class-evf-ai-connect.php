@@ -60,6 +60,7 @@ class EVF_AI_Connect {
 		add_action( 'wp_ajax_evf_ai_connect_log', array( __CLASS__, 'ajax_log' ) );
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'limit_rest' ), 10, 3 );
 		add_filter( 'wp_authenticate_application_password_errors', array( __CLASS__, 'rest_only' ), 10, 2 );
+		add_action( 'add_option_' . EVF_AI_Access::ENABLED_OPTION, array( __CLASS__, 'revoke_when_off' ), 10, 2 );
 		add_action( 'update_option_' . EVF_AI_Access::ENABLED_OPTION, array( __CLASS__, 'revoke_when_off' ), 10, 2 );
 		register_deactivation_hook( EVF_PLUGIN_FILE, array( __CLASS__, 'revoke_all' ) );
 	}
@@ -118,7 +119,7 @@ class EVF_AI_Connect {
 	 *
 	 * @since 3.6.8
 	 *
-	 * @param mixed $old   Previous value.
+	 * @param mixed $old   Previous value, or the option name when the option is first saved.
 	 * @param mixed $value New value.
 	 */
 	public static function revoke_when_off( $old, $value ) {
