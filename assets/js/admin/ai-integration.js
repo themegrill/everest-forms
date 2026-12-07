@@ -157,7 +157,7 @@
 		$.dialog({
 			title: i18n.abilitiesTitle,
 			content: list.prop("outerHTML"),
-			boxWidth: "640px",
+			boxWidth: "min(640px, 94vw)",
 			useBootstrap: false,
 			backgroundDismiss: true,
 			closeIcon: true
