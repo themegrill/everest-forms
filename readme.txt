@@ -137,43 +137,45 @@ Not sure where to start? Use the AI Form Builder: describe what you need and get
 
 = Everest Forms Complete Feature List (Free and Pro) =
 
+Features marked (Pro) need Everest Forms Pro.
+
 **Intuitive Form Builder**
 
-Unlimited Forms, Powerful Form Builder, AI Form Builder, AI Abilities (MCP Ready), 35+ Form Fields, Style Customizer, Entry Management, File Uploads, Image Uploads, After Submission Behavior, User Redirection, Form Import and Export, Popup Forms, Form Templates.
+Unlimited Forms, Powerful Form Builder, AI Form Builder, AI Abilities (MCP Ready), 20+ Form Fields (50+ with Pro), Style Customizer, Entry Management, File Uploads, Image Uploads, After Submission Behavior, User Redirection, Form Import and Export, Popup Forms, Form Templates.
 
 **Entry Management**
 
-Unlimited Entries, Admin Approval for Entries, PDF from Submission, Cloud Storage, Search Entries, Entry Report, Sort Entries, Export Entries, Manage and Delete Entries, CSV Export, Notifications.
+Unlimited Entries, Admin Approval for Entries (Pro), PDF from Submission (Pro), Cloud Storage (Pro), Search Entries, Entry Report, Sort Entries, Export Entries, Manage and Delete Entries, CSV Export, Notifications.
 
 **Antispam and Security**
 
-Custom CAPTCHA, Google reCAPTCHA, hCaptcha, Honeypot, Akismet, CleanTalk, Domain Whitelist/Blacklist, Cloudflare Turnstile, IP Blocking, GDPR Compliance.
+Custom CAPTCHA (Pro), Google reCAPTCHA, hCaptcha, Honeypot, Akismet, CleanTalk, Domain Whitelist/Blacklist, Cloudflare Turnstile, IP Blocking (Pro), GDPR Compliance.
 
 **Page Builder Compatibility**
 
 Elementor, Divi, Bricks Builder, Oxygen Builder, Beaver Builder, WPBakery Builder.
 
-**Payment & Ecommerce**
+**Payment & Ecommerce (Pro)**
 
 Payment & eCommerce, Stripe, PayPal Standard, Mollie Payment, Square Payment, Razorpay, Authorize.Net, Coupons, Recurring.
 
 **Advanced Form Features**
 
-Survey, Polls, and Quiz, Multi Step Forms, Conversational Forms, Frontend Listing, Save and Continue, Repeater Fields, User Registration, Calculations, Post Submissions, Form Landing Page, QR Generator, E-signature, Conditional Logic, Webhook, Advanced Form Analytics, Geolocation, Form Restriction, Smart Tags Support, AJAX Submission.
+Survey Fields, Survey Reports (Pro), Polls and Quizzes (Pro), Multi Step Forms (Pro), Conversational Forms (Pro), Frontend Listing (Pro), Save and Continue (Pro), Repeater Fields (Pro), User Registration (Pro), Calculations (Pro), Post Submissions (Pro), Form Landing Page (Pro), QR Generator (Pro), E-signature (Pro), Conditional Logic (Pro), Webhook (Pro), Advanced Form Analytics (Pro), Geolocation (Pro), Form Restriction (Pro), Smart Tags Support, AJAX Submission.
 
 **Notification and Communication**
 
-Email Notifications, Multiple Email Recipients, Email Templates, Twilio, ClickSend, Telegram, Slack.
+Email Notifications, Multiple Email Recipients, Email Templates (Pro), Twilio (Pro), ClickSend (Pro), Telegram (Pro), Slack (Pro).
 
-**CRM Integration**
+**CRM Integration (Pro)**
 
 HubSpot, OnePageCRM, Pipedrive, Zoho CRM, Salesforce, Salesflare, amoCRM.
 
-**Email Marketing Integrations**
+**Email Marketing Integrations (Pro)**
 
 MailPoet, Moosend, Mailchimp, MailerLite, ActiveCampaign, ConvertKit, Campaign Monitor, Drip, GetResponse, Brevo, iContact, Constant Contact, AWeber, CleverReach, GetGist.
 
-**Advanced Integrations**
+**Advanced Integrations (Pro)**
 
 Zapier, Google Sheets, Google Calendar, Google Drive, Dropbox, Trello.
 
@@ -294,7 +296,7 @@ Yes, with Everest Forms Pro. The multi step form feature splits a long form into
 
 = Can I create a quiz or a survey? =
 
-Yes, with Everest Forms Pro. You can build quizzes, polls and survey forms and review the results from your dashboard.
+Yes. The free plugin includes survey fields such as Likert, Rating, Scale Rating and Yes/No. Everest Forms Pro adds quizzes, polls and survey reports in your dashboard.
 
 = Can I create a calculator form? =
 
