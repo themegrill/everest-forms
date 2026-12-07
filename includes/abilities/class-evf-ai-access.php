@@ -48,7 +48,7 @@ class EVF_AI_Access {
 		 *
 		 * @param array $abilities Ability name => array( area slug, 'read' or 'write' ).
 		 */
-		return apply_filters( 'everest_forms_ai_abilities', self::core_abilities() );
+		return apply_filters( 'everest_forms_ai_abilities', self::core_abilities() + ( self::pro() ? wp_list_pluck( self::pro_abilities(), 'place' ) : array() ) );
 	}
 
 	/**
@@ -86,11 +86,36 @@ class EVF_AI_Access {
 			'describe-field-type'       => array( 'fields', 'read' ),
 			'list-addons'               => array( 'fields', 'read' ),
 			'activate-addon'            => array( 'fields', 'write' ),
+			'list-notifications'        => array( 'notifications', 'read' ),
+			'update-form-notifications' => array( 'notifications', 'write' ),
+		);
+	}
+
+	/**
+	 * Whether Everest Forms Pro is active.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return bool
+	 */
+	public static function pro() {
+		return defined( 'EFP_PLUGIN_FILE' );
+	}
+
+	/**
+	 * Abilities that need Everest Forms Pro: offered with Pro, shown locked without it. Label is set for the ones
+	 * Pro registers itself.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array Ability name => array( 'place' => array( area, read|write ), 'label' => string ).
+	 */
+	public static function pro_abilities() {
+		$list = array(
 			'analytics-summary'         => array( 'analytics', 'read' ),
 			'get-submission-trends'     => array( 'analytics', 'read' ),
 			'summarize-field-responses' => array( 'analytics', 'read' ),
-			'list-notifications'        => array( 'notifications', 'read' ),
-			'update-form-notifications' => array( 'notifications', 'write' ),
+			'get-form-analytics'        => array( 'analytics', 'read', __( 'Form analytics', 'everest-forms' ) ),
 			'get-style-options'         => array( 'styling', 'read' ),
 			'get-form-style'            => array( 'styling', 'read' ),
 			'update-form-style'         => array( 'styling', 'write' ),
@@ -98,6 +123,45 @@ class EVF_AI_Access {
 			'reset-form-style'          => array( 'styling', 'write' ),
 			'restore-form-style'        => array( 'styling', 'write' ),
 			'get-payment-settings'      => array( 'payments', 'read' ),
+			'list-payments'             => array( 'payments', 'read', __( 'List payments', 'everest-forms' ) ),
+			'list-integration-logs'     => array( 'integrations', 'read', __( 'List integration logs', 'everest-forms' ) ),
+		);
+
+		foreach ( $list as $name => $item ) {
+			$list[ $name ] = array(
+				'place' => array( $item[0], $item[1] ),
+				'label' => isset( $item[2] ) ? $item[2] : '',
+			);
+		}
+
+		return $list;
+	}
+
+	/**
+	 * Ability areas that need Everest Forms Pro.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array
+	 */
+	public static function pro_areas() {
+		return array(
+			'analytics'    => array(
+				'label'       => __( 'Analytics', 'everest-forms' ),
+				'description' => __( 'See totals, trends, your busiest forms, views and conversion, and how people answered, as counts only.', 'everest-forms' ),
+			),
+			'styling'      => array(
+				'label'       => __( 'Form styling', 'everest-forms' ),
+				'description' => __( 'See and change a form\'s colours, fonts, spacing and template in the Style Customizer, one form at a time. Never Custom CSS.', 'everest-forms' ),
+			),
+			'payments'     => array(
+				'label'       => __( 'Payments (read only)', 'everest-forms' ),
+				'description' => __( 'Read payment totals and the list of payments, plus the currency and gateway settings. Never card details, customer details, transaction ids or secret keys. Off until you turn it on.', 'everest-forms' ),
+			),
+			'integrations' => array(
+				'label'       => __( 'Integration logs (read only)', 'everest-forms' ),
+				'description' => __( 'See whether integrations such as Mailchimp, HubSpot or webhooks are failing on submissions. Never the data that was sent or received. Off until you turn it on.', 'everest-forms' ),
+			),
 		);
 	}
 
@@ -146,7 +210,7 @@ class EVF_AI_Access {
 		 *
 		 * @param array $areas Area slug => array( 'label' => string, 'description' => string ).
 		 */
-		return apply_filters( 'everest_forms_ai_ability_areas', self::core_areas() );
+		return apply_filters( 'everest_forms_ai_ability_areas', self::core_areas() + ( self::pro() ? self::pro_areas() : array() ) );
 	}
 
 	/**
@@ -170,34 +234,23 @@ class EVF_AI_Access {
 				'label'       => __( 'Field types and add-ons', 'everest-forms' ),
 				'description' => __( 'Learn which fields can go in a form, and switch on installed add-ons that bring more.', 'everest-forms' ),
 			),
-			'analytics'     => array(
-				'label'       => __( 'Analytics', 'everest-forms' ),
-				'description' => __( 'See totals, trends, your busiest forms and how people answered, as counts only.', 'everest-forms' ),
-			),
-			'styling'       => array(
-				'label'       => __( 'Form styling', 'everest-forms' ),
-				'description' => __( 'See and change a form\'s colours, fonts, spacing and template in the Style Customizer, one form at a time. Never Custom CSS.', 'everest-forms' ),
-			),
 			'notifications' => array(
 				'label'       => __( 'Email notifications', 'everest-forms' ),
 				'description' => __( 'See who gets emailed, and turn notifications on or off or change their subject, message and recipients. Off until you turn it on.', 'everest-forms' ),
-			),
-			'payments'      => array(
-				'label'       => __( 'Payment settings (read only)', 'everest-forms' ),
-				'description' => __( 'Read the currency and gateway settings, never secret keys. Read only, and off until you turn it on.', 'everest-forms' ),
 			),
 		);
 	}
 
 	/**
-	 * Areas used until the list is saved. Email notifications, payment settings and areas added by Pro or add-ons wait until the site owner chooses them.
+	 * Areas used until the list is saved, when available. Email notifications, payments, integration logs and areas
+	 * added by add-ons wait until the site owner chooses them.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return string[]
 	 */
 	public static function default_areas() {
-		return array_values( array_diff( array_keys( self::core_areas() ), array( 'notifications', 'payments' ) ) );
+		return array_values( array_intersect( array( 'forms', 'entries', 'fields', 'analytics', 'styling' ), array_keys( self::areas() ) ) );
 	}
 
 	/**
@@ -350,7 +403,7 @@ class EVF_AI_Access {
 				'class'    => 'evf-enhanced-select',
 				'css'      => 'min-width: 350px;',
 				'default'  => self::default_areas(),
-				'options'  => wp_list_pluck( self::areas(), 'label' ),
+				'options'  => wp_list_pluck( self::areas(), 'label' ) + self::locked_areas(),
 				'desc_tip' => true,
 			),
 			array(
@@ -383,29 +436,49 @@ class EVF_AI_Access {
 		$labels     = wp_list_pluck( wp_list_pluck( EVF_Abilities::ability_definitions(), 'args', 'name' ), 'label' );
 		$core       = self::core_abilities();
 		$core_areas = self::core_areas();
+		$pro        = self::pro_abilities();
+		$pro_areas  = self::pro_areas();
+		$locked     = ! self::pro();
+		$areas      = self::areas() + ( $locked ? $pro_areas : array() );
+		$abilities  = self::abilities() + ( $locked ? wp_list_pluck( $pro, 'place' ) : array() );
 		$list       = array();
 
-		foreach ( self::areas() as $slug => $area ) {
+		foreach ( $areas as $slug => $area ) {
 			$list[ $slug ] = array(
 				'label'       => $area['label'],
 				'description' => isset( $area['description'] ) ? $area['description'] : '',
 				'pro'         => ! isset( $core_areas[ $slug ] ),
+				'locked'      => $locked && isset( $pro_areas[ $slug ] ),
 				'read'        => array(),
 				'write'       => array(),
 			);
 		}
 
-		foreach ( self::abilities() as $name => $place ) {
-			if ( isset( $labels[ $name ], $list[ $place[0] ] ) ) {
+		foreach ( $abilities as $name => $place ) {
+			$label = isset( $labels[ $name ] ) ? $labels[ $name ] : ( isset( $pro[ $name ] ) ? $pro[ $name ]['label'] : '' );
+
+			if ( '' !== $label && isset( $list[ $place[0] ] ) ) {
 				$list[ $place[0] ][ 'read' === $place[1] ? 'read' : 'write' ][] = array(
-					'label'  => $labels[ $name ],
+					'label'  => $label,
 					'pro'    => ! isset( $core[ $name ] ),
+					'locked' => $locked && isset( $pro[ $name ] ),
 					'delete' => false !== strpos( $name, 'delete' ),
 				);
 			}
 		}
 
 		return $list;
+	}
+
+	/**
+	 * Pro areas shown locked in the Enabled Abilities list while Pro is not active, as slug => label.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array
+	 */
+	public static function locked_areas() {
+		return self::pro() ? array() : wp_list_pluck( self::pro_areas(), 'label' );
 	}
 
 	/**

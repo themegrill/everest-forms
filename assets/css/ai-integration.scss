@@ -799,18 +799,6 @@ $evf-ai-bad: #c62828;
 		}
 	}
 
-	.evf-ai-pro {
-		padding: 0 5px;
-		border-radius: 3px;
-		background: $evf-ai-primary;
-		color: #fff;
-		font-size: 10px;
-		font-weight: 600;
-		line-height: 16px;
-		letter-spacing: 0.3px;
-		text-transform: uppercase;
-	}
-
 	&.is-read-only .is-write .evf-ai-chip,
 	.is-off .evf-ai-chip {
 		border-style: dashed;
@@ -821,6 +809,47 @@ $evf-ai-bad: #c62828;
 
 	.is-off h4 {
 		color: $evf-ai-muted;
+	}
+
+	.evf-ai-chip.is-locked {
+		border-style: dashed;
+		cursor: pointer;
+
+		&:hover,
+		&:focus {
+			border-color: $evf-ai-primary;
+		}
+	}
+}
+
+.evf-ai-pro {
+	padding: 0 5px;
+	border-radius: 3px;
+	background: $evf-ai-primary;
+	color: #fff;
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 16px;
+	letter-spacing: 0.3px;
+	text-transform: uppercase;
+}
+
+.evf-ai-chip.is-locked .dashicons,
+.evf-ai-option .dashicons {
+	width: 14px;
+	height: 14px;
+	color: $evf-ai-muted;
+	font-size: 14px;
+	line-height: 14px;
+}
+
+.evf-ai-option {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+
+	.evf-ai-pro {
+		margin-left: auto;
 	}
 }
 

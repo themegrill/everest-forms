@@ -673,6 +673,7 @@ class EVF_AI_Connect {
 			'changesId' => EVF_AI_Access::CHANGES_OPTION,
 			'fieldIds'  => array( EVF_AI_Access::AREAS_OPTION, EVF_AI_Access::CHANGES_OPTION ),
 			'showcase'  => EVF_AI_Access::showcase(),
+			'locked'    => EVF_AI_Access::locked_areas(),
 			'apps'      => self::apps(),
 			'asks'      => self::prompts(),
 			'copyIcon'  => self::copy_icon(),

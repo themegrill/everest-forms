@@ -50,24 +50,72 @@
 		var all = 0;
 
 		$.each(cfg.showcase || {}, function (slug, area) {
-			all += area.read.length + area.write.length;
+			var read = area.read.filter(unlocked).length;
+			var write = area.write.filter(unlocked).length;
+
+			all += read + write;
 
 			if (areas.indexOf(slug) > -1) {
-				on += area.read.length + (changesOn() ? area.write.length : 0);
+				on += read + (changesOn() ? write : 0);
 			}
 		});
 
 		$("#evf-ai-abilities-open").attr("title", i18n.abilitiesOn.replace("%1$d", on).replace("%2$d", all));
 	}
 
+	function unlocked(item) {
+		return !item.locked;
+	}
+
 	function chip(item) {
 		var el = $('<span class="evf-ai-chip">').toggleClass("is-delete", item["delete"]).text(item.label);
+
+		if (item.locked) {
+			el.addClass("is-locked evf-upgradable-feature").attr("data-feature", item.label).prepend($('<span class="dashicons dashicons-lock">'));
+		}
 
 		if (item.pro) {
 			el.append($('<span class="evf-ai-pro">').text(i18n.pro));
 		}
 
 		return el;
+	}
+
+	function upgrade(feature) {
+		$('<span class="evf-upgradable-feature">').attr("data-feature", feature).appendTo(document.body).trigger("click").remove();
+	}
+
+	function lockAreas() {
+		var select = $("#" + cfg.areasId);
+		var locked = cfg.locked || {};
+
+		if ($.isEmptyObject(locked)) {
+			return;
+		}
+
+		select.val(chosenAreas().filter(function (slug) {
+			return !locked[slug];
+		})).trigger("change.select2");
+
+		select.on("select2:opening", function () {
+			select.data("select2").options.set("templateResult", function (item) {
+				if (!locked[item.id]) {
+					return item.text;
+				}
+
+				return $('<span class="evf-ai-option is-locked">').text($.trim(item.text)).prepend($('<span class="dashicons dashicons-lock">')).append($('<span class="evf-ai-pro">').text(i18n.pro));
+			});
+		});
+
+		select.on("select2:selecting", function (e) {
+			var id = e.params.args.data.id;
+
+			if (locked[id]) {
+				e.preventDefault();
+				select.selectWoo("close");
+				upgrade(locked[id]);
+			}
+		});
 	}
 
 	function showAbilities() {
@@ -79,9 +127,9 @@
 		}
 
 		$.each(cfg.showcase || {}, function (slug, area) {
-			var off = areas.indexOf(slug) < 0;
+			var off = !area.locked && areas.indexOf(slug) < 0;
 			var head = $("<h4>").text(area.label);
-			var section = $('<div class="evf-ai-list__area">').toggleClass("is-off", off).append(head);
+			var section = $('<div class="evf-ai-list__area">').toggleClass("is-off", off).toggleClass("is-locked", !!area.locked).append(head);
 
 			if (area.pro) {
 				head.append($('<span class="evf-ai-pro">').text(i18n.pro));
@@ -336,6 +384,7 @@
 
 		$(document).on("change", "#" + cfg.areasId + ", #" + cfg.changesId, countAbilities);
 		$(document).on("click", "#evf-ai-abilities-open", showAbilities);
+		lockAreas();
 		countAbilities();
 
 		$(document).on("click", ".evf-ai-apps__tab[data-app]", function () {

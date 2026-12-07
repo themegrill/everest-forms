@@ -297,6 +297,7 @@ class EVF_MCP_Server {
 	 * @return string
 	 */
 	public static function instructions() {
+		$pro   = EVF_AI_Access::pro();
 		$lines = array(
 			'You are operating Everest Forms (a WordPress form plugin) through these tools. Read these rules before calling any tool.',
 			'',
@@ -350,10 +351,10 @@ class EVF_MCP_Server {
 			'- delete-entry / bulk-delete-entries move entries to the trash by default; restore-entry brings one back. Pass permanent:true only when the user asks to delete for good.',
 			'',
 			'## Reports',
-			'- "Why am I not getting emails?" -> get-form-health. "Where is this form?" -> get-form-usage. "Is it going up or down?" -> get-submission-trends. "What did people choose?" -> summarize-field-responses (counts only).',
+			'- "Why am I not getting emails?" -> get-form-health. "Where is this form?" -> get-form-usage.' . ( $pro ? ' "Is it going up or down?" -> get-submission-trends. "What did people choose?" -> summarize-field-responses (counts only).' : '' ),
 			'',
-			'## Styling',
-			'- Call get-style-options before update-form-style or apply-style-template; use only the keys and values it lists. Styling changes one form only; restore-form-style undoes the last AI style change.',
+			$pro ? '## Styling' : '## Everest Forms Pro',
+			$pro ? '- Call get-style-options before update-form-style or apply-style-template; use only the keys and values it lists. Styling changes one form only; restore-form-style undoes the last AI style change.' : '- Analytics, form styling, payments and integration logs need Everest Forms Pro. If the user asks for them, say so instead of trying other tools.',
 			'',
 			'## Editing existing forms',
 			'- update-form deep-merges `settings` (it does not replace them) and appends `fields`/`layout`.',
