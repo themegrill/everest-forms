@@ -424,6 +424,48 @@ function evf_trash_entry( $entry_id ) {
 }
 
 /**
+ * Bring an entry back from the trash with the status it had before it was trashed.
+ *
+ * @since 3.6.8
+ *
+ * @param int $entry_id Entry ID.
+ * @return string|false The restored status, or false when the entry is not in the trash or the update fails.
+ */
+function evf_restore_entry( $entry_id ) {
+	global $wpdb;
+
+	$entry_id = absint( $entry_id );
+	$current  = $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$wpdb->prefix}evf_entries WHERE entry_id = %d", $entry_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+	if ( 'trash' !== $current ) {
+		return false;
+	}
+
+	$status = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->prefix}evf_entrymeta WHERE entry_id = %d AND meta_key = '_evf_trash_entry_status' ORDER BY meta_id DESC LIMIT 1", $entry_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	$status = $status && 'trash' !== $status ? sanitize_key( $status ) : 'publish';
+	$update = $wpdb->update( $wpdb->prefix . 'evf_entries', array( 'status' => $status ), array( 'entry_id' => $entry_id ), array( '%s' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+	if ( ! $update ) {
+		return false;
+	}
+
+	$wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->prefix . 'evf_entrymeta',
+		array(
+			'entry_id' => $entry_id,
+			'meta_key' => '_evf_trash_entry_status', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		)
+	);
+
+	wp_cache_delete( $entry_id, 'evf-entry' );
+	wp_cache_delete( $entry_id, 'evf-entrymeta' );
+
+	do_action( 'everest_forms_entry_status_updated', $entry_id, $status );
+
+	return $status;
+}
+
+/**
  * Remove a deleted form's entries and their meta. Runs for every deleted form, wherever it was deleted from.
  *
  * @since 3.6.8

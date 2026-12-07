@@ -58,6 +58,17 @@ class EVF_Abilities_Handlers {
 		return current_user_can( 'everest_forms_delete_entries' ) || current_user_can( 'manage_everest_forms' );
 	}
 
+	/**
+	 * Whether the user can edit entries at all. Bulk abilities check each entry again.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return bool
+	 */
+	public static function can_edit_entries() {
+		return current_user_can( 'everest_forms_edit_entries' ) || current_user_can( 'manage_everest_forms' );
+	}
+
 	public static function can_activate_plugins() {
 		return current_user_can( 'activate_plugins' );
 	}
@@ -626,28 +637,146 @@ class EVF_Abilities_Handlers {
 		}
 
 		if ( 'trash' === $status ) {
-			if ( ! wp_trash_post( $form_id ) ) {
+			if ( ! self::without_content_filters( 'wp_trash_post', $form_id ) ) {
 				return new WP_Error( 'evf_form_status_update_failed', 'The form could not be moved to the trash.', array( 'status' => 500 ) );
 			}
 			return array( 'form_id' => $form_id, 'status' => 'trash', 'changed' => true );
 		}
 
 		if ( 'trash' === $post->post_status ) {
-			wp_untrash_post( $form_id );
+			self::without_content_filters( 'wp_untrash_post', $form_id );
 		}
 
-		$result = wp_update_post( array( 'ID' => $form_id, 'post_status' => $status ), true );
+		$form_data = self::form_data( $form_id );
+
+		if ( empty( $form_data ) ) {
+			$result = self::without_content_filters( 'wp_update_post', array( 'ID' => $form_id, 'post_status' => $status ), true );
+		} else {
+			$form_data['form_enabled'] = 'publish' === $status ? 1 : 0;
+			$result                    = self::save_form_data( $form_id, $form_data, $status );
+		}
+
 		if ( is_wp_error( $result ) ) {
 			return new WP_Error( 'evf_form_status_update_failed', $result->get_error_message(), array( 'status' => 500 ) );
 		}
 
-		$form_data = evf()->form->get( $form_id, array( 'content_only' => true ) );
-		if ( is_array( $form_data ) ) {
-			$form_data['form_enabled'] = 'publish' === $status ? 1 : 0;
-			evf()->form->update( $form_id, $form_data );
+		return array( 'form_id' => $form_id, 'status' => $status, 'changed' => true );
+	}
+
+	/**
+	 * Bring a form back from the trash as active or inactive, whichever it was before.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $input form_id and dry_run.
+	 * @return array|WP_Error
+	 */
+	public static function restore_form( $input ) {
+		$form_id = (int) $input['form_id'];
+		$post    = get_post( $form_id );
+
+		if ( ! $post || 'everest_form' !== $post->post_type ) {
+			return new WP_Error( 'evf_form_not_found', 'Form not found.', array( 'status' => 404 ) );
 		}
 
-		return array( 'form_id' => $form_id, 'status' => $status, 'changed' => true );
+		if ( 'trash' !== $post->post_status ) {
+			return array(
+				'form_id' => $form_id,
+				'status'  => $post->post_status,
+				'changed' => false,
+				'message' => 'The form is not in the trash, so nothing changed.',
+			);
+		}
+
+		return self::update_form_status(
+			array(
+				'form_id' => $form_id,
+				'status'  => 'publish' === get_post_meta( $form_id, '_wp_trash_meta_status', true ) ? 'publish' : 'inactive',
+				'dry_run' => ! empty( $input['dry_run'] ),
+			)
+		);
+	}
+
+	/**
+	 * Set the status of up to BULK_LIMIT entries. Entries that are missing or that the user cannot edit are skipped alike.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $input entry_ids, status and dry_run.
+	 * @return array|WP_Error
+	 */
+	public static function bulk_update_entry_status( $input ) {
+		global $wpdb;
+
+		$ids    = isset( $input['entry_ids'] ) && is_array( $input['entry_ids'] ) ? array_values( array_unique( array_filter( array_map( 'intval', $input['entry_ids'] ) ) ) ) : array();
+		$status = isset( $input['status'] ) ? sanitize_key( (string) $input['status'] ) : '';
+
+		if ( ! in_array( $status, array( 'publish', 'approved', 'denied', 'pending', 'spam' ), true ) ) {
+			return new WP_Error( 'evf_invalid_status', 'Status must be one of: publish, approved, denied, pending, spam. To move entries to the trash, use bulk-delete-entries.', array( 'status' => 400 ) );
+		}
+
+		if ( empty( $ids ) ) {
+			return new WP_Error( 'evf_no_ids', 'Provide one or more entry_ids.', array( 'status' => 400 ) );
+		}
+
+		if ( count( $ids ) > self::BULK_LIMIT ) {
+			return new WP_Error( 'evf_too_many_ids', sprintf( 'Send at most %d entry_ids per call, then call again for the rest.', self::BULK_LIMIT ), array( 'status' => 400 ) );
+		}
+
+		$current = $wpdb->get_results( "SELECT entry_id, status FROM {$wpdb->prefix}evf_entries WHERE entry_id IN (" . implode( ',', $ids ) . ')', OBJECT_K ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name and ids cast to int above.
+		$manage  = current_user_can( 'manage_everest_forms' );
+		$change  = array();
+		$same    = array();
+		$skipped = array();
+		$trashed = array();
+
+		foreach ( $ids as $entry_id ) {
+			if ( ! isset( $current[ $entry_id ] ) || ( ! $manage && ! current_user_can( 'everest_forms_edit_entry', $entry_id ) ) ) {
+				$skipped[] = $entry_id;
+			} elseif ( 'trash' === $current[ $entry_id ]->status ) {
+				$trashed[] = $entry_id;
+			} elseif ( $current[ $entry_id ]->status === $status ) {
+				$same[] = $entry_id;
+			} else {
+				$change[ $entry_id ] = $current[ $entry_id ]->status;
+			}
+		}
+
+		if ( empty( $change ) && empty( $same ) && empty( $trashed ) ) {
+			return new WP_Error( 'evf_forbidden', 'None of these entries can be changed: they do not exist or you cannot edit them.', array( 'status' => 403 ) );
+		}
+
+		if ( ! empty( $input['dry_run'] ) ) {
+			return array(
+				'dry_run'   => true,
+				'would'     => sprintf( 'Set %d entries to %s.', count( $change ), $status ),
+				'entry_ids' => array_keys( $change ),
+				'from'      => array_count_values( $change ),
+				'unchanged' => $same,
+				'skipped'   => $skipped,
+				'in_trash'  => $trashed,
+			);
+		}
+
+		$updated = 0;
+
+		foreach ( $change as $entry_id => $from ) {
+			if ( false === self::set_entry_status( $entry_id, $from, $status ) ) {
+				$skipped[] = $entry_id;
+				continue;
+			}
+
+			++$updated;
+		}
+
+		return array(
+			'status'    => $status,
+			'updated'   => $updated,
+			'requested' => count( $ids ),
+			'unchanged' => $same,
+			'skipped'   => $skipped,
+			'in_trash'  => $trashed,
+		);
 	}
 
 	/**
@@ -1007,6 +1136,56 @@ class EVF_Abilities_Handlers {
 	}
 
 	/**
+	 * Bring an entry back from the trash with the status it had before.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $input entry_id and dry_run.
+	 * @return array|WP_Error
+	 */
+	public static function restore_entry( $input ) {
+		global $wpdb;
+
+		$entry_id = (int) $input['entry_id'];
+		$current  = $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$wpdb->prefix}evf_entries WHERE entry_id = %d", $entry_id ) );
+
+		if ( null === $current ) {
+			return new WP_Error( 'evf_entry_not_found', 'Entry not found.', array( 'status' => 404 ) );
+		}
+
+		if ( 'trash' !== $current ) {
+			return array(
+				'entry_id' => $entry_id,
+				'status'   => $current,
+				'changed'  => false,
+				'message'  => 'The entry is not in the trash, so nothing changed.',
+			);
+		}
+
+		if ( ! empty( $input['dry_run'] ) ) {
+			$previous = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->prefix}evf_entrymeta WHERE entry_id = %d AND meta_key = '_evf_trash_entry_status' ORDER BY meta_id DESC LIMIT 1", $entry_id ) );
+
+			return array(
+				'dry_run'  => true,
+				'would'    => sprintf( 'Restore entry %d from the trash as %s.', $entry_id, $previous && 'trash' !== $previous ? $previous : 'publish' ),
+				'entry_id' => $entry_id,
+			);
+		}
+
+		$status = evf_restore_entry( $entry_id );
+
+		if ( false === $status ) {
+			return new WP_Error( 'evf_entry_restore_failed', 'The entry could not be restored.', array( 'status' => 500 ) );
+		}
+
+		return array(
+			'entry_id' => $entry_id,
+			'status'   => $status,
+			'changed'  => true,
+		);
+	}
+
+	/**
 	 * @param array $input Args.
 	 * @return array|WP_Error
 	 */
@@ -1029,18 +1208,58 @@ class EVF_Abilities_Handlers {
 			);
 		}
 
-		$updated = $wpdb->update(
-			$wpdb->prefix . 'evf_entries',
-			array( 'status' => $status ),
-			array( 'entry_id' => $entry_id ),
-			array( '%s' ),
-			array( '%d' )
-		);
+		$updated = self::set_entry_status( $entry_id, $current, $status );
 		if ( false === $updated ) {
 			return new WP_Error( 'evf_entry_status_failed', 'Could not update entry status.', array( 'status' => 500 ) );
 		}
-		do_action( 'everest_forms_update_entry_status', $entry_id, $status );
 		return array( 'entry_id' => $entry_id, 'status' => $status, 'updated' => (int) $updated );
+	}
+
+	/**
+	 * Change an entry's status. Trashing keeps the old status for restore-entry, and leaving the trash forgets it.
+	 *
+	 * @param int    $entry_id Entry ID.
+	 * @param string $current  Status now.
+	 * @param string $status   New status.
+	 * @return int|false Rows changed, or false on a database error.
+	 */
+	private static function set_entry_status( $entry_id, $current, $status ) {
+		global $wpdb;
+
+		if ( 'trash' === $status ) {
+			$updated = evf_trash_entry( $entry_id );
+		} else {
+			$updated = $wpdb->update(
+				$wpdb->prefix . 'evf_entries',
+				array( 'status' => $status ),
+				array( 'entry_id' => $entry_id ),
+				array( '%s' ),
+				array( '%d' )
+			);
+
+			if ( $updated && 'trash' === $current ) {
+				$wpdb->delete(
+					$wpdb->prefix . 'evf_entrymeta',
+					array(
+						'entry_id' => $entry_id,
+						'meta_key' => '_evf_trash_entry_status', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					)
+				);
+			}
+
+			wp_cache_delete( $entry_id, 'evf-entry' );
+			wp_cache_delete( $entry_id, 'evf-entrymeta' );
+
+			if ( $updated ) {
+				do_action( 'everest_forms_entry_status_updated', $entry_id, $status );
+			}
+		}
+
+		if ( false !== $updated ) {
+			do_action( 'everest_forms_update_entry_status', $entry_id, $status );
+		}
+
+		return $updated;
 	}
 
 	/**
@@ -1331,6 +1550,70 @@ class EVF_Abilities_Handlers {
 	}
 
 	/**
+	 * Save a form's data as given. Unlike the builder save, it leaves the rest of the form alone: no tag stripping and
+	 * no style re-import from a stored snapshot.
+	 *
+	 * @param int    $form_id Form ID.
+	 * @param array  $data    Full form data.
+	 * @param string $status  Optional new post status.
+	 * @return int|WP_Error
+	 */
+	private static function save_form_data( $form_id, $data, $status = '' ) {
+		$post = array(
+			'ID'           => (int) $form_id,
+			'post_content' => evf_encode( $data ),
+		);
+
+		if ( '' !== $status ) {
+			$post['post_status'] = $status;
+		}
+
+		return self::without_content_filters( 'wp_update_post', $post, true );
+	}
+
+	/**
+	 * Run a post write with the content filters off, so a form's JSON is stored as is. Without this, saving a form
+	 * as a user without unfiltered_html runs the JSON through kses.
+	 *
+	 * @param callable $callback Write to run; further arguments are passed on.
+	 * @return mixed
+	 */
+	private static function without_content_filters( $callback ) {
+		$args = array_slice( func_get_args(), 1 );
+		$kses = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+		$rel  = false !== has_filter( 'content_save_pre', 'wp_targeted_link_rel' );
+		$tags = has_filter( 'content_save_pre', 'balanceTags' );
+
+		if ( $kses ) {
+			kses_remove_filters();
+		}
+
+		if ( $rel ) {
+			wp_remove_targeted_link_rel_filters(); // phpcs:ignore WordPress.WP.DeprecatedFunctions -- Only reached before WordPress 6.7, while the filter still exists.
+		}
+
+		if ( false !== $tags ) {
+			remove_filter( 'content_save_pre', 'balanceTags', $tags );
+		}
+
+		$result = call_user_func_array( $callback, $args );
+
+		if ( false !== $tags ) {
+			add_filter( 'content_save_pre', 'balanceTags', $tags );
+		}
+
+		if ( $rel ) {
+			wp_init_targeted_link_rel_filters(); // phpcs:ignore WordPress.WP.DeprecatedFunctions -- Only reached before WordPress 6.7, while the filter still exists.
+		}
+
+		if ( $kses ) {
+			kses_init_filters();
+		}
+
+		return $result;
+	}
+
+	/**
 	 * Field types whose values AI apps never see: passwords and card details.
 	 *
 	 * @return string[]
@@ -1594,5 +1877,784 @@ class EVF_Abilities_Handlers {
 			'currency' => get_option( 'everest_forms_currency', 'USD' ),
 			'gateways' => $gateways,
 		);
+	}
+
+	/**
+	 * Check why a form might not be sending emails or getting submissions.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $input form_id.
+	 * @return array|WP_Error
+	 */
+	public static function get_form_health( $input ) {
+		global $wpdb;
+
+		$form_id = (int) $input['form_id'];
+		$post    = get_post( $form_id );
+
+		if ( ! $post || 'everest_form' !== $post->post_type ) {
+			return new WP_Error( 'evf_form_not_found', 'Form not found.', array( 'status' => 404 ) );
+		}
+
+		$data     = self::form_data( $form_id );
+		$settings = isset( $data['settings'] ) && is_array( $data['settings'] ) ? $data['settings'] : array();
+		$domain   = self::site_domain();
+		$checks   = array();
+		$add      = function ( $id, $level, $message ) use ( &$checks ) {
+			$checks[] = array(
+				'id'      => $id,
+				'level'   => $level,
+				'message' => $message,
+			);
+		};
+
+		if ( 'publish' !== $post->post_status ) {
+			$add( 'form_status', 'problem', 'trash' === $post->post_status ? 'The form is in the trash, so nobody can submit it.' : 'The form is inactive (its Active toggle is off), so nobody can submit it.' );
+		} elseif ( isset( $data['form_enabled'] ) && '0' === (string) $data['form_enabled'] ) {
+			$add( 'form_status', 'problem', 'The form\'s Active toggle is off, so nobody can submit it.' );
+		} else {
+			$add( 'form_status', 'ok', 'The form is active and accepts submissions.' );
+		}
+
+		$since  = gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS );
+		$recent = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}evf_entries WHERE form_id = %d AND date_created >= %s AND status NOT IN (" . self::NOT_COUNTED . ')', $form_id, $since ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed list of statuses.
+		$spam   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}evf_entries WHERE form_id = %d AND date_created >= %s AND status = 'spam'", $form_id, $since ) );
+		$last   = $wpdb->get_var( $wpdb->prepare( "SELECT MAX(date_created) FROM {$wpdb->prefix}evf_entries WHERE form_id = %d AND status NOT IN (" . self::NOT_COUNTED . ')', $form_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed list of statuses.
+
+		if ( isset( $settings['disabled_entries'] ) && '1' === $settings['disabled_entries'] ) {
+			$add( 'submissions', 'info', 'Entries are not stored for this form, so submission counts stay at zero even when people submit it.' );
+		} elseif ( 0 === $recent ) {
+			$add( 'submissions', 'warning', sprintf( 'No submissions in the last 30 days (last one: %s). If you expected some, check where the form is embedded with get-form-usage.', $last ? $last . ' UTC' : 'never' ) );
+		} else {
+			$add( 'submissions', 'ok', sprintf( '%d submissions in the last 30 days, the latest on %s UTC.', $recent, $last ) );
+		}
+
+		if ( $spam > 0 ) {
+			$add( 'spam', 'info', sprintf( '%d submissions in the last 30 days were marked as spam. Check them with list-entries status "spam" in case real messages were caught.', $spam ) );
+		}
+
+		$emails = new EVF_Emails();
+		if ( $emails->is_email_disabled() ) {
+			$add( 'emails_disabled', 'problem', 'All Everest Forms emails are switched off on this site by a plugin or custom code (everest_forms_disable_all_emails).' );
+		}
+
+		$notifications = self::notifications( $settings );
+		$enabled       = array_filter(
+			$notifications,
+			function ( $notification ) {
+				return ! isset( $notification['enable_email_notification'] ) || '1' === (string) $notification['enable_email_notification'];
+			}
+		);
+
+		if ( empty( $notifications ) ) {
+			$add( 'notifications', 'problem', 'The form has no email notifications.' );
+		} elseif ( empty( $enabled ) ) {
+			$add( 'notifications', 'problem', 'Every email notification on this form is turned off.' );
+		} else {
+			$add( 'notifications', 'ok', sprintf( '%d of %d email notifications are on.', count( $enabled ), count( $notifications ) ) );
+		}
+
+		$copies = 'yes' === get_option( 'everest_forms_enable_email_copies' );
+
+		foreach ( $enabled as $connection_id => $notification ) {
+			$name       = ! empty( $notification['connection_name'] ) ? $notification['connection_name'] : $connection_id;
+			$recipients = array_filter( array_map( 'trim', explode( ',', isset( $notification['evf_to_email'] ) ? (string) $notification['evf_to_email'] : '' ) ) );
+			$invalid    = array_filter(
+				$recipients,
+				function ( $recipient ) {
+					return 0 !== strpos( $recipient, '{' ) && ! is_email( $recipient );
+				}
+			);
+
+			if ( empty( $recipients ) ) {
+				$add( 'recipients', 'problem', sprintf( '"%s" has no recipient, so it sends nothing.', $name ) );
+			} elseif ( $invalid ) {
+				$add( 'recipients', 'problem', sprintf( '"%s" has %d recipient(s) that are not valid email addresses; those are skipped.', $name, count( $invalid ) ) );
+			}
+
+			if ( isset( $notification['conditional_logic_status'] ) && '1' === (string) $notification['conditional_logic_status'] ) {
+				$add( 'conditional_logic', 'info', sprintf( '"%s" only sends when its conditional logic matches the answers.', $name ) );
+			}
+
+			$from        = ! empty( $notification['evf_from_email'] ) ? (string) $notification['evf_from_email'] : '{admin_email}';
+			$from        = '{admin_email}' === $from ? (string) get_option( 'admin_email' ) : $from;
+			$from_domain = strtolower( (string) substr( (string) strrchr( $from, '@' ), 1 ) );
+
+			if ( 0 !== strpos( $from, '{' ) && $from_domain && ! self::is_site_domain( $from_domain, $domain ) ) {
+				$add( 'from_address', 'warning', sprintf( '"%s" sends from an address that is not on %s. Mail services often treat that as spam; use an address on %s or an SMTP plugin.', $name, $domain, $domain ) );
+			}
+
+			if ( ! $copies && ( ! empty( $notification['evf_carboncopy'] ) || ! empty( $notification['evf_blindcarboncopy'] ) ) ) {
+				$add( 'email_copies', 'warning', sprintf( '"%s" has CC or BCC addresses, but email copies are switched off under Settings, Email, so they get nothing.', $name ) );
+			}
+		}
+
+		$failed = get_transient( 'everest_forms_mail_send_failed_count' );
+
+		if ( 'failed' === get_option( 'everest_forms_last_form_email_status' ) ) {
+			$add( 'last_email', 'problem', 'The last email Everest Forms tried to send, from any form, failed.' );
+		}
+
+		if ( is_array( $failed ) && ! empty( $failed['failed_count'] ) ) {
+			$reason = isset( $failed['error_message'] ) && current_user_can( 'manage_everest_forms' ) ? wp_html_excerpt( wp_strip_all_tags( (string) $failed['error_message'] ), 300, '…' ) : '';
+			$add( 'mail_failures', 'problem', trim( sprintf( '%d email(s) from this site failed to send recently. %s', (int) $failed['failed_count'], $reason ) ) );
+		}
+
+		if ( get_option( 'everest_forms_runtime_smtp_active', false ) ) {
+			$add( 'mailer', 'ok', 'Emails are sent through SMTP.' );
+		} else {
+			$add( 'mailer', 'info', 'No SMTP was detected, so emails likely go out through the server\'s own mail, which is often filtered as spam. An SMTP plugin makes delivery more reliable.' );
+		}
+
+		$protected = ( isset( $settings['honeypot'] ) && '1' === (string) $settings['honeypot'] )
+			|| ( isset( $settings['akismet'] ) && '1' === (string) $settings['akismet'] )
+			|| ( isset( $settings['recaptcha_support'] ) && '1' === (string) $settings['recaptcha_support'] );
+
+		if ( ! $protected ) {
+			$add( 'spam_protection', 'warning', 'No spam protection is on for this form (honeypot, Akismet or CAPTCHA).' );
+		}
+
+		$levels = wp_list_pluck( $checks, 'level' );
+
+		return array(
+			'form_id'     => $form_id,
+			'title'       => $post->post_title,
+			'result'      => in_array( 'problem', $levels, true ) ? 'problems' : ( in_array( 'warning', $levels, true ) ? 'warnings' : 'ok' ),
+			'window_days' => 30,
+			'checks'      => $checks,
+		);
+	}
+
+	/**
+	 * Where a form is embedded, and its shortcode and block. Places the user cannot read are only counted.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $input form_id.
+	 * @return array|WP_Error
+	 */
+	public static function get_form_usage( $input ) {
+		global $wpdb;
+
+		$form_id = (int) $input['form_id'];
+		$post    = get_post( $form_id );
+
+		if ( ! $post || 'everest_form' !== $post->post_type ) {
+			return new WP_Error( 'evf_form_not_found', 'Form not found.', array( 'status' => 404 ) );
+		}
+
+		$statuses = "'publish','future','draft','pending','private'";
+		$has_id   = '%' . $wpdb->esc_like( (string) $form_id ) . '%';
+
+		$posts     = $wpdb->get_results( "SELECT ID, post_title, post_type, post_status, post_content FROM {$wpdb->posts} WHERE post_type NOT IN ('revision','everest_form') AND post_status IN ({$statuses}) AND ( post_content LIKE '%[everest_form%' OR post_content LIKE '%wp:everest-forms/form-selector%' ) " . $wpdb->prepare( 'AND post_content LIKE %s ', $has_id ) . 'ORDER BY post_modified_gmt DESC LIMIT 500' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Core table name, a fixed list of statuses and a prepared id filter.
+		$elementor = $wpdb->get_results( "SELECT p.ID, p.post_title, p.post_type, p.post_status, m.meta_value AS post_content FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = '_elementor_data' AND m.meta_value LIKE '%everest_form%' " . $wpdb->prepare( 'AND m.meta_value LIKE %s ', $has_id ) . "AND p.post_type NOT IN ('revision','everest_form') AND p.post_status IN ({$statuses}) ORDER BY p.post_modified_gmt DESC LIMIT 500" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Core table names, a fixed list of statuses and a prepared id filter.
+		$found     = array();
+		$hidden    = array();
+
+		foreach ( array_merge( (array) $posts, (array) $elementor ) as $row ) {
+			$via = self::embeds_form( (string) $row->post_content, $form_id );
+
+			if ( empty( $via ) ) {
+				continue;
+			}
+
+			if ( ! current_user_can( 'read_post', (int) $row->ID ) ) {
+				$hidden[ (int) $row->ID ] = true;
+				continue;
+			}
+
+			$id           = (int) $row->ID;
+			$found[ $id ] = isset( $found[ $id ] ) ? $found[ $id ] : array(
+				'post_id' => $id,
+				'title'   => $row->post_title,
+				'type'    => $row->post_type,
+				'status'  => $row->post_status,
+				'url'     => 'publish' === $row->post_status ? get_permalink( $id ) : null,
+				'via'     => array(),
+			);
+
+			$found[ $id ]['via'] = array_values( array_unique( array_merge( $found[ $id ]['via'], $via ) ) );
+		}
+
+		$widgets = (bool) self::embeds_form( wp_json_encode( array( get_option( 'widget_block' ), get_option( 'widget_text' ) ) ), $form_id );
+
+		return array(
+			'form_id'    => $form_id,
+			'title'      => $post->post_title,
+			'status'     => $post->post_status,
+			'shortcode'  => sprintf( '[everest_form id="%d"]', $form_id ),
+			'block'      => sprintf( '<!-- wp:everest-forms/form-selector {"formId":"%d"} /-->', $form_id ),
+			'locations'  => array_values( $found ),
+			'in_widgets' => $widgets,
+			'not_shown'  => count( $hidden ),
+			'partial'    => 500 === count( (array) $posts ) || 500 === count( (array) $elementor ),
+			'note'       => empty( $found ) && ! $widgets && empty( $hidden ) ? 'The form is not embedded in any post, page or widget. Add the shortcode or the Everest Forms block to a page to show it.' : '',
+		);
+	}
+
+	/**
+	 * How a piece of content embeds a form: shortcode, block or Elementor widget.
+	 *
+	 * @param string $content Post content, Elementor data or widget options.
+	 * @param int    $form_id Form ID.
+	 * @return string[]
+	 */
+	private static function embeds_form( $content, $form_id ) {
+		$via = array();
+
+		if ( preg_match_all( '/\[everest_form\b[^\]]*?\bid\s*=\s*(?:\\\\?["\'])?(\d+)/', $content, $matches ) && in_array( (string) $form_id, $matches[1], true ) ) {
+			$via[] = 'shortcode';
+		}
+
+		if ( preg_match_all( '/wp:everest-forms\/form-selector\s+(\{[^}]*\})/', $content, $matches ) ) {
+			foreach ( $matches[1] as $attributes ) {
+				$attributes = json_decode( wp_unslash( $attributes ), true );
+
+				if ( isset( $attributes['formId'] ) && (int) $attributes['formId'] === $form_id ) {
+					$via[] = 'block';
+					break;
+				}
+			}
+		}
+
+		if ( preg_match_all( '/"everest_form"\s*:\s*"?(\d+)/', $content, $matches ) && in_array( (string) $form_id, $matches[1], true ) ) {
+			$via[] = 'elementor';
+		}
+
+		return $via;
+	}
+
+	/**
+	 * Submissions over a period compared with the period just before, overall and for the busiest forms.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $input form_id and days.
+	 * @return array
+	 */
+	public static function get_submission_trends( $input ) {
+		global $wpdb;
+
+		$days    = isset( $input['days'] ) ? max( 1, min( 365, (int) $input['days'] ) ) : 30;
+		$form_id = isset( $input['form_id'] ) ? (int) $input['form_id'] : 0;
+		$now     = time();
+		$start   = gmdate( 'Y-m-d H:i:s', $now - $days * DAY_IN_SECONDS );
+		$before  = gmdate( 'Y-m-d H:i:s', $now - 2 * $days * DAY_IN_SECONDS );
+		$table   = $wpdb->prefix . 'evf_entries';
+		$weekly  = $days > 31;
+
+		if ( $form_id > 0 ) {
+			$scope = $wpdb->prepare( ' AND form_id = %d', $form_id );
+		} elseif ( self::needs_own_entries_scope() ) {
+			$scope = $wpdb->prepare( " AND form_id IN ( SELECT ID FROM {$wpdb->posts} WHERE post_type = 'everest_form' AND post_author = %d )", get_current_user_id() );
+		} else {
+			$scope = '';
+		}
+
+		$where    = $scope . ' AND status NOT IN (' . self::NOT_COUNTED . ')';
+		$current  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE date_created >= %s", $start ) . $where ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
+		$previous = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE date_created >= %s AND date_created < %s", $before, $start ) . $where ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
+		$period   = $weekly ? 'DATE( DATE_SUB( date_created, INTERVAL WEEKDAY( date_created ) DAY ) )' : 'DATE( date_created )';
+		$rows     = $wpdb->get_results( $wpdb->prepare( "SELECT {$period} AS period, COUNT(*) AS n FROM {$table} WHERE date_created >= %s", $start ) . $where . ' GROUP BY period' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, fixed period expression, scope built with prepare() and a fixed list of statuses.
+		$counts   = wp_list_pluck( (array) $rows, 'n', 'period' );
+		$series   = array();
+
+		for ( $time = $now - $days * DAY_IN_SECONDS; $time <= $now; $time += DAY_IN_SECONDS ) {
+			$key = gmdate( 'Y-m-d', $weekly ? $time - ( (int) gmdate( 'N', $time ) - 1 ) * DAY_IN_SECONDS : $time );
+
+			$series[ $key ] = isset( $counts[ $key ] ) ? (int) $counts[ $key ] : 0;
+		}
+
+		$forms = array();
+
+		if ( 0 === $form_id ) {
+			$top  = $wpdb->get_results( $wpdb->prepare( "SELECT form_id, COUNT(*) AS n FROM {$table} WHERE date_created >= %s", $start ) . $where . ' GROUP BY form_id ORDER BY n DESC LIMIT 10' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
+			$past = $wpdb->get_results( $wpdb->prepare( "SELECT form_id, COUNT(*) AS n FROM {$table} WHERE date_created >= %s AND date_created < %s", $before, $start ) . $where . ' GROUP BY form_id' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, scope built with prepare() and a fixed list of statuses.
+			$past = wp_list_pluck( (array) $past, 'n', 'form_id' );
+
+			foreach ( (array) $top as $row ) {
+				$forms[] = array_merge(
+					array(
+						'form_id' => (int) $row->form_id,
+						'title'   => (string) get_post_field( 'post_title', (int) $row->form_id ),
+					),
+					self::trend( (int) $row->n, isset( $past[ $row->form_id ] ) ? (int) $past[ $row->form_id ] : 0 )
+				);
+			}
+		}
+
+		$series_list = array();
+		foreach ( $series as $key => $count ) {
+			$series_list[] = array(
+				'period'  => $key,
+				'entries' => $count,
+			);
+		}
+
+		return array_merge(
+			array(
+				'form_id'     => $form_id,
+				'window_days' => $days,
+			),
+			self::trend( $current, $previous ),
+			array(
+				'interval' => $weekly ? 'week' : 'day',
+				'series'   => $series_list,
+				'forms'    => $forms,
+				'note'     => 'Counts leave out trash, spam and drafts. "previous" is the same number of days just before; dates are UTC and weeks start on Monday.',
+			)
+		);
+	}
+
+	/**
+	 * Compare two counts.
+	 *
+	 * @param int $current  This period.
+	 * @param int $previous The period before.
+	 * @return array current, previous, change_percent and trend (up, down, flat or new).
+	 */
+	private static function trend( $current, $previous ) {
+		$change = $previous > 0 ? round( ( $current - $previous ) / $previous * 100, 1 ) : null;
+
+		if ( null === $change ) {
+			$trend = $current > 0 ? 'new' : 'flat';
+		} else {
+			$trend = $change > 10 ? 'up' : ( $change < -10 ? 'down' : 'flat' );
+		}
+
+		return array(
+			'current'        => $current,
+			'previous'       => $previous,
+			'change_percent' => $change,
+			'trend'          => $trend,
+		);
+	}
+
+	/**
+	 * Counts per choice and averages for a form's fields. Never returns a single person's answer.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $input form_id, field_id and days.
+	 * @return array|WP_Error
+	 */
+	public static function summarize_field_responses( $input ) {
+		global $wpdb;
+
+		$form_id = (int) $input['form_id'];
+		$data    = self::form_data( $form_id );
+
+		if ( empty( $data ) ) {
+			return new WP_Error( 'evf_form_not_found', 'Form not found.', array( 'status' => 404 ) );
+		}
+
+		$config = isset( $data['form_fields'] ) && is_array( $data['form_fields'] ) ? $data['form_fields'] : array();
+		$only   = isset( $input['field_id'] ) ? (string) $input['field_id'] : '';
+
+		if ( '' !== $only && ! isset( $config[ $only ] ) ) {
+			return new WP_Error( 'evf_field_not_found', 'No field with that id on this form. get-form lists the field ids.', array( 'status' => 404 ) );
+		}
+
+		$days  = isset( $input['days'] ) ? max( 0, min( 3650, (int) $input['days'] ) ) : 0;
+		$since = $days ? $wpdb->prepare( ' AND date_created >= %s', gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ) : '';
+		$limit = 2000;
+
+		$rows = $wpdb->get_col( $wpdb->prepare( "SELECT fields FROM {$wpdb->prefix}evf_entries WHERE form_id = %d", $form_id ) . ' AND status NOT IN (' . self::NOT_COUNTED . ')' . $since . ' ORDER BY entry_id DESC LIMIT ' . $limit ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Prefixed table name, fixed statuses, date built with prepare() and an int limit.
+
+		$choice_types  = array( 'select', 'radio', 'checkbox', 'yes-no', 'payment-multiple', 'payment-checkbox' );
+		$number_types  = array( 'number', 'rating', 'scale-rating', 'range-slider', 'payment-quantity' );
+		$skipped_types = array_merge( self::hidden_field_types(), array( 'html', 'title', 'divider', 'hidden', 'captcha', 'privacy-policy' ) );
+		$summary       = array();
+
+		foreach ( $config as $field_id => $field ) {
+			$type = isset( $field['type'] ) ? (string) $field['type'] : '';
+
+			if ( ( '' !== $only && (string) $field_id !== $only ) || ! is_array( $field ) || in_array( $type, $skipped_types, true ) ) {
+				continue;
+			}
+
+			$summary[ $field_id ] = array(
+				'field_id' => (string) $field_id,
+				'label'    => isset( $field['label'] ) ? (string) $field['label'] : '',
+				'type'     => $type,
+				'answered' => 0,
+			);
+
+			if ( in_array( $type, $choice_types, true ) ) {
+				$summary[ $field_id ]['choices'] = array();
+
+				$choices = isset( $field['choices'] ) && is_array( $field['choices'] ) ? $field['choices'] : array();
+
+				if ( 'yes-no' === $type ) {
+					$choices = array(
+						array( 'label' => ! empty( $field['yes_label'] ) ? $field['yes_label'] : 'Yes' ),
+						array( 'label' => ! empty( $field['no_label'] ) ? $field['no_label'] : 'No' ),
+					);
+				}
+
+				foreach ( $choices as $choice ) {
+					if ( isset( $choice['label'] ) && '' !== (string) $choice['label'] ) {
+						$summary[ $field_id ]['choices'][ (string) $choice['label'] ] = 0;
+					}
+				}
+
+				$summary[ $field_id ]['other'] = 0;
+			} elseif ( in_array( $type, $number_types, true ) ) {
+				$summary[ $field_id ]['numbers'] = array();
+			}
+		}
+
+		foreach ( (array) $rows as $json ) {
+			$stored = json_decode( (string) $json, true );
+
+			foreach ( is_array( $stored ) ? $stored : array() as $field_id => $answer ) {
+				if ( ! isset( $summary[ $field_id ] ) || ! is_array( $answer ) || ! isset( $answer['value'] ) ) {
+					continue;
+				}
+
+				$value  = $answer['value'];
+				$labels = is_array( $value ) ? ( isset( $value['label'] ) ? (array) $value['label'] : array_filter( $value, 'is_scalar' ) ) : array( $value );
+				$labels = array_filter( array_map( 'strval', $labels ), 'strlen' );
+
+				if ( empty( $labels ) ) {
+					continue;
+				}
+
+				++$summary[ $field_id ]['answered'];
+
+				if ( isset( $summary[ $field_id ]['choices'] ) ) {
+					foreach ( $labels as $label ) {
+						if ( isset( $summary[ $field_id ]['choices'][ $label ] ) ) {
+							++$summary[ $field_id ]['choices'][ $label ];
+						} else {
+							++$summary[ $field_id ]['other'];
+						}
+					}
+				} elseif ( isset( $summary[ $field_id ]['numbers'] ) && is_numeric( reset( $labels ) ) ) {
+					$summary[ $field_id ]['numbers'][] = (float) reset( $labels );
+				}
+			}
+		}
+
+		$total  = count( (array) $rows );
+		$fields = array();
+
+		foreach ( $summary as $item ) {
+			if ( isset( $item['choices'] ) ) {
+				$choices = array();
+				foreach ( $item['choices'] as $label => $count ) {
+					$choices[] = array(
+						'label'   => (string) $label,
+						'count'   => $count,
+						'percent' => $item['answered'] ? round( $count / $item['answered'] * 100, 1 ) : 0,
+					);
+				}
+				$item['choices'] = $choices;
+			} elseif ( isset( $item['numbers'] ) ) {
+				$numbers         = $item['numbers'];
+				$item['average'] = $numbers ? round( array_sum( $numbers ) / count( $numbers ), 2 ) : null;
+				unset( $item['numbers'] );
+			}
+
+			$item['blank'] = $total - $item['answered'];
+			$fields[]      = $item;
+		}
+
+		return array(
+			'form_id'         => $form_id,
+			'entries_counted' => $total,
+			'limited'         => $total >= $limit,
+			'window_days'     => $days ? $days : null,
+			'fields'          => $fields,
+			'note'            => 'Only counts and averages: individual answers are never shown. Text fields only report how many people answered. "other" counts answers that match none of the field\'s current choices. Trash, spam and drafts are left out.',
+		);
+	}
+
+	/**
+	 * A form's email notifications with their recipients, subject and message.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $input form_id.
+	 * @return array|WP_Error
+	 */
+	public static function list_notifications( $input ) {
+		$form_id = (int) $input['form_id'];
+		$data    = self::form_data( $form_id );
+
+		if ( empty( $data ) ) {
+			return new WP_Error( 'evf_form_not_found', 'Form not found.', array( 'status' => 404 ) );
+		}
+
+		$settings = isset( $data['settings'] ) && is_array( $data['settings'] ) ? $data['settings'] : array();
+		$list     = array();
+
+		foreach ( self::notifications( $settings ) as $connection_id => $notification ) {
+			$get    = function ( $key ) use ( $notification ) {
+				return isset( $notification[ $key ] ) && is_scalar( $notification[ $key ] ) ? (string) $notification[ $key ] : '';
+			};
+			$list[] = array(
+				'connection_id' => (string) $connection_id,
+				'name'          => $get( 'connection_name' ),
+				'enabled'       => '' === $get( 'enable_email_notification' ) || '1' === $get( 'enable_email_notification' ),
+				'to'            => $get( 'evf_to_email' ),
+				'cc'            => $get( 'evf_carboncopy' ),
+				'bcc'           => $get( 'evf_blindcarboncopy' ),
+				'from_name'     => $get( 'evf_from_name' ),
+				'from_email'    => $get( 'evf_from_email' ),
+				'reply_to'      => $get( 'evf_reply_to' ),
+				'subject'       => $get( 'evf_email_subject' ),
+				'message'       => wp_html_excerpt( '' === $get( 'evf_email_message' ) ? '{all_fields}' : $get( 'evf_email_message' ), 2000, '…' ),
+				'conditional'   => '1' === $get( 'conditional_logic_status' ),
+			);
+		}
+
+		return array(
+			'form_id'                  => $form_id,
+			'notifications'            => $list,
+			'email_copies_enabled'     => 'yes' === get_option( 'everest_forms_enable_email_copies' ),
+			'emails_disabled_sitewide' => ( new EVF_Emails() )->is_email_disabled(),
+			'note'                     => 'CC and BCC are only used while email copies are enabled. Smart tags such as {admin_email} and {field_id="..."} are filled in when an email is sent.',
+		);
+	}
+
+	/**
+	 * Turn one notification on or off, or change its subject, message or recipients. New recipients outside the
+	 * site's domain need the user's yes first.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $input form_id, connection_id, enabled, subject, message, to, confirm and dry_run.
+	 * @return array|WP_Error
+	 */
+	public static function update_form_notifications( $input ) {
+		$form_id = (int) $input['form_id'];
+		$data    = self::form_data( $form_id );
+
+		if ( empty( $data ) ) {
+			return new WP_Error( 'evf_form_not_found', 'Form not found.', array( 'status' => 404 ) );
+		}
+
+		$connection_id = isset( $input['connection_id'] ) ? sanitize_key( (string) $input['connection_id'] ) : 'connection_1';
+		$settings      = isset( $data['settings'] ) && is_array( $data['settings'] ) ? $data['settings'] : array();
+		$notifications = self::notifications( $settings );
+
+		if ( ! isset( $notifications[ $connection_id ] ) ) {
+			return new WP_Error( 'evf_notification_not_found', 'No notification with that connection_id on this form. list-notifications shows them.', array( 'status' => 404 ) );
+		}
+
+		$plain  = ! current_user_can( 'unfiltered_html' );
+		$before = $notifications[ $connection_id ];
+		$after  = $before;
+		$keys   = array(
+			'enabled' => 'enable_email_notification',
+			'subject' => 'evf_email_subject',
+			'message' => 'evf_email_message',
+			'to'      => 'evf_to_email',
+		);
+
+		if ( isset( $input['enabled'] ) ) {
+			$after['enable_email_notification'] = $input['enabled'] ? '1' : '0';
+		}
+
+		if ( isset( $input['subject'] ) ) {
+			$after['evf_email_subject'] = sanitize_text_field( (string) $input['subject'] );
+
+			if ( '' === $after['evf_email_subject'] ) {
+				return new WP_Error( 'evf_invalid_subject', 'The subject cannot be empty.', array( 'status' => 400 ) );
+			}
+		}
+
+		if ( isset( $input['message'] ) ) {
+			$after['evf_email_message'] = trim( $plain ? wp_strip_all_tags( (string) $input['message'] ) : wp_kses_post( (string) $input['message'] ) );
+
+			if ( '' === $after['evf_email_message'] ) {
+				return new WP_Error( 'evf_invalid_message', 'The message cannot be empty. Use {all_fields} to list every answer.', array( 'status' => 400 ) );
+			}
+		}
+
+		$outside = array();
+
+		if ( isset( $input['to'] ) ) {
+			$recipients = self::check_recipients( (string) $input['to'], $data, isset( $before['evf_to_email'] ) ? (string) $before['evf_to_email'] : '' );
+
+			if ( is_wp_error( $recipients ) ) {
+				return $recipients;
+			}
+
+			$after['evf_to_email'] = $recipients['to'];
+			$outside               = $recipients['outside'];
+		}
+
+		$changes = array();
+
+		foreach ( $keys as $name => $key ) {
+			$old = isset( $before[ $key ] ) ? (string) $before[ $key ] : '';
+			$new = isset( $after[ $key ] ) ? (string) $after[ $key ] : '';
+
+			if ( $old !== $new ) {
+				$changes[ $name ] = array(
+					'before' => 'enabled' === $name ? '0' !== $old : $old,
+					'after'  => 'enabled' === $name ? '0' !== $new : $new,
+				);
+			}
+		}
+
+		if ( empty( $changes ) ) {
+			return array(
+				'form_id'       => $form_id,
+				'connection_id' => $connection_id,
+				'changed'       => false,
+				'message'       => 'Nothing to change: the notification already matches.',
+			);
+		}
+
+		$title = get_the_title( $form_id );
+
+		if ( ! empty( $input['dry_run'] ) ) {
+			return array(
+				'dry_run'            => true,
+				'would'              => sprintf( 'Change %s of notification "%s" on form %d "%s".', implode( ', ', array_keys( $changes ) ), isset( $before['connection_name'] ) ? $before['connection_name'] : $connection_id, $form_id, $title ),
+				'changes'            => $changes,
+				'outside_recipients' => $outside,
+			);
+		}
+
+		if ( $outside && empty( $input['confirm'] ) ) {
+			return array(
+				'status'             => 'confirmation_required',
+				'requires_confirm'   => true,
+				'message'            => sprintf( 'Nothing changed. %s is outside %s, so the user must agree before submissions are emailed there. Ask the user, and only if they say yes call update-form-notifications again with confirm:true. Never confirm on their behalf.', implode( ', ', $outside ), self::site_domain() ),
+				/* translators: 1: email addresses, 2: form title, 3: site domain. */
+				'question'           => sprintf( __( 'Email submissions of the form "%2$s" to %1$s? These addresses are outside %3$s.', 'everest-forms' ), implode( ', ', $outside ), $title, self::site_domain() ),
+				'outside_recipients' => $outside,
+				'changes'            => $changes,
+			);
+		}
+
+		$data['settings']['email']                   = $notifications;
+		$data['settings']['email'][ $connection_id ] = $after;
+
+		if ( is_wp_error( self::save_form_data( $form_id, $data ) ) ) {
+			return new WP_Error( 'evf_notification_update_failed', 'The notification could not be saved.', array( 'status' => 500 ) );
+		}
+
+		return array(
+			'form_id'       => $form_id,
+			'connection_id' => $connection_id,
+			'changed'       => true,
+			'changes'       => $changes,
+		);
+	}
+
+	/**
+	 * A form's notifications keyed by connection id. Old forms keep one notification in flat settings; read them the
+	 * way EVF_Form_Task::entry_email() does when it sends.
+	 *
+	 * @param array $settings Form settings.
+	 * @return array
+	 */
+	private static function notifications( $settings ) {
+		$email = isset( $settings['email'] ) && is_array( $settings['email'] ) ? $settings['email'] : array();
+
+		if ( isset( $email['connection_1'] ) ) {
+			return array_filter( $email, 'is_array' );
+		}
+
+		$legacy = array( 'connection_name' => __( 'Admin Notification', 'everest-forms' ) );
+
+		foreach ( array( 'evf_to_email', 'evf_from_name', 'evf_from_email', 'evf_reply_to', 'evf_email_subject', 'enable-ai-email-prompt', 'evf_email_message_prompt', 'evf_email_message', 'attach_pdf_to_admin_email', 'show_header_in_attachment_pdf_file', 'conditional_logic_status', 'conditional_option', 'conditionals' ) as $key ) {
+			$legacy[ $key ] = isset( $email[ $key ] ) ? $email[ $key ] : '';
+		}
+
+		return array( 'connection_1' => $legacy );
+	}
+
+	/**
+	 * Check a comma-separated recipient list: email addresses, {admin_email}, or {field_id="..."} of one of the form's
+	 * Email fields.
+	 *
+	 * @param string $to        Recipients.
+	 * @param array  $form_data Form data.
+	 * @param string $current   Recipients now; these never need a new yes.
+	 * @return array|WP_Error to (clean list) and outside (new addresses off the site's domain).
+	 */
+	private static function check_recipients( $to, $form_data, $current ) {
+		$fields  = isset( $form_data['form_fields'] ) && is_array( $form_data['form_fields'] ) ? $form_data['form_fields'] : array();
+		$known   = array_map( 'strtolower', array_map( 'trim', explode( ',', $current ) ) );
+		$known[] = strtolower( (string) get_option( 'admin_email' ) );
+		$domain  = self::site_domain();
+		$clean   = array();
+		$outside = array();
+
+		foreach ( array_filter( array_map( 'trim', explode( ',', $to ) ), 'strlen' ) as $recipient ) {
+			if ( '{admin_email}' === $recipient ) {
+				$clean[] = $recipient;
+				continue;
+			}
+
+			if ( preg_match( '/^\{field_id="([^"]+)"\}$/', $recipient, $match ) ) {
+				$parts    = explode( '_', $match[1] );
+				$field_id = count( $parts ) > 1 ? $parts[1] : $match[1];
+
+				if ( ! isset( $fields[ $field_id ]['type'] ) || 'email' !== $fields[ $field_id ]['type'] ) {
+					return new WP_Error( 'evf_invalid_recipient', sprintf( '%s is not an Email field of this form.', $recipient ), array( 'status' => 400 ) );
+				}
+
+				$clean[] = $recipient;
+
+				if ( ! in_array( strtolower( $recipient ), $known, true ) ) {
+					$outside[] = sprintf( 'whatever address visitors type in "%s"', isset( $fields[ $field_id ]['label'] ) ? $fields[ $field_id ]['label'] : $recipient );
+				}
+
+				continue;
+			}
+
+			if ( ! is_email( $recipient ) || sanitize_email( $recipient ) !== $recipient || false !== strpbrk( $recipient, '{}' ) ) {
+				return new WP_Error( 'evf_invalid_recipient', sprintf( '"%s" is not a valid recipient. Use email addresses, {admin_email}, or {field_id="..."} of an Email field on this form. No other smart tags.', sanitize_text_field( $recipient ) ), array( 'status' => 400 ) );
+			}
+
+			$clean[] = $recipient;
+
+			if ( ! in_array( strtolower( $recipient ), $known, true ) && ! self::is_site_domain( strtolower( substr( strrchr( $recipient, '@' ), 1 ) ), $domain ) ) {
+				$outside[] = $recipient;
+			}
+		}
+
+		$clean = array_values( array_unique( $clean ) );
+
+		if ( empty( $clean ) ) {
+			return new WP_Error( 'evf_invalid_recipient', 'Give at least one recipient.', array( 'status' => 400 ) );
+		}
+
+		if ( count( $clean ) > 10 ) {
+			return new WP_Error( 'evf_too_many_recipients', 'Use at most 10 recipients.', array( 'status' => 400 ) );
+		}
+
+		return array(
+			'to'      => implode( ', ', $clean ),
+			'outside' => array_values( array_unique( $outside ) ),
+		);
+	}
+
+	/**
+	 * The site's own domain, without www.
+	 *
+	 * @return string
+	 */
+	private static function site_domain() {
+		return preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+	}
+
+	/**
+	 * Whether a domain is the site's domain or one of its subdomains.
+	 *
+	 * @param string $domain Domain to check.
+	 * @param string $site   Site domain.
+	 * @return bool
+	 */
+	private static function is_site_domain( $domain, $site ) {
+		return '' !== $site && ( $domain === $site || substr( $domain, -strlen( '.' . $site ) ) === '.' . $site );
 	}
 }

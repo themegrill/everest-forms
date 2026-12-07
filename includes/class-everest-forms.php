@@ -333,6 +333,7 @@ final class EverestForms {
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-field-schemas.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-form-builder.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities-handlers.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-style-abilities.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-mcp-server.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-ai-activity.php';

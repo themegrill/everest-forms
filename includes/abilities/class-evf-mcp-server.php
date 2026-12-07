@@ -341,13 +341,19 @@ class EVF_MCP_Server {
 			'- Save and Continue must be active to use; enable via settings.enable_save_and_continue = "1".',
 			'- Link expiration: settings.save_and_continue_time accepts only "week" | "two_weeks" | "month". Map natural language: ~7 days->"week", ~14 days->"two_weeks", ~30 days/1 month->"month".',
 			'- Entry status values: "publish", "approved", "denied", "pending", "spam", "trash".',
-			'- Form status values (update-form-status): "publish", "draft", "trash".',
+			'- Form status values (update-form-status): "publish", "inactive", "trash" ("draft" means inactive).',
 			'',
 			'## Entries',
 			'- create-entry / update-entry-fields accept field references by either meta-key (e.g. "email_3") OR the field human label (e.g. "Email"); the server resolves either.',
 			'- Pass fire_hooks:false on create-entry to skip email notifications/integrations (use for bulk/test imports).',
-			'- For deleting many entries, use bulk-delete-entries with an array of ids rather than many delete-entry calls.',
-			'- delete-entry / bulk-delete-entries default to permanent; pass permanent:false to move to trash instead.',
+			'- For deleting many entries, use bulk-delete-entries with an array of ids rather than many delete-entry calls; to change the status of many, use bulk-update-entry-status.',
+			'- delete-entry / bulk-delete-entries move entries to the trash by default; restore-entry brings one back. Pass permanent:true only when the user asks to delete for good.',
+			'',
+			'## Reports',
+			'- "Why am I not getting emails?" -> get-form-health. "Where is this form?" -> get-form-usage. "Is it going up or down?" -> get-submission-trends. "What did people choose?" -> summarize-field-responses (counts only).',
+			'',
+			'## Styling',
+			'- Call get-style-options before update-form-style or apply-style-template; use only the keys and values it lists. Styling changes one form only; restore-form-style undoes the last AI style change.',
 			'',
 			'## Editing existing forms',
 			'- update-form deep-merges `settings` (it does not replace them) and appends `fields`/`layout`.',
@@ -397,7 +403,7 @@ class EVF_MCP_Server {
 			);
 		}
 
-		$ask = 'activate-addon' === $bare && self::can_ask();
+		$ask = in_array( $bare, array( 'activate-addon', 'update-form-notifications' ), true ) && self::can_ask();
 		if ( $ask ) {
 			unset( $arguments['confirm'] );
 		}

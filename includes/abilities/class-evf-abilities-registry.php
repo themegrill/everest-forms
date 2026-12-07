@@ -88,6 +88,13 @@ class EVF_Abilities_Registry {
 		if ( ! isset( $def['execute_callback'] ) || ! is_callable( $def['execute_callback'] ) ) {
 			return new WP_Error( 'evf_ability_no_callback', 'Ability has no executor.', array( 'status' => 500 ) );
 		}
+		if ( ! empty( $def['input_schema'] ) ) {
+			$valid = rest_validate_value_from_schema( $input, $def['input_schema'], 'input' );
+			if ( is_wp_error( $valid ) ) {
+				return new WP_Error( 'evf_ability_invalid_input', $valid->get_error_message(), array( 'status' => 400 ) );
+			}
+			$input = rest_sanitize_value_from_schema( $input, $def['input_schema'], 'input' );
+		}
 		return call_user_func( $def['execute_callback'], $input );
 	}
 }

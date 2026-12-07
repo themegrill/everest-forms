@@ -60,29 +60,44 @@ class EVF_AI_Access {
 	 */
 	public static function core_abilities() {
 		return array(
-			'list-forms'           => array( 'forms', 'read' ),
-			'get-form'             => array( 'forms', 'read' ),
-			'create-form'          => array( 'forms', 'write' ),
-			'duplicate-form'       => array( 'forms', 'write' ),
-			'update-form'          => array( 'forms', 'write' ),
-			'update-form-status'   => array( 'forms', 'write' ),
-			'delete-form'          => array( 'forms', 'write' ),
-			'list-entries'         => array( 'entries', 'read' ),
-			'get-entry'            => array( 'entries', 'read' ),
-			'count-entries'        => array( 'entries', 'read' ),
-			'create-entry'         => array( 'entries', 'write' ),
-			'update-entry-fields'  => array( 'entries', 'write' ),
-			'update-entry-status'  => array( 'entries', 'write' ),
-			'set-entry-starred'    => array( 'entries', 'write' ),
-			'set-entry-viewed'     => array( 'entries', 'write' ),
-			'delete-entry'         => array( 'entries', 'write' ),
-			'bulk-delete-entries'  => array( 'entries', 'write' ),
-			'list-field-types'     => array( 'fields', 'read' ),
-			'describe-field-type'  => array( 'fields', 'read' ),
-			'list-addons'          => array( 'fields', 'read' ),
-			'activate-addon'       => array( 'fields', 'write' ),
-			'analytics-summary'    => array( 'analytics', 'read' ),
-			'get-payment-settings' => array( 'payments', 'read' ),
+			'list-forms'                => array( 'forms', 'read' ),
+			'get-form'                  => array( 'forms', 'read' ),
+			'get-form-health'           => array( 'forms', 'read' ),
+			'get-form-usage'            => array( 'forms', 'read' ),
+			'create-form'               => array( 'forms', 'write' ),
+			'duplicate-form'            => array( 'forms', 'write' ),
+			'update-form'               => array( 'forms', 'write' ),
+			'update-form-status'        => array( 'forms', 'write' ),
+			'restore-form'              => array( 'forms', 'write' ),
+			'delete-form'               => array( 'forms', 'write' ),
+			'list-entries'              => array( 'entries', 'read' ),
+			'get-entry'                 => array( 'entries', 'read' ),
+			'count-entries'             => array( 'entries', 'read' ),
+			'create-entry'              => array( 'entries', 'write' ),
+			'update-entry-fields'       => array( 'entries', 'write' ),
+			'update-entry-status'       => array( 'entries', 'write' ),
+			'bulk-update-entry-status'  => array( 'entries', 'write' ),
+			'set-entry-starred'         => array( 'entries', 'write' ),
+			'set-entry-viewed'          => array( 'entries', 'write' ),
+			'restore-entry'             => array( 'entries', 'write' ),
+			'delete-entry'              => array( 'entries', 'write' ),
+			'bulk-delete-entries'       => array( 'entries', 'write' ),
+			'list-field-types'          => array( 'fields', 'read' ),
+			'describe-field-type'       => array( 'fields', 'read' ),
+			'list-addons'               => array( 'fields', 'read' ),
+			'activate-addon'            => array( 'fields', 'write' ),
+			'analytics-summary'         => array( 'analytics', 'read' ),
+			'get-submission-trends'     => array( 'analytics', 'read' ),
+			'summarize-field-responses' => array( 'analytics', 'read' ),
+			'list-notifications'        => array( 'notifications', 'read' ),
+			'update-form-notifications' => array( 'notifications', 'write' ),
+			'get-style-options'         => array( 'styling', 'read' ),
+			'get-form-style'            => array( 'styling', 'read' ),
+			'update-form-style'         => array( 'styling', 'write' ),
+			'apply-style-template'      => array( 'styling', 'write' ),
+			'reset-form-style'          => array( 'styling', 'write' ),
+			'restore-form-style'        => array( 'styling', 'write' ),
+			'get-payment-settings'      => array( 'payments', 'read' ),
 		);
 	}
 
@@ -143,23 +158,31 @@ class EVF_AI_Access {
 	 */
 	public static function core_areas() {
 		return array(
-			'forms'     => array(
+			'forms'         => array(
 				'label'       => __( 'Forms', 'everest-forms' ),
 				'description' => __( 'Look through your forms, and build, copy, edit, publish or delete them.', 'everest-forms' ),
 			),
-			'entries'   => array(
+			'entries'       => array(
 				'label'       => __( 'Entries', 'everest-forms' ),
 				'description' => __( 'Read and count submissions, and add, edit, sort or delete them.', 'everest-forms' ),
 			),
-			'fields'    => array(
+			'fields'        => array(
 				'label'       => __( 'Field types and add-ons', 'everest-forms' ),
 				'description' => __( 'Learn which fields can go in a form, and switch on installed add-ons that bring more.', 'everest-forms' ),
 			),
-			'analytics' => array(
+			'analytics'     => array(
 				'label'       => __( 'Analytics', 'everest-forms' ),
-				'description' => __( 'See totals, recent entries and your busiest forms.', 'everest-forms' ),
+				'description' => __( 'See totals, trends, your busiest forms and how people answered, as counts only.', 'everest-forms' ),
 			),
-			'payments'  => array(
+			'styling'       => array(
+				'label'       => __( 'Form styling', 'everest-forms' ),
+				'description' => __( 'See and change a form\'s colours, fonts, spacing and template in the Style Customizer, one form at a time. Never Custom CSS.', 'everest-forms' ),
+			),
+			'notifications' => array(
+				'label'       => __( 'Email notifications', 'everest-forms' ),
+				'description' => __( 'See who gets emailed, and turn notifications on or off or change their subject, message and recipients. Off until you turn it on.', 'everest-forms' ),
+			),
+			'payments'      => array(
 				'label'       => __( 'Payment settings (read only)', 'everest-forms' ),
 				'description' => __( 'Read the currency and gateway settings, never secret keys. Read only, and off until you turn it on.', 'everest-forms' ),
 			),
@@ -167,14 +190,14 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Areas used until the list is saved. Payment settings and areas added by Pro or add-ons wait until the site owner chooses them.
+	 * Areas used until the list is saved. Email notifications, payment settings and areas added by Pro or add-ons wait until the site owner chooses them.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return string[]
 	 */
 	public static function default_areas() {
-		return array_values( array_diff( array_keys( self::core_areas() ), array( 'payments' ) ) );
+		return array_values( array_diff( array_keys( self::core_areas() ), array( 'notifications', 'payments' ) ) );
 	}
 
 	/**

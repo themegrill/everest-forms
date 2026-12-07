@@ -37,6 +37,7 @@ class EVF_Abilities {
 		'update-entry-fields',
 		'delete-entry',
 		'bulk-delete-entries',
+		'update-form-notifications',
 	);
 
 	/**
@@ -65,7 +66,11 @@ class EVF_Abilities {
 		return array(
 			'readonly'    => $readonly,
 			'destructive' => ! $readonly && self::is_destructive( $name ),
-			'idempotent'  => $readonly || in_array( $name, array( 'update-form-status', 'update-entry-fields', 'update-entry-status', 'set-entry-starred', 'set-entry-viewed', 'activate-addon' ), true ),
+			'idempotent'  => $readonly || in_array(
+				$name,
+				array( 'update-form-status', 'update-entry-fields', 'update-entry-status', 'set-entry-starred', 'set-entry-viewed', 'activate-addon', 'restore-form', 'restore-entry', 'bulk-update-entry-status', 'update-form-notifications', 'update-form-style', 'apply-style-template', 'reset-form-style' ),
+				true
+			),
 		);
 	}
 
@@ -693,6 +698,390 @@ class EVF_Abilities {
 					'output_schema'       => array( 'type' => 'object' ),
 					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'get_payment_settings' ),
 					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_payment_settings' ),
+				),
+			),
+			array(
+				'name' => 'restore-form',
+				'args' => array(
+					'label'               => __( 'Restore form', 'everest-forms' ),
+					'description'         => __( 'Bring a form back from the trash as active or inactive, whichever it was before it was trashed. Pass dry_run: true to see what would change without changing anything.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id' => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'dry_run' => array(
+								'type'    => 'boolean',
+								'default' => false,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'restore_form' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_delete_form' ),
+				),
+			),
+			array(
+				'name' => 'restore-entry',
+				'args' => array(
+					'label'               => __( 'Restore entry', 'everest-forms' ),
+					'description'         => __( 'Bring an entry back from the trash with the status it had before. Use it to undo delete-entry or bulk-delete-entries when they trashed the wrong entry. Pass dry_run: true to see what would change without changing anything.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'entry_id' ),
+						'properties' => array(
+							'entry_id' => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'dry_run'  => array(
+								'type'    => 'boolean',
+								'default' => false,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'restore_entry' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_delete_entry' ),
+				),
+			),
+			array(
+				'name' => 'bulk-update-entry-status',
+				'args' => array(
+					'label'               => __( 'Bulk update entry status', 'everest-forms' ),
+					'description'         => __( 'Set the status of up to 50 entries in one call, for example to mark several entries as spam or approve them. Entries that do not exist or that you cannot edit are skipped. Entries in the trash are left there and listed under in_trash; bring them back with restore-entry. To move entries to the trash use bulk-delete-entries instead. Pass dry_run: true first to see how many entries would change.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'entry_ids', 'status' ),
+						'properties' => array(
+							'entry_ids' => array(
+								'type'     => 'array',
+								'items'    => array(
+									'type'    => 'integer',
+									'minimum' => 1,
+								),
+								'minItems' => 1,
+								'maxItems' => EVF_Abilities_Handlers::BULK_LIMIT,
+							),
+							'status'    => array(
+								'type' => 'string',
+								'enum' => array( 'publish', 'approved', 'denied', 'pending', 'spam' ),
+							),
+							'dry_run'   => array(
+								'type'    => 'boolean',
+								'default' => false,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'bulk_update_entry_status' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_edit_entries' ),
+				),
+			),
+			array(
+				'name' => 'get-form-health',
+				'args' => array(
+					'label'               => __( 'Check form health', 'everest-forms' ),
+					'description'         => __( 'Diagnose a form: whether it is active, recent submissions and spam, whether its email notifications are on and have valid recipients, recent email failures, the From address, SMTP, and spam protection. Use it when the user asks why they are not getting emails or submissions. Each check has a level: ok, info, warning or problem.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id' => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'get_form_health' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_form' ),
+				),
+			),
+			array(
+				'name' => 'get-form-usage',
+				'args' => array(
+					'label'               => __( 'Find where a form is used', 'everest-forms' ),
+					'description'         => __( 'List the posts and pages that embed a form with its shortcode, block or Elementor widget, whether a widget shows it, and the shortcode and block to embed it elsewhere. Places you cannot read are only counted in not_shown.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id' => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'get_form_usage' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_form' ),
+				),
+			),
+			array(
+				'name' => 'get-submission-trends',
+				'args' => array(
+					'label'               => __( 'Submission trends', 'everest-forms' ),
+					'description'         => __( 'Submissions over the last N days compared with the N days before, as up, down, flat or new, with a day-by-day (or, over 31 days, week-by-week) series. With form_id 0 it also ranks the 10 busiest forms. Counts leave out trash, spam and drafts.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'properties' => array(
+							'form_id' => array(
+								'type'    => 'integer',
+								'minimum' => 0,
+								'default' => 0,
+							),
+							'days'    => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+								'maximum' => 365,
+								'default' => 30,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'get_submission_trends' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_entries_scope' ),
+				),
+			),
+			array(
+				'name' => 'summarize-field-responses',
+				'args' => array(
+					'label'               => __( 'Summarize field responses', 'everest-forms' ),
+					'description'         => __( 'Summarize what people answered on a form: counts and percentages per choice for dropdown, radio, checkbox and yes/no fields, and the average for number and rating fields. Text and other fields only report how many answered, never what they wrote. Covers the newest 2000 entries; days limits it to recent ones.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id'  => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'field_id' => array(
+								'type'        => 'string',
+								'description' => 'Only this field. get-form lists the field ids.',
+							),
+							'days'     => array(
+								'type'    => 'integer',
+								'minimum' => 0,
+								'maximum' => 3650,
+								'default' => 0,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'summarize_field_responses' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_form_entries' ),
+				),
+			),
+			array(
+				'name' => 'list-notifications',
+				'args' => array(
+					'label'               => __( 'List notifications', 'everest-forms' ),
+					'description'         => __( 'List a form\'s email notifications: whether each is on, who it goes to (to, cc, bcc), the sender, subject and message, and whether conditional logic decides when it sends. Use it to answer who gets emailed when the form is submitted.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id' => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'list_notifications' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_form' ),
+				),
+			),
+			array(
+				'name' => 'update-form-notifications',
+				'args' => array(
+					'label'               => __( 'Update a notification', 'everest-forms' ),
+					'description'         => __( 'Turn one email notification of a form on or off, or change its subject, message or recipients (to). Get connection_id from list-notifications. Recipients are email addresses, {admin_email}, or {field_id="..."} of an Email field on the form, at most 10. If a new recipient is outside the site\'s domain, the site asks the user directly when your app supports it; otherwise the call returns confirmation_required and changes nothing until the user agrees and you call again with confirm: true. Never confirm on the user\'s behalf. Pass dry_run: true to preview the change.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id'       => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'connection_id' => array(
+								'type'    => 'string',
+								'default' => 'connection_1',
+							),
+							'enabled'       => array( 'type' => 'boolean' ),
+							'subject'       => array(
+								'type'      => 'string',
+								'minLength' => 1,
+								'maxLength' => 255,
+							),
+							'message'       => array(
+								'type'      => 'string',
+								'minLength' => 1,
+								'maxLength' => 20000,
+							),
+							'to'            => array(
+								'type'      => 'string',
+								'minLength' => 1,
+								'maxLength' => 1000,
+							),
+							'confirm'       => array(
+								'type'        => 'boolean',
+								'default'     => false,
+								'description' => 'Must be true to add recipients outside the site\'s domain. Only set it after the user has explicitly agreed.',
+							),
+							'dry_run'       => array(
+								'type'    => 'boolean',
+								'default' => false,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Abilities_Handlers', 'update_form_notifications' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_edit_form' ),
+				),
+			),
+			array(
+				'name' => 'get-style-options',
+				'args' => array(
+					'label'               => __( 'List style options', 'everest-forms' ),
+					'description'         => __( 'List the colour palettes, style templates and style settings (colours, typography, spacing, borders, buttons, messages) a form can use, with what each setting accepts and whether this site can use it. Call it before update-form-style or apply-style-template. Pass section (form, text, fields, choice, button, messages) to list just one part.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'properties' => array(
+							'section' => array( 'type' => 'string' ),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Style_Abilities', 'get_style_options' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_forms' ),
+				),
+			),
+			array(
+				'name' => 'get-form-style',
+				'args' => array(
+					'label'               => __( 'Get form style', 'everest-forms' ),
+					'description'         => __( 'Get a form\'s style: its palette, template, and every style setting changed from the default, and whether restore-form-style can undo the last AI change.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id' => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Style_Abilities', 'get_form_style' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_view_form' ),
+				),
+			),
+			array(
+				'name' => 'update-form-style',
+				'args' => array(
+					'label'               => __( 'Update form style', 'everest-forms' ),
+					'description'         => __( 'Change one form\'s look: apply a palette and/or set style settings by key, on top of its current style. tokens is an object of setting key to value, e.g. { "btn.bg": "#1a73e8", "label.size": 16 }; get-style-options lists the keys and what each accepts. If any value is invalid or needs Pro, nothing changes and the error says why. Only this form changes; Custom CSS cannot be changed. Pass dry_run: true to preview.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id' => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'palette' => array( 'type' => 'string' ),
+							'tokens'  => array( 'type' => 'object' ),
+							'dry_run' => array(
+								'type'    => 'boolean',
+								'default' => false,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Style_Abilities', 'update_form_style' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_edit_form' ),
+				),
+			),
+			array(
+				'name' => 'apply-style-template',
+				'args' => array(
+					'label'               => __( 'Apply style template', 'everest-forms' ),
+					'description'         => __( 'Apply a style template to one form, replacing its current style like picking the template in the Style Customizer. Get template ids from get-style-options. Pass dry_run: true to preview.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id', 'template' ),
+						'properties' => array(
+							'form_id'  => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'template' => array(
+								'type'      => 'string',
+								'minLength' => 1,
+							),
+							'dry_run'  => array(
+								'type'    => 'boolean',
+								'default' => false,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Style_Abilities', 'apply_style_template' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_edit_form' ),
+				),
+			),
+			array(
+				'name' => 'reset-form-style',
+				'args' => array(
+					'label'               => __( 'Reset form style', 'everest-forms' ),
+					'description'         => __( 'Put every style setting of one form back to its default and clear its palette and template. Custom CSS and other forms are not touched. restore-form-style can undo it. Pass dry_run: true to preview.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id' => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'dry_run' => array(
+								'type'    => 'boolean',
+								'default' => false,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Style_Abilities', 'reset_form_style' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_edit_form' ),
+				),
+			),
+			array(
+				'name' => 'restore-form-style',
+				'args' => array(
+					'label'               => __( 'Restore form style', 'everest-forms' ),
+					'description'         => __( 'Undo the last style change an AI app made to one form (update-form-style, apply-style-template or reset-form-style). Calling it again redoes that change. Pass dry_run: true to preview.', 'everest-forms' ),
+					'input_schema'        => array(
+						'type'       => 'object',
+						'required'   => array( 'form_id' ),
+						'properties' => array(
+							'form_id' => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+							),
+							'dry_run' => array(
+								'type'    => 'boolean',
+								'default' => false,
+							),
+						),
+					),
+					'output_schema'       => array( 'type' => 'object' ),
+					'execute_callback'    => array( 'EVF_Style_Abilities', 'restore_form_style' ),
+					'permission_callback' => array( 'EVF_Abilities_Handlers', 'can_edit_form' ),
 				),
 			),
 		);
