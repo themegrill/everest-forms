@@ -533,6 +533,9 @@ class EVF_MCP_Server {
 			delete_transient( 'evf_mcp_ask_' . self::$context['session'] );
 			$final = $pending;
 		} else {
+			if ( null === $answer ) {
+				delete_transient( 'evf_mcp_ask_' . self::$context['session'] );
+			}
 			EVF_AI_Activity::record(
 				array(
 					'ability' => $name,
@@ -543,7 +546,7 @@ class EVF_MCP_Server {
 			);
 			$final = array(
 				'status'  => null === $answer ? 'no_answer' : 'declined',
-				'message' => null === $answer ? 'The user did not answer in time, so nothing changed. Ask them in chat whether they still want this, then call again.' : 'The user said no, so nothing changed. Do not ask again unless they bring it up.',
+				'message' => null === $answer ? 'The user did not answer in time, so nothing changed. Ask them in chat whether they still want this, and if they say yes, call again with confirm: true.' : 'The user said no, so nothing changed. Do not ask again unless they bring it up.',
 			);
 		}
 
