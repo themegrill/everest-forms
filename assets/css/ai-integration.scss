@@ -399,6 +399,34 @@ $evf-ai-bad: #c62828;
 	}
 }
 
+.evf-ai-quick {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 0 0 14px;
+	padding-bottom: 14px;
+	border-bottom: 1px solid $evf-ai-border;
+
+	&__btn.everest-forms-btn {
+		border: 1px solid $evf-ai-primary;
+		background: #fff;
+		color: $evf-ai-primary;
+		text-decoration: none;
+
+		&:hover,
+		&:focus {
+			background: $evf-ai-soft;
+			color: $evf-ai-primary-dark;
+		}
+	}
+
+	&__hint {
+		color: $evf-ai-muted;
+		font-size: 13px;
+	}
+}
+
 .evf-ai-manual {
 	display: grid;
 	grid-template-columns: max-content 1fr;

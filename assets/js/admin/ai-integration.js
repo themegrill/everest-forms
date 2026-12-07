@@ -6,6 +6,7 @@
 	var apps = cfg.apps || {};
 	var current = "claude";
 	var generated = null;
+	var bundleUrl = "";
 	var manualOpen = false;
 	var pane = 0;
 
@@ -277,6 +278,49 @@
 		$("#evf-ai-manual").prop("hidden", index !== $("#evf-ai-prompts").children().length);
 	}
 
+	function bundleHref() {
+		var bin;
+		var bytes;
+		var i;
+
+		if (!bundleUrl && generated && generated.bundle && window.Blob && window.URL) {
+			bin = window.atob(generated.bundle.data);
+			bytes = new Uint8Array(bin.length);
+
+			for (i = 0; i < bin.length; i++) {
+				bytes[i] = bin.charCodeAt(i);
+			}
+
+			bundleUrl = window.URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+		}
+
+		return bundleUrl;
+	}
+
+	function dropBundle() {
+		if (bundleUrl) {
+			window.URL.revokeObjectURL(bundleUrl);
+			bundleUrl = "";
+		}
+	}
+
+	function quickAction(quick) {
+		var href = "bundle" === quick.type ? bundleHref() : (generated.links || {})[quick.link];
+		var button;
+
+		if (!href) {
+			return "";
+		}
+
+		button = $('<a class="everest-forms-btn evf-ai-quick__btn">').attr("href", href).text(quick.label);
+
+		if ("bundle" === quick.type) {
+			button.attr("download", generated.bundle.file);
+		}
+
+		return $('<div class="evf-ai-quick">').append(button, $('<span class="evf-ai-quick__hint">').text(quick.hint));
+	}
+
 	function drawOutput() {
 		var app = apps[current];
 		var items = generated ? app.snippets : [];
@@ -292,6 +336,7 @@
 
 			holder.append(
 				$('<div class="evf-ai-prompt">').append(
+					item.quick ? quickAction(item.quick) : "",
 					item.hint ? $('<p class="evf-ai-prompt__hint">').text(item.hint) : "",
 					$('<div class="evf-ai-prompt__code">').append(
 						$("<pre>").text(generated.snippets[item.key]),
@@ -308,6 +353,7 @@
 	}
 
 	function forget() {
+		dropBundle();
 		generated = null;
 		manualOpen = false;
 		pane = 0;
@@ -336,6 +382,7 @@
 	}
 
 	function showResult(data) {
+		dropBundle();
 		generated = data;
 		manualOpen = false;
 		pane = 0;

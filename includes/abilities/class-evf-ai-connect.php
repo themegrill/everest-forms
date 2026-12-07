@@ -203,7 +203,206 @@ class EVF_AI_Connect {
 			'password' => WP_Application_Passwords::chunk_password( $created[0] ),
 			'endpoint' => $endpoint,
 			'snippets' => self::snippets( $endpoint, $code ),
+			'links'    => self::install_links( $endpoint, $code ),
+			'bundle'   => self::bundle( $endpoint, $code ),
 		);
+	}
+
+	/**
+	 * Name AI apps list this site's server under.
+	 *
+	 * @return string
+	 */
+	private static function server_name() {
+		$host = sanitize_title( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+
+		return 'everest-forms' . ( '' === $host ? '' : '-' . $host );
+	}
+
+	/**
+	 * Links that open VS Code or Cursor and ask to add this site's server.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $endpoint MCP address.
+	 * @param string $code     Base64 of login:password.
+	 * @return array Links keyed vscode and cursor.
+	 */
+	public static function install_links( $endpoint, $code ) {
+		$name    = self::server_name();
+		$headers = array( 'Authorization' => 'Basic ' . $code );
+		$cursor  = wp_json_encode(
+			array(
+				'url'     => $endpoint,
+				'headers' => $headers,
+			),
+			JSON_UNESCAPED_SLASHES
+		);
+
+		return array(
+			'vscode' => 'vscode:mcp/install?' . rawurlencode(
+				wp_json_encode(
+					array(
+						'name'    => $name,
+						'type'    => 'http',
+						'url'     => $endpoint,
+						'headers' => $headers,
+					),
+					JSON_UNESCAPED_SLASHES
+				)
+			),
+			'cursor' => 'cursor://anysphere.cursor-deeplink/mcp/install?name=' . rawurlencode( $name ) . '&config=' . rawurlencode( base64_encode( $cursor ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Cursor reads its install config as base64.
+		);
+	}
+
+	/**
+	 * A Claude Desktop extension (.mcpb) that connects to this site, to open and install in one click.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $endpoint MCP address.
+	 * @param string $code     Base64 of login:password.
+	 * @return array File name, and the file as base64.
+	 */
+	public static function bundle( $endpoint, $code ) {
+		$name     = self::server_name();
+		$site     = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		$site     = '' === trim( $site ) ? (string) wp_parse_url( home_url(), PHP_URL_HOST ) : $site;
+		$manifest = array(
+			'manifest_version' => '0.3',
+			'name'             => $name,
+			/* translators: %s: site title. */
+			'display_name'     => sprintf( __( 'Everest Forms on %s', 'everest-forms' ), $site ),
+			'version'          => '1.0.0',
+			/* translators: %s: site title. */
+			'description'      => sprintf( __( 'Lets Claude work with Everest Forms on %s.', 'everest-forms' ), $site ),
+			'author'           => array( 'name' => $site ),
+			'server'           => array(
+				'type'        => 'node',
+				'entry_point' => 'server/index.js',
+				'mcp_config'  => array(
+					'command' => 'node',
+					'args'    => array( '${__dirname}/server/index.js' ),
+					'env'     => array(
+						'MCP_URL'  => $endpoint,
+						'MCP_AUTH' => 'Basic ' . $code,
+					),
+				),
+			),
+		);
+
+		return array(
+			'file' => $name . '.mcpb',
+			'data' => base64_encode( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Sends the file to the browser to download.
+				self::zip(
+					array(
+						'manifest.json'   => wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
+						'server/index.js' => self::bundle_server(),
+					)
+				)
+			),
+		);
+	}
+
+	/**
+	 * Zip files without compression.
+	 *
+	 * @param array $files Path in the zip => contents.
+	 * @return string
+	 */
+	private static function zip( $files ) {
+		$body    = '';
+		$central = '';
+		$date    = ( 44 << 9 ) | ( 1 << 5 ) | 1;
+
+		foreach ( $files as $path => $data ) {
+			$crc      = crc32( $data );
+			$size     = strlen( $data );
+			$length   = strlen( $path );
+			$central .= pack( 'VvvvvvvVVVvvvvvVV', 0x02014b50, 20, 20, 0x0800, 0, 0, $date, $crc, $size, $size, $length, 0, 0, 0, 0, 0, strlen( $body ) ) . $path;
+			$body    .= pack( 'VvvvvvVVVvv', 0x04034b50, 20, 0x0800, 0, 0, $date, $crc, $size, $size, $length, 0 ) . $path . $data;
+		}
+
+		return $body . $central . pack( 'VvvvvVVv', 0x06054b50, 0, 0, count( $files ), count( $files ), strlen( $central ), strlen( $body ), 0 );
+	}
+
+	/**
+	 * Script inside the Claude Desktop extension: passes messages between Claude Desktop and this site, streaming
+	 * replies as they come so the site can ask the user a question in the middle of a call.
+	 *
+	 * @return string
+	 */
+	private static function bundle_server() {
+		return <<<'JS'
+const endpoint = process.env.MCP_URL;
+const auth = process.env.MCP_AUTH;
+let session = '';
+let buffer = '';
+
+const send = (message) => process.stdout.write(JSON.stringify(message) + '\n');
+
+const fail = (message, error) => {
+	if (message && undefined !== message.id && message.method) {
+		send({ jsonrpc: '2.0', id: message.id, error: { code: -32000, message: String(error) } });
+	}
+};
+
+const relay = async (line) => {
+	let message;
+	try {
+		message = JSON.parse(line);
+	} catch (error) {
+		return;
+	}
+	try {
+		const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: auth };
+		if (session) headers['Mcp-Session-Id'] = session;
+		const response = await fetch(endpoint, { method: 'POST', headers, body: line });
+		session = response.headers.get('mcp-session-id') || session;
+		if ((response.headers.get('content-type') || '').includes('text/event-stream') && response.body) {
+			const decoder = new TextDecoder();
+			let rest = '';
+			let data = [];
+			const flush = () => {
+				if (data.length) send(JSON.parse(data.join('\n')));
+				data = [];
+			};
+			for await (const chunk of response.body) {
+				rest += decoder.decode(chunk, { stream: true });
+				let end;
+				while ((end = rest.indexOf('\n')) >= 0) {
+					const row = rest.slice(0, end).replace(/\r$/, '');
+					rest = rest.slice(end + 1);
+					if ('' === row) flush();
+					else if (row.startsWith('data:')) data.push(row.slice(5).replace(/^ /, ''));
+				}
+			}
+			flush();
+			return;
+		}
+		const body = (await response.text()).trim();
+		if (!body) return;
+		try {
+			send(JSON.parse(body));
+		} catch (error) {
+			fail(message, 'HTTP ' + response.status);
+		}
+	} catch (error) {
+		fail(message, error);
+	}
+};
+
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => {
+	buffer += chunk;
+	let end;
+	while ((end = buffer.indexOf('\n')) >= 0) {
+		const line = buffer.slice(0, end).trim();
+		buffer = buffer.slice(end + 1);
+		if (line) relay(line);
+	}
+});
+JS;
 	}
 
 	/**
@@ -234,11 +433,10 @@ class EVF_AI_Connect {
 	 *
 	 * @param string $endpoint MCP address.
 	 * @param string $code     Base64 of login:password.
-	 * @return array Snippets keyed desktop, claude, cursor, codex and prompt.
+	 * @return array Snippets keyed desktop, claude, cursor, vscode, codex and prompt.
 	 */
 	public static function snippets( $endpoint, $code ) {
-		$host = sanitize_title( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
-		$name = 'everest-forms' . ( '' === $host ? '' : '-' . $host );
+		$name = self::server_name();
 		$json = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES;
 
 		return array(
@@ -259,6 +457,18 @@ class EVF_AI_Connect {
 				array(
 					'mcpServers' => array(
 						$name => array(
+							'url'     => $endpoint,
+							'headers' => array( 'Authorization' => 'Basic ' . $code ),
+						),
+					),
+				),
+				$json
+			),
+			'vscode'  => wp_json_encode(
+				array(
+					'servers' => array(
+						$name => array(
+							'type'    => 'http',
 							'url'     => $endpoint,
 							'headers' => array( 'Authorization' => 'Basic ' . $code ),
 						),
@@ -292,7 +502,12 @@ class EVF_AI_Connect {
 					array(
 						'key'   => 'desktop',
 						'label' => 'Claude Desktop',
-						'hint'  => __( 'Add this to claude_desktop_config.json (Settings, Developer, Edit Config), then restart Claude Desktop. It needs Node.js installed.', 'everest-forms' ),
+						'hint'  => __( 'Or add this to claude_desktop_config.json (Settings, Developer, Edit Config), then restart Claude Desktop. It needs Node.js installed.', 'everest-forms' ),
+						'quick' => array(
+							'type'  => 'bundle',
+							'label' => __( 'Download for Claude Desktop', 'everest-forms' ),
+							'hint'  => __( 'Then open Claude Desktop, go to Settings, Extensions, Advanced settings, Install Extension…, and choose the downloaded file. On a Mac you can open the file instead. It holds your password, so keep it private.', 'everest-forms' ),
+						),
 					),
 				),
 			),
@@ -309,12 +524,35 @@ class EVF_AI_Connect {
 			),
 			'cursor' => array(
 				'label'    => 'Cursor',
-				'intro'    => __( 'Generate a password, then add it to the Cursor config.', 'everest-forms' ),
+				'intro'    => __( 'Generate a password, then add it to Cursor in one click.', 'everest-forms' ),
 				'snippets' => array(
 					array(
 						'key'   => 'cursor',
 						'label' => 'mcp.json',
-						'hint'  => __( 'Add this to ~/.cursor/mcp.json, or to Settings, MCP, then reload Cursor.', 'everest-forms' ),
+						'hint'  => __( 'Or add this to ~/.cursor/mcp.json, or to Settings, MCP, then reload Cursor.', 'everest-forms' ),
+						'quick' => array(
+							'type'  => 'link',
+							'link'  => 'cursor',
+							'label' => __( 'Add to Cursor', 'everest-forms' ),
+							'hint'  => __( 'Opens Cursor, which asks you to install the server.', 'everest-forms' ),
+						),
+					),
+				),
+			),
+			'vscode' => array(
+				'label'    => 'VS Code',
+				'intro'    => __( 'Generate a password, then add it to VS Code in one click.', 'everest-forms' ),
+				'snippets' => array(
+					array(
+						'key'   => 'vscode',
+						'label' => 'mcp.json',
+						'hint'  => __( 'Or add this to .vscode/mcp.json, or run MCP: Add Server from the Command Palette.', 'everest-forms' ),
+						'quick' => array(
+							'type'  => 'link',
+							'link'  => 'vscode',
+							'label' => __( 'Add to VS Code', 'everest-forms' ),
+							'hint'  => __( 'Opens VS Code, which asks you to install the server.', 'everest-forms' ),
+						),
 					),
 				),
 			),
