@@ -1008,6 +1008,8 @@ JS;
 				/* translators: %s: name of the AI app. */
 				'title'           => __( 'Connect %s through MCP', 'everest-forms' ),
 				'manual'          => __( 'Manual setup', 'everest-forms' ),
+				/* translators: 1: AI app the password was made for, 2: AI app chosen now. */
+				'madeFor'         => __( 'This password was made for %1$s. Generate a new one for %2$s, so each app has its own.', 'everest-forms' ),
 				'generateTitle'   => __( 'Generate a password?', 'everest-forms' ),
 				'generate'        => __( 'Generate', 'everest-forms' ),
 				'remove'          => __( 'Remove', 'everest-forms' ),
@@ -1082,6 +1084,7 @@ JS;
 						<span class="evf-ai-once" id="evf-ai-once" hidden><?php echo self::icon( 'warning' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?><?php esc_html_e( 'Shown once. Copy it now.', 'everest-forms' ); ?></span>
 						<button type="button" class="evf-ai-iconbtn" id="evf-ai-out-close" aria-label="<?php esc_attr_e( 'Close', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Close', 'everest-forms' ); ?>"><?php echo self::icon( 'close' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
 					</div>
+					<p class="evf-ai-made-for" id="evf-ai-made-for" hidden></p>
 					<div id="evf-ai-prompts"></div>
 					<dl class="evf-ai-manual" id="evf-ai-manual" hidden>
 						<dt><?php esc_html_e( 'Server address', 'everest-forms' ); ?></dt>

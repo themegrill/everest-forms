@@ -358,6 +358,19 @@ $evf-ai-bad: #c62828;
 	}
 }
 
+.evf-ai-made-for {
+	margin: 0;
+	padding: 10px 16px;
+	border-bottom: 1px solid $evf-ai-border;
+	background: #fffbeb;
+	color: #b45309;
+	font-size: 13px;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
 .evf-ai-prompt {
 	padding: 14px 16px 16px;
 
