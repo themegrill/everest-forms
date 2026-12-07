@@ -327,7 +327,7 @@ class EVF_Abilities_Handlers {
 			'active'   => $is_active,
 			'fields'   => self::summarize_fields( $merged ),
 			'edit_url' => admin_url( 'admin.php?page=evf-builder&tab=fields&form_id=' . (int) $form_id ),
-		) + self::ignored_settings( $ignored );
+		) + self::after_save( $form_id, $merged ) + self::ignored_settings( $ignored );
 	}
 
 	/**
@@ -400,7 +400,23 @@ class EVF_Abilities_Handlers {
 			'title'    => isset( $next['settings']['form_title'] ) ? $next['settings']['form_title'] : '',
 			'fields'   => self::summarize_fields( $next ),
 			'edit_url' => admin_url( 'admin.php?page=evf-builder&tab=fields&form_id=' . (int) $result ),
-		) + self::ignored_settings( $ignored );
+		) + self::after_save( $form_id, $next ) + self::ignored_settings( $ignored );
+	}
+
+	/**
+	 * Let add-ons finish a save as they do after the form builder saves, such as giving a conversational form its
+	 * address, and return what they report about it.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param int   $form_id   Form ID.
+	 * @param array $form_data Saved form data.
+	 * @return array Add-on details, such as conversational_forms with the form's slug and url.
+	 */
+	private static function after_save( $form_id, $form_data ) {
+		$saved = apply_filters( 'everest_forms_save_form_data', array(), (int) $form_id, $form_data );
+
+		return is_array( $saved ) ? $saved : array();
 	}
 
 	/**
@@ -1413,8 +1429,13 @@ class EVF_Abilities_Handlers {
 			return new WP_Error( 'evf_form_forbidden', 'Not allowed to create entries for this form.', array( 'status' => 403 ) );
 		}
 
-		$form_data   = self::form_data( $form_id );
-		$resolved    = self::resolve_fields( $form_data, $input_flds );
+		$form_data = self::form_data( $form_id );
+		$resolved  = self::resolve_fields( $form_data, $input_flds );
+
+		if ( is_wp_error( $resolved ) ) {
+			return $resolved;
+		}
+
 		$rich_fields = $resolved['rich'];
 		$meta_map    = array_merge( $resolved['meta'], $resolved['unknown'] );
 
@@ -1457,7 +1478,7 @@ class EVF_Abilities_Handlers {
 				array(
 					'entry_id'   => $entry_id,
 					'meta_key'   => $meta_key,
-					'meta_value' => $meta_value,
+					'meta_value' => maybe_serialize( $meta_value ),
 				),
 				array( '%d', '%s', '%s' )
 			);
@@ -1502,6 +1523,9 @@ class EVF_Abilities_Handlers {
 		}
 
 		$resolved = self::resolve_fields( self::form_data( (int) $entry->form_id ), $fields );
+		if ( is_wp_error( $resolved ) ) {
+			return $resolved;
+		}
 		if ( empty( $resolved['rich'] ) ) {
 			return new WP_Error( 'evf_unknown_fields', 'None of the given keys is a field of this form. Use a field id, meta key or label from get-form.', array( 'status' => 400 ) );
 		}
@@ -1540,9 +1564,9 @@ class EVF_Abilities_Handlers {
 
 			$existing = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$meta_table} WHERE entry_id = %d AND meta_key = %s", $entry_id, $rich['meta_key'] ) );
 			if ( $existing ) {
-				$wpdb->update( $meta_table, array( 'meta_value' => $rich['value'] ), array( 'meta_id' => (int) $existing ), array( '%s' ), array( '%d' ) );
+				$wpdb->update( $meta_table, array( 'meta_value' => maybe_serialize( $rich['value'] ) ), array( 'meta_id' => (int) $existing ), array( '%s' ), array( '%d' ) );
 			} else {
-				$wpdb->insert( $meta_table, array( 'entry_id' => $entry_id, 'meta_key' => $rich['meta_key'], 'meta_value' => $rich['value'] ), array( '%d', '%s', '%s' ) );
+				$wpdb->insert( $meta_table, array( 'entry_id' => $entry_id, 'meta_key' => $rich['meta_key'], 'meta_value' => maybe_serialize( $rich['value'] ) ), array( '%d', '%s', '%s' ) );
 			}
 		}
 
@@ -1721,7 +1745,7 @@ class EVF_Abilities_Handlers {
 			return $value;
 		}
 
-		if ( '' !== $key && '' !== (string) $value && 1 === preg_match( '/password|secret|token|api_key|_key$|webhook_url|incoming_webhook|public_link_id/', $key ) ) {
+		if ( '' !== $key && '' !== (string) $value && 1 === preg_match( '/password|secret|token|api_key|_key$|webhook_url|webhook_headers|header_value|incoming_webhook|public_link_id/', $key ) ) {
 			return '(hidden)';
 		}
 
@@ -1755,9 +1779,9 @@ class EVF_Abilities_Handlers {
 			}
 		}
 
-		foreach ( $input as $key => $value ) {
+		foreach ( $input as $key => $given ) {
 			$key   = (string) $key;
-			$value = is_scalar( $value ) ? (string) $value : wp_json_encode( $value );
+			$value = is_scalar( $given ) ? (string) $given : wp_json_encode( $given );
 			$fid   = isset( $config[ $key ] ) ? $key : ( isset( $by_meta[ $key ] ) ? $by_meta[ $key ] : ( isset( $by_label[ strtolower( $key ) ] ) ? $by_label[ strtolower( $key ) ] : null ) );
 
 			if ( null === $fid || ! is_array( $config[ $fid ] ) ) {
@@ -1766,20 +1790,94 @@ class EVF_Abilities_Handlers {
 			}
 
 			$field    = $config[ $fid ];
+			$type     = isset( $field['type'] ) ? (string) $field['type'] : '';
+			$name     = isset( $field['label'] ) ? (string) $field['label'] : '';
 			$meta_key = isset( $field['meta-key'] ) ? (string) $field['meta-key'] : sanitize_key( $key );
+			$raw      = $value;
+
+			if ( 'email' === $type && is_scalar( $given ) && '' !== $value && ! is_email( $value ) ) {
+				return new WP_Error( 'evf_invalid_value', sprintf( '"%1$s" is not a valid email address, so the field "%2$s" cannot take it.', $value, $name ), array( 'status' => 400 ) );
+			}
+
+			if ( in_array( $type, array( 'checkbox', 'radio', 'select' ), true ) ) {
+				$picked = self::pick_choices( $field, $given );
+
+				if ( is_wp_error( $picked ) ) {
+					return $picked;
+				}
+
+				if ( 1 < count( $picked ) && ( 'radio' === $type || ( 'select' === $type && empty( $field['multiple_choices'] ) ) ) ) {
+					return new WP_Error( 'evf_invalid_value', sprintf( 'The field "%s" takes one choice only.', $name ), array( 'status' => 400 ) );
+				}
+
+				$raw   = 'radio' === $type ? (string) reset( $picked ) : $picked;
+				$value = 'select' === $type ? $picked : array(
+					'name'  => $name,
+					'type'  => $type,
+					'label' => $raw,
+				);
+
+				if ( ! $picked ) {
+					$value = '';
+				}
+			}
 
 			$result['rich'][ $fid ]      = array(
 				'id'        => $fid,
-				'name'      => isset( $field['label'] ) ? (string) $field['label'] : '',
+				'name'      => $name,
 				'value'     => $value,
-				'value_raw' => $value,
-				'type'      => isset( $field['type'] ) ? (string) $field['type'] : '',
+				'value_raw' => $raw,
+				'type'      => $type,
 				'meta_key'  => $meta_key,
 			);
 			$result['meta'][ $meta_key ] = $value;
 		}
 
 		return $result;
+	}
+
+	/**
+	 * The choice labels an AI app picked for a checkbox, radio or dropdown field, matched by label or value.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $field Field settings.
+	 * @param mixed $given A label, a list of labels, or a JSON list or newline-separated labels as text.
+	 * @return string[]|WP_Error
+	 */
+	private static function pick_choices( $field, $given ) {
+		if ( is_string( $given ) ) {
+			$list  = json_decode( $given, true );
+			$given = is_array( $list ) ? $list : preg_split( '/\r\n|\n/', $given );
+		}
+
+		$allowed = array();
+
+		foreach ( isset( $field['choices'] ) && is_array( $field['choices'] ) ? $field['choices'] : array() as $choice ) {
+			if ( ! isset( $choice['label'] ) || '' === (string) $choice['label'] ) {
+				continue;
+			}
+			$allowed[ (string) $choice['label'] ] = (string) $choice['label'];
+			if ( isset( $choice['value'] ) && '' !== (string) $choice['value'] && ! isset( $allowed[ (string) $choice['value'] ] ) ) {
+				$allowed[ (string) $choice['value'] ] = (string) $choice['label'];
+			}
+		}
+
+		$picked = array();
+
+		foreach ( (array) $given as $item ) {
+			$item = is_scalar( $item ) ? trim( (string) $item ) : '';
+
+			if ( '' === $item ) {
+				continue;
+			}
+			if ( ! isset( $allowed[ $item ] ) ) {
+				return new WP_Error( 'evf_invalid_choice', sprintf( '"%1$s" is not a choice of the field "%2$s". It accepts: %3$s.', $item, isset( $field['label'] ) ? $field['label'] : '', implode( ', ', array_unique( $allowed ) ) ), array( 'status' => 400 ) );
+			}
+			$picked[] = $allowed[ $item ];
+		}
+
+		return array_values( array_unique( $picked ) );
 	}
 
 	/* ------------------------------------------------------------------
