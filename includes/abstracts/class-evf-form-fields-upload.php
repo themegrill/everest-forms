@@ -443,7 +443,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		}
 
 		// Validate extension against all allowed values.
-		if ( ! in_array( $ext, $this->get_extensions(), true ) ) {
+		if ( ! in_array( $ext, $this->get_extensions( $this->get_field_ext_type() ), true ) ) {
 			$errors[] = esc_html__( 'File type is not allowed.', 'everest-forms' );
 		}
 
@@ -492,7 +492,26 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 			$extensions = array_diff( explode( '|', implode( '|', array_keys( $mime_types ) ) ), $this->blacklist );
 		}
 
+		if ( '' !== $ext_type ) {
+			$extensions = array_intersect( $extensions, $ext_types[ $ext_type ] );
+
+			if ( empty( $extensions ) ) {
+				$extensions = array_diff( $ext_types[ $ext_type ], $this->blacklist );
+			}
+		}
+
 		return $extensions;
+	}
+
+	/**
+	 * Get the extension type the current field is limited to.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return string
+	 */
+	protected function get_field_ext_type() {
+		return isset( $this->field_data['type'] ) && 'image-upload' === $this->field_data['type'] ? 'image' : '';
 	}
 
 	/**
@@ -1465,7 +1484,12 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 				$type            = empty( $wp_filetype['type'] ) ? '' : $wp_filetype['type'];
 				$proper_filename = empty( $wp_filetype['proper_filename'] ) ? '' : $wp_filetype['proper_filename'];
 
-				if ( $proper_filename || ! $ext || ! $type ) {
+				if (
+					$proper_filename ||
+					! $ext ||
+					! $type ||
+					! in_array( strtolower( $ext ), $this->get_extensions( $this->get_field_ext_type() ), true )
+				) {
 					evf()->task->errors[ $form_data['id'] ][ $field_id ] = esc_html__( 'File type is not allowed.', 'everest-forms' );
 					update_option( 'evf_validation_error', 'yes' );
 					wp_die( 'File type is not allowed' );
