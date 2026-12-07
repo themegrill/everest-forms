@@ -870,15 +870,37 @@ class EVF_Abilities_Handlers {
 			return new WP_Error( 'evf_form_not_found', 'Form not found.', array( 'status' => 404 ) );
 		}
 
+		$permanent = ! empty( $input['permanent'] );
+
 		if ( ! empty( $input['dry_run'] ) ) {
 			global $wpdb;
 			$entries = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}evf_entries WHERE form_id = %d", $form_id ) );
 
 			return array(
-				'dry_run' => true,
-				'would'   => sprintf( 'Permanently delete form %d "%s" and its %d entries. This cannot be undone; update-form-status with trash keeps a way back.', $form_id, $post->post_title, $entries ),
-				'form_id' => $form_id,
-				'entries' => $entries,
+				'dry_run'   => true,
+				'would'     => $permanent ? sprintf( 'Permanently delete form %d "%s" and its %d entries. This cannot be undone.', $form_id, $post->post_title, $entries ) : sprintf( 'Move form %d "%s" to the trash. Its %d entries stay, and restore-form brings it back.', $form_id, $post->post_title, $entries ),
+				'form_id'   => $form_id,
+				'entries'   => $entries,
+				'permanent' => $permanent,
+			);
+		}
+
+		if ( ! $permanent ) {
+			$trashed = 'trash' === $post->post_status ? array( 'changed' => false ) : self::update_form_status(
+				array(
+					'form_id' => $form_id,
+					'status'  => 'trash',
+				)
+			);
+
+			if ( is_wp_error( $trashed ) ) {
+				return $trashed;
+			}
+
+			return array(
+				'trashed'   => true,
+				'form_id'   => $form_id,
+				'permanent' => false,
 			);
 		}
 

@@ -348,7 +348,7 @@ class EVF_MCP_Server {
 			'- create-entry / update-entry-fields accept field references by either meta-key (e.g. "email_3") OR the field human label (e.g. "Email"); the server resolves either.',
 			'- Pass fire_hooks:false on create-entry to skip email notifications/integrations (use for bulk/test imports).',
 			'- For deleting many entries, use bulk-delete-entries with an array of ids rather than many delete-entry calls; to change the status of many, use bulk-update-entry-status.',
-			'- delete-entry / bulk-delete-entries move entries to the trash by default; restore-entry brings one back. Pass permanent:true only when the user asks to delete for good.',
+			'- delete-form, delete-entry and bulk-delete-entries move items to the trash by default; restore-form and restore-entry bring them back. Pass permanent:true only when the user asks to delete for good.',
 			'',
 			'## Reports',
 			'- "Why am I not getting emails?" -> get-form-health. "Where is this form?" -> get-form-usage.' . ( $pro ? ' "Is it going up or down?" -> get-submission-trends. "What did people choose?" -> summarize-field-responses (counts only).' : '' ),

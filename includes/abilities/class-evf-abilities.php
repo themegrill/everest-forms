@@ -383,13 +383,17 @@ class EVF_Abilities {
 				'name' => 'delete-form',
 				'args' => array(
 					'label'               => __( 'Delete form', 'everest-forms' ),
-					'description'         => __( 'Delete a form (and its entries) by id. Pass dry_run: true to see what would change without changing anything.', 'everest-forms' ),
+					'description'         => __( 'Move a form to the trash by id, where it can be brought back with restore-form; its entries stay. Set permanent=true only when the user asks to delete it for good: that cannot be undone and also deletes all its entries. Pass dry_run: true to see what would change without changing anything.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'form_id' ),
 						'properties' => array(
-							'form_id' => array( 'type' => 'integer', 'minimum' => 1 ),
-							'dry_run' => array(
+							'form_id'   => array( 'type' => 'integer', 'minimum' => 1 ),
+							'permanent' => array(
+								'type'    => 'boolean',
+								'default' => false,
+							),
+							'dry_run'   => array(
 								'type'    => 'boolean',
 								'default' => false,
 							),

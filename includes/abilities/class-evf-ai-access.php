@@ -169,7 +169,7 @@ class EVF_AI_Access {
 	 * Hook the sanitizer and the assets.
 	 */
 	public static function init() {
-		add_filter( 'everest_forms_admin_settings_sanitize_option_' . self::AREAS_OPTION, array( __CLASS__, 'sanitize_areas' ) );
+		add_filter( 'everest_forms_admin_settings_sanitize_option_' . self::AREAS_OPTION, array( __CLASS__, 'save_areas' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 	}
 
@@ -491,6 +491,25 @@ class EVF_AI_Access {
 	 */
 	public static function sanitize_areas( $value ) {
 		return array_values( array_intersect( array_keys( self::areas() ), (array) $value ) );
+	}
+
+	/**
+	 * Areas to save: the known ones chosen, plus the Pro areas already saved while Pro is not active, so they are
+	 * still chosen when Pro is back.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param mixed $value Posted list.
+	 * @return string[]
+	 */
+	public static function save_areas( $value ) {
+		$areas = self::sanitize_areas( $value );
+
+		if ( ! self::pro() ) {
+			$areas = array_merge( $areas, array_intersect( array_keys( self::pro_areas() ), (array) get_option( self::AREAS_OPTION, array() ) ) );
+		}
+
+		return array_values( array_unique( $areas ) );
 	}
 
 	/**
