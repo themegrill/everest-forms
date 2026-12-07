@@ -33,6 +33,11 @@ class EVF_MCP_Server {
 	const ASK_WAIT = 120;
 
 	/**
+	 * Option that holds, until when, the one question waiting for an answer.
+	 */
+	const ASKING = 'evf_mcp_asking';
+
+	/**
 	 * The request being answered: whether its reply may be a stream, its MCP session, and a session it opens.
 	 *
 	 * @var array
@@ -404,7 +409,7 @@ class EVF_MCP_Server {
 			);
 		}
 
-		$ask = in_array( $bare, array( 'activate-addon', 'update-form-notifications' ), true ) && self::can_ask();
+		$ask = in_array( $bare, array( 'activate-addon', 'update-form-notifications' ), true ) && self::can_ask() && ! self::asking();
 		if ( $ask ) {
 			unset( $arguments['confirm'] );
 		}
@@ -415,7 +420,7 @@ class EVF_MCP_Server {
 			return $result;
 		}
 
-		if ( $ask && ! empty( $result['requires_confirm'] ) ) {
+		if ( $ask && ! empty( $result['requires_confirm'] ) && self::start_asking() ) {
 			self::ask_and_reply( $id, $ability_id, $arguments, $result );
 		}
 
@@ -447,6 +452,35 @@ class EVF_MCP_Server {
 	 */
 	protected static function can_ask() {
 		return ! empty( self::$context['stream'] ) && ! empty( self::$context['session'] ) && get_current_user_id() === (int) get_transient( 'evf_mcp_ask_' . self::$context['session'] );
+	}
+
+	/**
+	 * Whether a question is already waiting for an answer somewhere on the site. Only one waits at a time, so
+	 * questions cannot tie up every PHP worker.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return bool
+	 */
+	protected static function asking() {
+		global $wpdb;
+
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::ASKING ) ) > time();
+	}
+
+	/**
+	 * Take the site's one place for a waiting question, or return false when another question holds it.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return bool
+	 */
+	protected static function start_asking() {
+		global $wpdb;
+
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND CAST( option_value AS UNSIGNED ) <= %d", self::ASKING, time() ) );
+
+		return 1 === (int) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %d, 'no' )", self::ASKING, time() + self::ASK_WAIT + 30 ) );
 	}
 
 	/**
@@ -523,6 +557,7 @@ class EVF_MCP_Server {
 		}
 
 		delete_option( $option );
+		$wpdb->delete( $wpdb->options, array( 'option_name' => self::ASKING ) );
 
 		$name = substr( $ability_id, strlen( EVF_Abilities::NAMESPACE_ID ) + 1 );
 		$yes  = isset( $answer['action'] ) && 'accept' === $answer['action'] && ( ! isset( $answer['content']['confirm'] ) || true === $answer['content']['confirm'] );
