@@ -242,15 +242,15 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Areas used until the list is saved, when available. Email notifications, payments, integration logs and areas
-	 * added by add-ons wait until the site owner chooses them.
+	 * Areas used until the list is saved: forms, entries and field types, with or without Pro. Every other area waits
+	 * until the site owner chooses it.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return string[]
 	 */
 	public static function default_areas() {
-		return array_values( array_intersect( array( 'forms', 'entries', 'fields', 'analytics', 'styling' ), array_keys( self::areas() ) ) );
+		return array_values( array_intersect( array( 'forms', 'entries', 'fields' ), array_keys( self::areas() ) ) );
 	}
 
 	/**
