@@ -618,7 +618,8 @@ class EVF_Form_Builder {
 		// method expects. Without this, e.g. a likert field saves with no
 		// rows/columns and renders blank on the frontend even though it shows
 		// in the builder. Caller-supplied values below override these.
-		$out = self::field_type_defaults( $type );
+		$schema = EVF_Field_Schemas::for_type( $type );
+		$out    = array_merge( self::field_type_defaults( $type ), $schema ? $schema['defaults'] : array() );
 
 		$out['id']         = $field_id;
 		$out['type']       = $type;
@@ -701,7 +702,9 @@ class EVF_Form_Builder {
 		foreach ( $groups as $fields ) {
 			foreach ( (array) $fields as $f ) {
 				if ( is_object( $f ) && isset( $f->type ) && $f->type === $type && isset( $f->defaults ) && is_array( $f->defaults ) ) {
-					return $f->defaults;
+					$first = reset( $f->defaults );
+
+					return is_array( $first ) && isset( $first['label'] ) ? array( 'choices' => $f->defaults ) : $f->defaults;
 				}
 			}
 		}
@@ -747,13 +750,15 @@ class EVF_Form_Builder {
 		foreach ( $choices as $choice ) {
 			$i++;
 			if ( is_string( $choice ) ) {
-				$out[ $i ] = array( 'label' => sanitize_text_field( $choice ), 'value' => '', 'default' => '' );
+				$out[ $i ] = array( 'label' => sanitize_text_field( $choice ), 'value' => '' );
 			} elseif ( is_array( $choice ) ) {
 				$out[ $i ] = array(
-					'label'   => isset( $choice['label'] ) ? sanitize_text_field( (string) $choice['label'] ) : '',
-					'value'   => isset( $choice['value'] ) ? sanitize_text_field( (string) $choice['value'] ) : '',
-					'default' => ! empty( $choice['default'] ) ? '1' : '',
+					'label' => isset( $choice['label'] ) ? sanitize_text_field( (string) $choice['label'] ) : '',
+					'value' => isset( $choice['value'] ) ? sanitize_text_field( (string) $choice['value'] ) : '',
 				);
+				if ( ! empty( $choice['default'] ) ) {
+					$out[ $i ]['default'] = '1';
+				}
 			}
 		}
 		return $out;
