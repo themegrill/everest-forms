@@ -1072,7 +1072,7 @@ JS;
 
 				<div class="evf-ai-box__actions">
 					<button type="button" class="everest-forms-btn everest-forms-btn-primary" id="evf-ai-create"><?php esc_html_e( 'Generate', 'everest-forms' ); ?></button>
-					<button type="button" class="evf-ai-link" id="evf-ai-manual-toggle" aria-controls="evf-ai-out"><?php esc_html_e( 'Manual setup', 'everest-forms' ); ?></button>
+					<button type="button" class="evf-ai-link" id="evf-ai-manual-toggle" aria-controls="evf-ai-out"><?php esc_html_e( 'Prefer manual setup?', 'everest-forms' ); ?></button>
 				</div>
 
 				<div class="evf-ai-out" id="evf-ai-out" hidden>

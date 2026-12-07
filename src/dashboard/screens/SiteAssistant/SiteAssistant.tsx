@@ -180,15 +180,18 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 		window.open(`${settingsURL}&tab=recaptcha`, '_blank');
 	};
 
-	const handleOpenAiSettings = () => {
-		const settingsURL =
-			window._EVF_DASHBOARD_?.settingsURL ||
-			`${window.location.origin}/wp-admin/admin.php?page=evf-settings`;
+	const aiSettingsURL = `${
+		window._EVF_DASHBOARD_?.settingsURL ||
+		`${window.location.origin}/wp-admin/admin.php?page=evf-settings`
+	}&tab=ai_integration`;
 
-		window.open(`${settingsURL}&tab=ai_integration`, '_blank');
+	const handleOpenAiSettings = () => {
+		window.open(aiSettingsURL, '_blank');
 	};
 
 	const { data: siteData, isLoading, error } = siteAssistantQuery;
+
+	const [aiRedirecting, setAiRedirecting] = useState(false);
 
 	const aiStepMutation = useMutation({
 		mutationFn: async (action: 'enable' | 'skip') => {
@@ -203,16 +206,15 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 			return { action, response: response as ApiResponse };
 		},
 		onSuccess: ({ action, response }) => {
+			if ('enable' === action) {
+				setAiRedirecting(true);
+				window.location.href = `${aiSettingsURL}#ai-tab=1`;
+				return;
+			}
 			queryClient.setQueryData(['siteAssistant'], response);
 			toast({
 				title: __('Success', 'everest-forms'),
-				description:
-					'enable' === action
-						? __(
-								'AI Abilities are on. Connect Claude, Codex or Cursor from AI Abilities settings.',
-								'everest-forms',
-						  )
-						: __('AI Abilities step skipped.', 'everest-forms'),
+				description: __('AI Abilities step skipped.', 'everest-forms'),
 				status: 'success',
 				duration: 4000,
 				isClosable: true,
@@ -1272,7 +1274,8 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 							fontWeight="500"
 							onClick={() => aiStepMutation.mutate('enable')}
 							isLoading={
-								aiStepMutation.isLoading && 'enable' === aiStepMutation.variables
+								aiRedirecting ||
+								(aiStepMutation.isLoading && 'enable' === aiStepMutation.variables)
 							}
 							loadingText={__('Enabling...', 'everest-forms')}
 						>
