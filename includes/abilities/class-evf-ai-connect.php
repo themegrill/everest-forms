@@ -58,6 +58,82 @@ class EVF_AI_Connect {
 		add_action( 'wp_ajax_evf_ai_connect_revoke', array( __CLASS__, 'ajax_revoke' ) );
 		add_action( 'wp_ajax_evf_ai_connect_adapter', array( __CLASS__, 'ajax_adapter' ) );
 		add_action( 'wp_ajax_evf_ai_connect_log', array( __CLASS__, 'ajax_log' ) );
+		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'limit_rest' ), 10, 3 );
+		add_filter( 'wp_authenticate_application_password_errors', array( __CLASS__, 'rest_only' ), 10, 2 );
+		add_action( 'update_option_' . EVF_AI_Access::ENABLED_OPTION, array( __CLASS__, 'revoke_when_off' ), 10, 2 );
+		register_deactivation_hook( EVF_PLUGIN_FILE, array( __CLASS__, 'revoke_all' ) );
+	}
+
+	/**
+	 * Whether a user is the AI user.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool
+	 */
+	private static function is_ai_user( $user_id ) {
+		$user = $user_id ? get_userdata( $user_id ) : false;
+
+		return $user && in_array( self::ROLE, (array) $user->roles, true );
+	}
+
+	/**
+	 * Keep the AI user to the MCP routes, so its password cannot use the rest of the REST API.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param mixed           $result  Response so far.
+	 * @param WP_REST_Server  $server  REST server.
+	 * @param WP_REST_Request $request Request.
+	 * @return mixed
+	 */
+	public static function limit_rest( $result, $server, $request ) {
+		$route = $request->get_route();
+
+		if ( null !== $result || '/everest-forms/v1/mcp' === $route || 0 === strpos( $route, '/mcp/' ) || ! self::is_ai_user( get_current_user_id() ) ) {
+			return $result;
+		}
+
+		return new WP_Error( 'evf_ai_rest_limited', __( 'This login only works for AI apps, through the MCP connection.', 'everest-forms' ), array( 'status' => 403 ) );
+	}
+
+	/**
+	 * Refuse the AI user's password outside the REST API, such as over XML-RPC.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param WP_Error $error Errors so far.
+	 * @param WP_User  $user  User the password belongs to.
+	 * @return WP_Error
+	 */
+	public static function rest_only( $error, $user ) {
+		if ( $user instanceof WP_User && self::is_ai_user( $user->ID ) && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			$error->add( 'evf_ai_rest_only', __( 'This login only works for AI apps, through the MCP connection.', 'everest-forms' ) );
+		}
+
+		return $error;
+	}
+
+	/**
+	 * Remove every AI password when Enable AI Abilities is switched off.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param mixed $old   Previous value.
+	 * @param mixed $value New value.
+	 */
+	public static function revoke_when_off( $old, $value ) {
+		if ( 'yes' !== $value ) {
+			self::revoke_all();
+		}
+	}
+
+	/**
+	 * Remove every AI password, for when AI Abilities or the plugin is switched off.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function revoke_all() {
+		self::revoke( '' );
 	}
 
 	/**
