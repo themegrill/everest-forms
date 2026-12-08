@@ -84,6 +84,34 @@
 		$('<span class="evf-upgradable-feature">').attr("data-feature", feature).appendTo(document.body).trigger("click").remove();
 	}
 
+	function areaOption(item) {
+		var area = (cfg.showcase || {})[item.id];
+		var label;
+
+		if (!area) {
+			return item.text;
+		}
+
+		label = $('<span class="evf-ai-option__label">').text(area.label);
+
+		if (area.locked) {
+			label.prepend($('<span class="dashicons dashicons-lock">')).append($('<span class="evf-ai-pro">').text(i18n.pro));
+		}
+
+		return $('<span class="evf-ai-option">').toggleClass("is-locked", !!area.locked).append(
+			label,
+			$('<span class="evf-ai-option__desc">').text((!changesOn() && area.read_only) || area.description)
+		);
+	}
+
+	function describeAreas() {
+		var select = $("#" + cfg.areasId);
+
+		select.on("select2:opening", function () {
+			select.data("select2").options.set("templateResult", areaOption);
+		});
+	}
+
 	function lockAreas() {
 		var select = $("#" + cfg.areasId);
 		var locked = cfg.locked || {};
@@ -95,16 +123,6 @@
 		select.val(chosenAreas().filter(function (slug) {
 			return !locked[slug];
 		})).trigger("change.select2");
-
-		select.on("select2:opening", function () {
-			select.data("select2").options.set("templateResult", function (item) {
-				if (!locked[item.id]) {
-					return item.text;
-				}
-
-				return $('<span class="evf-ai-option is-locked">').text($.trim(item.text)).prepend($('<span class="dashicons dashicons-lock">')).append($('<span class="evf-ai-pro">').text(i18n.pro));
-			});
-		});
 
 		select.on("select2:selecting", function (e) {
 			var id = e.params.args.data.id;
@@ -487,6 +505,7 @@
 			button.attr("aria-expanded", open ? "true" : "false").text(button.attr(open ? "data-hide" : "data-show"));
 			button.next(".evf-ai-list__details").prop("hidden", !open);
 		});
+		describeAreas();
 		lockAreas();
 		countAbilities();
 		drawAsks();

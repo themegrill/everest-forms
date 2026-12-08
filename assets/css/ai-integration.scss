@@ -999,11 +999,24 @@ $evf-ai-bad: #c62828;
 
 .evf-ai-option {
 	display: flex;
-	align-items: center;
-	gap: 6px;
+	flex-direction: column;
+	gap: 2px;
 
-	.evf-ai-pro {
-		margin-left: auto;
+	&__label {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-weight: 500;
+
+		.evf-ai-pro {
+			margin-left: auto;
+		}
+	}
+
+	&__desc {
+		font-size: 12px;
+		line-height: 1.4;
+		opacity: 0.75;
 	}
 }
 
