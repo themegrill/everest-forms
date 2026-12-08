@@ -234,7 +234,7 @@ class EVF_AI_Access {
 		return array(
 			'forms'         => array(
 				'label'       => __( 'Forms', 'everest-forms' ),
-				'description' => __( 'Look through your forms, and build, copy, edit, publish or delete them.', 'everest-forms' ),
+				'description' => __( 'Look through your forms, learn which fields a form can have, and build, copy, edit, publish or delete them.', 'everest-forms' ),
 				'read_only'   => __( 'Look through your forms, check where they are used, and learn which fields a form can have.', 'everest-forms' ),
 				'note'        => __( 'Can delete forms. They go to the trash first, where you can restore them, and their entries stay.', 'everest-forms' ),
 			),
