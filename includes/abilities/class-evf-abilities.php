@@ -159,7 +159,7 @@ class EVF_Abilities {
 				isset( $meta['annotations'] ) && is_array( $meta['annotations'] ) ? $meta['annotations'] : array(),
 				self::annotations( $def['name'] )
 			);
-			$meta['mcp']          = array( 'public' => true );
+			$meta['mcp']          = array( 'public' => 'activate-addon' !== $def['name'] || current_user_can( 'activate_plugins' ) );
 			$args['meta'] = $meta;
 
 			wp_register_ability( self::NAMESPACE_ID . '/' . $def['name'], $args );
