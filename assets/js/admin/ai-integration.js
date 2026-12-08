@@ -610,7 +610,7 @@
 
 		$(document).on("click", '.evf-ai-fix[data-do="install"], .evf-ai-fix[data-do="activate"]', function () {
 			var button = $(this);
-			var row = button.closest("li");
+			var row = button.closest("li, .evf-ai-need");
 
 			ask({ text: "activate" === button.data("do") ? i18n.confirmActivate : i18n.confirmInstall, ok: i18n["continue"] }, function () {
 				button.prop("disabled", true).addClass("evf-ai-busy");
@@ -660,8 +660,11 @@
 		$(document).on("click", '.evf-ai-fix[data-do="connect"]', function () {
 			setPop(false);
 			$(document).trigger("evf-ai-show-connect");
-			$("#evf-ai-create")[0].scrollIntoView({ block: "center" });
-			$("#evf-ai-create").trigger("focus");
+
+			var target = $("#evf-ai-create, #evf-ai-need").first();
+
+			target[0].scrollIntoView({ block: "center" });
+			target.trigger("focus");
 		});
 	});
 })(jQuery);
