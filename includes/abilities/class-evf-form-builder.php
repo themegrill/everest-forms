@@ -141,9 +141,14 @@ class EVF_Form_Builder {
 			}
 		}
 		if ( ! empty( $errors ) ) {
+			$details = array();
+			foreach ( $errors as $error ) {
+				$details[] = sprintf( 'Row %d, column %d: %s', $error['row'], $error['col'], $error['message'] );
+			}
+
 			return new WP_Error(
 				'evf_field_validation_failed',
-				sprintf( '%d field validation error(s).', count( $errors ) ),
+				sprintf( '%d field validation error(s). %s', count( $errors ), implode( ' ', $details ) ),
 				array( 'status' => 400, 'errors' => $errors )
 			);
 		}
