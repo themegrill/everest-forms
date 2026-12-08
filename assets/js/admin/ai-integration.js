@@ -6,7 +6,6 @@
 	var apps = cfg.apps || {};
 	var current = "claude";
 	var generated = null;
-	var madeFor = "";
 	var bundleUrl = "";
 	var manualOpen = false;
 	var pane = 0;
@@ -382,9 +381,6 @@
 
 		$("#evf-ai-out").prop("hidden", !generated && !manualOpen);
 		$("#evf-ai-once").prop("hidden", !generated);
-		$("#evf-ai-made-for")
-			.prop("hidden", !generated || madeFor === current)
-			.text(generated && madeFor !== current ? i18n.madeFor.replace("%1$s", apps[madeFor].label).replace("%2$s", app.label) : "");
 		$("#evf-ai-manual-toggle").attr("aria-expanded", manualOpen ? "true" : "false");
 		showPane(manualOpen ? items.length : Math.min(pane, items.length));
 	}
@@ -421,7 +417,6 @@
 	function showResult(data) {
 		dropBundle();
 		generated = data;
-		madeFor = current;
 		manualOpen = false;
 		pane = 0;
 		$("#evf-ai-m-user").text(data.login);
@@ -462,12 +457,27 @@
 		initTabs();
 		selectApp(current);
 
-		var asks = cfg.asks || [];
+		var asks = [];
 		var askIndex = 0;
 
-		$("#evf-ai-ask-next").prop("hidden", asks.length < 2);
+		function drawAsks() {
+			var areas = chosenAreas();
 
-		$(document).on("change", "#" + cfg.areasId + ", #" + cfg.changesId, countAbilities);
+			asks = (cfg.asks || []).filter(function (ask) {
+				return areas.indexOf(ask.area) > -1 && (!ask.write || changesOn());
+			}).map(function (ask) {
+				return ask.text;
+			});
+			askIndex = 0;
+			$("#evf-ai-ask-text").text(asks[0] || "");
+			$(".evf-ai-try").toggle(asks.length > 0);
+			$("#evf-ai-ask-next").prop("hidden", asks.length < 2);
+		}
+
+		$(document).on("change", "#" + cfg.areasId + ", #" + cfg.changesId, function () {
+			countAbilities();
+			drawAsks();
+		});
 		$(document).on("click", "#evf-ai-abilities-open", showAbilities);
 
 		$(document).on("click", ".evf-ai-list__more", function () {
@@ -479,6 +489,7 @@
 		});
 		lockAreas();
 		countAbilities();
+		drawAsks();
 
 		$(document).on("click", ".evf-ai-apps__tab[data-app]", function () {
 			selectApp($(this).data("app"));

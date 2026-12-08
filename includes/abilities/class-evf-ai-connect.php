@@ -638,23 +638,43 @@ JS;
 	}
 
 	/**
-	 * Questions to try once connected.
+	 * Questions to try once connected, each tagged with its area and whether it changes anything, so only the ones
+	 * the AI Abilities settings allow are shown.
 	 *
 	 * @since 3.6.8
 	 *
-	 * @return string[]
+	 * @return array[] Each with area, write and text.
 	 */
 	public static function prompts() {
-		return array(
-			__( 'How did my forms do in the last 30 days? Show the top forms by entries and any that got none.', 'everest-forms' ),
-			__( 'Show my unread entries from this week across all forms, with each person\'s name and email.', 'everest-forms' ),
-			__( 'Summarize the latest 20 entries of my Contact Form and group them by topic.', 'everest-forms' ),
-			__( 'Create an Event Registration form with Name, Email, Phone and a Ticket Type dropdown.', 'everest-forms' ),
-			__( 'Add a Phone field and a \'How did you hear about us?\' dropdown to my Contact Form.', 'everest-forms' ),
-			__( 'Duplicate my Contact Form as Support Request and change its submit button text to \'Get Help\'.', 'everest-forms' ),
-			__( 'Check today\'s entries and mark the obvious spam as Spam.', 'everest-forms' ),
-			__( 'Star every entry from this month that mentions a refund.', 'everest-forms' ),
-			__( 'Turn off my Newsletter form so it stops taking new entries.', 'everest-forms' ),
+		$prompts = array(
+			array( 'forms', true, __( 'Create an Event Registration form with Name, Email, Phone and a Ticket Type dropdown.', 'everest-forms' ) ),
+			array( 'entries', false, __( 'Show my unread entries from this week across all forms, with each person\'s name and email.', 'everest-forms' ) ),
+			array( 'analytics', false, __( 'How did my forms do in the last 30 days? Show the top forms by entries and any that got none.', 'everest-forms' ) ),
+			array( 'forms', false, __( 'Why am I not getting emails from my Contact Form? Check it for problems.', 'everest-forms' ) ),
+			array( 'entries', true, __( 'Check today\'s entries and mark the obvious spam as Spam.', 'everest-forms' ) ),
+			array( 'notifications', false, __( 'Who gets emailed when someone submits my Contact Form?', 'everest-forms' ) ),
+			array( 'styling', true, __( 'Make the submit button on my Contact Form green with white text.', 'everest-forms' ) ),
+			array( 'payments', false, __( 'How much did my forms take in payments this month, and was anything refunded?', 'everest-forms' ) ),
+			array( 'integrations', false, __( 'Did any integration fail to send my form submissions this week?', 'everest-forms' ) ),
+			array( 'fields', false, __( 'Can I add a file upload field to my forms? Tell me which add-on it needs and whether it is installed.', 'everest-forms' ) ),
+			array( 'forms', true, __( 'Add a Phone field and a \'How did you hear about us?\' dropdown to my Contact Form.', 'everest-forms' ) ),
+			array( 'entries', false, __( 'Summarize the latest 20 entries of my Contact Form and group them by topic.', 'everest-forms' ) ),
+			array( 'analytics', false, __( 'Which forms do people view but not submit? Show views and conversion for the last 30 days.', 'everest-forms' ) ),
+			array( 'forms', false, __( 'Which pages is my Contact Form on?', 'everest-forms' ) ),
+			array( 'notifications', true, __( 'Change the subject of my Contact Form\'s admin email to \'New enquiry\'.', 'everest-forms' ) ),
+			array( 'styling', false, __( 'What colours and fonts does my Contact Form use?', 'everest-forms' ) ),
+			array( 'fields', true, __( 'Switch on the add-on that adds a Signature field, if it is installed.', 'everest-forms' ) ),
+			array( 'forms', true, __( 'Duplicate my Contact Form as Support Request and change its submit button text to \'Get Help\'.', 'everest-forms' ) ),
+			array( 'entries', true, __( 'Star every entry from this month that mentions a refund.', 'everest-forms' ) ),
+			array( 'analytics', false, __( 'How did people answer the Ticket Type question on my Event Registration form?', 'everest-forms' ) ),
+			array( 'forms', true, __( 'Turn off my Newsletter form so it stops taking new entries.', 'everest-forms' ) ),
+		);
+
+		return array_map(
+			function ( $prompt ) {
+				return array_combine( array( 'area', 'write', 'text' ), $prompt );
+			},
+			$prompts
 		);
 	}
 
@@ -1046,8 +1066,6 @@ JS;
 				/* translators: %s: name of the AI app. */
 				'title'           => __( 'Connect %s through MCP', 'everest-forms' ),
 				'manual'          => __( 'Manual setup', 'everest-forms' ),
-				/* translators: 1: AI app the password was made for, 2: AI app chosen now. */
-				'madeFor'         => __( 'This password was made for %1$s. Generate a new one for %2$s, so each app has its own.', 'everest-forms' ),
 				'generateTitle'   => __( 'Generate a password?', 'everest-forms' ),
 				'generate'        => __( 'Generate', 'everest-forms' ),
 				'remove'          => __( 'Remove', 'everest-forms' ),
@@ -1081,7 +1099,6 @@ JS;
 
 		$checks  = self::checks();
 		$summary = self::checks_summary( $checks );
-		$asks    = self::prompts();
 		$user    = self::ai_user();
 		?>
 		<button type="button" class="evf-ai-abilities-open" id="evf-ai-abilities-open"><?php esc_html_e( 'View abilities', 'everest-forms' ); ?></button>
@@ -1126,7 +1143,6 @@ JS;
 						<span class="evf-ai-once" id="evf-ai-once" hidden><?php echo self::icon( 'warning' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?><?php esc_html_e( 'Shown once. Copy it now.', 'everest-forms' ); ?></span>
 						<button type="button" class="evf-ai-iconbtn" id="evf-ai-out-close" aria-label="<?php esc_attr_e( 'Close', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Close', 'everest-forms' ); ?>"><?php echo self::icon( 'close' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
 					</div>
-					<p class="evf-ai-made-for" id="evf-ai-made-for" hidden></p>
 					<div id="evf-ai-prompts"></div>
 					<dl class="evf-ai-manual" id="evf-ai-manual" hidden>
 						<dt><?php esc_html_e( 'Server address', 'everest-forms' ); ?></dt>
@@ -1145,7 +1161,7 @@ JS;
 
 			<p class="evf-ai-try">
 				<span class="evf-ai-try__label"><?php esc_html_e( 'Try asking', 'everest-forms' ); ?></span>
-				<span class="evf-ai-try__text" id="evf-ai-ask-text"><?php echo esc_html( $asks[0] ); ?></span>
+				<span class="evf-ai-try__text" id="evf-ai-ask-text"></span>
 				<span class="evf-ai-try__actions">
 					<button type="button" class="evf-ai-iconbtn" id="evf-ai-ask-next" aria-label="<?php esc_attr_e( 'Show a different question', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Show a different question', 'everest-forms' ); ?>"><?php echo self::icon( 'shuffle' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
 					<button type="button" class="evf-ai-iconbtn" id="evf-ai-ask-copy" aria-label="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>" title="<?php esc_attr_e( 'Copy', 'everest-forms' ); ?>"><?php echo self::copy_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup. ?></button>
@@ -1252,7 +1268,7 @@ JS;
 		$result = self::install_adapter();
 
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => wp_strip_all_tags( $result->get_error_message() ) ), 400 );
+			wp_send_json_error( array( 'message' => html_entity_decode( wp_strip_all_tags( $result->get_error_message() ), ENT_QUOTES, get_bloginfo( 'charset' ) ) ), 400 );
 		}
 
 		wp_send_json_success( self::state() );
