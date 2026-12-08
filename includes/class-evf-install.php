@@ -177,6 +177,7 @@ class EVF_Install {
 	private static function remove_admin_notices() {
 		include_once __DIR__ . '/admin/class-evf-admin-notices.php';
 		EVF_Admin_Notices::remove_all_notices();
+		delete_option( 'everest_forms_survey' );
 	}
 
 	/**
