@@ -45,7 +45,12 @@ class EVF_Form_Builder {
 	 * @return array|WP_Error Updated form-data array, or WP_Error on validation failure.
 	 */
 	public static function build( array $existing, array $descriptor ) {
-		$data = $existing;
+		$data     = $existing;
+		$problems = self::value_type_problems( $data, $descriptor );
+
+		if ( $problems ) {
+			return new WP_Error( 'evf_invalid_value_type', 'Nothing changed. ' . implode( ' ', $problems ), array( 'status' => 400 ) );
+		}
 
 		// --- Multi-Part addon gate ------------------------------------------
 		// If the descriptor asks for multi-part behavior, the Multi-Part Forms
@@ -820,6 +825,81 @@ class EVF_Form_Builder {
 			}
 		}
 		return ! empty( $row_fields );
+	}
+
+	/**
+	 * Settings and field values in a descriptor that do not have the kind the form keeps there. The form page and the
+	 * builder fail on a list where they expect text, or text where they expect a list.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $data       Form data the descriptor changes.
+	 * @param array $descriptor Descriptor.
+	 * @return string[] One message per wrong value.
+	 */
+	protected static function value_type_problems( array $data, array $descriptor ) {
+		$problems = array();
+
+		if ( isset( $descriptor['settings'] ) && is_array( $descriptor['settings'] ) ) {
+			$problems = self::kind_problems(
+				isset( $data['settings'] ) && is_array( $data['settings'] ) ? $data['settings'] : array(),
+				$descriptor['settings'],
+				'settings',
+				array( 'email', 'form_rows', 'submit', 'submission_redirection', 'form_restriction', 'multi_part', 'pdf_submission', 'post_tax_category', 'post_tax_category_value', 'post_tax_tags', 'post_tax_tags_value', 'score_feedback', 'conversational_forms', 'telegram', 'sms_notifications', 'slack', 'qr_generator' )
+			);
+		}
+
+		if ( isset( $descriptor['form_fields_patch'] ) && is_array( $descriptor['form_fields_patch'] ) ) {
+			$fields = isset( $data['form_fields'] ) && is_array( $data['form_fields'] ) ? $data['form_fields'] : array();
+
+			foreach ( $descriptor['form_fields_patch'] as $fid => $patch ) {
+				if ( ! isset( $fields[ $fid ] ) || ! is_array( $patch ) ) {
+					continue;
+				}
+
+				$problems = array_merge( $problems, self::kind_problems( $fields[ $fid ], $patch, 'form_fields_patch.' . $fid, array( 'choices', 'conditionals', 'country_list' ) ) );
+
+				if ( isset( $patch['choices'] ) && is_array( $patch['choices'] ) && count( array_filter( $patch['choices'], 'is_array' ) ) !== count( $patch['choices'] ) ) {
+					$problems[] = sprintf( 'form_fields_patch.%s.choices must be a list of objects such as {"label":"Red"}.', $fid );
+				}
+			}
+		}
+
+		return array_values( array_unique( $problems ) );
+	}
+
+	/**
+	 * Where new values change kind from the saved ones. A key not saved yet must be a list when it is one of $lists,
+	 * and text, a number or true/false otherwise; that rule applies at the top level only.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array      $saved  Saved values.
+	 * @param array      $values New values.
+	 * @param string     $path   Where they are, for the message.
+	 * @param array|null $lists  Keys that hold a list, or null below the top level.
+	 * @return string[]
+	 */
+	protected static function kind_problems( array $saved, array $values, $path, $lists = null ) {
+		$problems = array();
+
+		foreach ( $values as $key => $value ) {
+			if ( isset( $saved[ $key ] ) ) {
+				$list = is_array( $saved[ $key ] );
+			} elseif ( null !== $lists ) {
+				$list = in_array( (string) $key, $lists, true );
+			} else {
+				continue;
+			}
+
+			if ( is_array( $value ) !== $list ) {
+				$problems[] = sprintf( '%s.%s must be %s.', $path, $key, $list ? 'a list or object' : 'text, a number or true/false' );
+			} elseif ( $list && isset( $saved[ $key ] ) ) {
+				$problems = array_merge( $problems, self::kind_problems( $saved[ $key ], $value, $path . '.' . $key ) );
+			}
+		}
+
+		return $problems;
 	}
 
 	/**
