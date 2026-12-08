@@ -337,6 +337,7 @@ class EVF_Install {
 			add_option( EVF_AI_Access::CHANGES_OPTION, 'yes' );
 			add_option( EVF_AI_Access::AREAS_OPTION, array( 'forms', 'entries', 'addons', 'analytics' ) );
 			add_option( EVF_AI_Connect::MOVED_OPTION, 'yes' );
+			add_option( EVF_AI_Connect::OLD_SITE_OPTION, 'yes' );
 		}
 
 		// Include settings so that we can run through defaults.

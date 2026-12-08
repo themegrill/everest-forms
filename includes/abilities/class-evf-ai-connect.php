@@ -48,6 +48,11 @@ class EVF_AI_Connect {
 	const MOVED_OPTION = 'everest_forms_ai_moved_notice';
 
 	/**
+	 * Option kept on sites updated from a version with the old MCP address, whose AI apps may use their own passwords.
+	 */
+	const OLD_SITE_OPTION = 'everest_forms_ai_from_before';
+
+	/**
 	 * Hook the Connect MCP pane and its requests.
 	 */
 	public static function init() {
@@ -60,6 +65,7 @@ class EVF_AI_Connect {
 		add_action( 'wp_ajax_evf_ai_connect_log', array( __CLASS__, 'ajax_log' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_old_route' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'moved_notice' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'moved_notice_style' ) );
 		add_action( 'admin_post_evf_ai_install_adapter', array( __CLASS__, 'install_from_notice' ) );
 		add_action( 'everest_forms_hide_ai_moved_notice', array( __CLASS__, 'forget_moved' ) );
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'limit_rest' ), 10, 3 );
@@ -704,6 +710,7 @@ JS;
 		$has_pass = array() !== self::passwords();
 		$adapter  = self::adapter_active();
 		$logging  = 'yes' === get_option( 'everest_forms_enable_log', 'no' );
+		$old_site = 'yes' === get_option( self::OLD_SITE_OPTION );
 
 		return array(
 			array(
@@ -739,10 +746,11 @@ JS;
 				'do'    => $adapter ? '' : self::adapter_step(),
 			),
 			array(
-				'label' => __( 'A user for the AI exists, with a password', 'everest-forms' ),
-				'ok'    => $has_pass,
-				'fix'   => __( 'Generate a password in the Connect MCP tab.', 'everest-forms' ),
-				'do'    => $has_pass ? '' : 'connect',
+				'label'    => $old_site ? __( 'A user for the AI exists, with a password (optional)', 'everest-forms' ) : __( 'A user for the AI exists, with a password', 'everest-forms' ),
+				'ok'       => $has_pass,
+				'fix'      => $old_site ? __( 'AI apps you connected before this update keep working with their own passwords. Generate one here for a new app.', 'everest-forms' ) : __( 'Generate a password in the Connect MCP tab.', 'everest-forms' ),
+				'do'       => $has_pass ? '' : 'connect',
+				'optional' => $old_site,
 			),
 			array(
 				'label'    => __( 'AI actions are recorded in Tools, Logs (optional)', 'everest-forms' ),
@@ -996,13 +1004,7 @@ JS;
 	 * @since 3.6.8
 	 */
 	public static function moved_notice() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return;
-		}
-
-		$screen = get_current_screen();
-
-		if ( ! $screen || ! ( in_array( $screen->id, evf_get_screen_ids(), true ) || in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) ) {
+		if ( ! self::on_notice_screen() ) {
 			return;
 		}
 
@@ -1012,7 +1014,7 @@ JS;
 			delete_option( self::MOVED_OPTION );
 
 			if ( 'done' === $result ) {
-				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'MCP Adapter is active. AI apps you connected to Everest Forms before work again.', 'everest-forms' ) . '</p></div>';
+				echo '<div class="updated everest-forms-message inline"><p>' . esc_html__( 'MCP Adapter is active. AI apps you connected to Everest Forms before work again.', 'everest-forms' ) . '</p></div>';
 			}
 
 			return;
@@ -1029,25 +1031,53 @@ JS;
 		);
 		$dismiss = wp_nonce_url( add_query_arg( 'evf-hide-notice', 'ai_moved' ), 'everest_forms_hide_notices_nonce', '_evf_notice_nonce' );
 		?>
-		<div class="notice notice-warning">
-			<p>
-				<strong><?php esc_html_e( 'Everest Forms:', 'everest-forms' ); ?></strong>
-				<?php esc_html_e( 'AI apps such as Claude now connect through MCP Adapter, the official WordPress plugin. Install it to keep the AI apps you connected before working. Nothing else needs to change.', 'everest-forms' ); ?>
-			</p>
+		<div class="updated everest-forms-message evf-ai-moved-notice inline">
+			<a class="notice-dismiss" href="<?php echo esc_url( $dismiss ); ?>"><span class="screen-reader-text"><?php esc_html_e( 'Dismiss', 'everest-forms' ); ?></span></a>
+			<p><strong><?php esc_html_e( 'Everest Forms: AI apps now connect through MCP Adapter', 'everest-forms' ); ?></strong></p>
+			<p><?php esc_html_e( 'Install MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. Nothing else needs to change.', 'everest-forms' ); ?></p>
 			<?php if ( 'failed' === $result ) : ?>
 				<p><?php esc_html_e( 'MCP Adapter could not be installed from here. Install it from the Plugins screen, or try again under Everest Forms, Settings, AI Abilities.', 'everest-forms' ); ?></p>
 			<?php endif; ?>
-			<p>
+			<p class="everest-forms-message__action submit">
 				<?php if ( isset( $labels[ $step ] ) ) : ?>
 					<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=evf_ai_install_adapter' ), 'evf_ai_install_adapter' ) ); ?>"><?php echo esc_html( $labels[ $step ] ); ?></a>
 				<?php else : ?>
-					<?php echo esc_html( self::adapter_need() ); ?>
+					<span><?php echo esc_html( self::adapter_need() ); ?></span>
 				<?php endif; ?>
-				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=evf-settings&tab=' . EVF_AI_Access::TAB ) ); ?>"><?php esc_html_e( 'AI Abilities settings', 'everest-forms' ); ?></a>
-				<a href="<?php echo esc_url( $dismiss ); ?>"><?php esc_html_e( 'Dismiss', 'everest-forms' ); ?></a>
+				<a class="button button-secondary" href="<?php echo esc_url( admin_url( 'admin.php?page=evf-settings&tab=' . EVF_AI_Access::TAB ) ); ?>"><?php esc_html_e( 'AI Abilities settings', 'everest-forms' ); ?></a>
 			</p>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Whether the current screen shows the update notice: the dashboard, the plugins screen and Everest Forms screens,
+	 * for someone who manages the site.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return bool
+	 */
+	private static function on_notice_screen() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		return current_user_can( 'manage_options' ) && $screen && ( in_array( $screen->id, evf_get_screen_ids(), true ) || in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) );
+	}
+
+	/**
+	 * Load the Everest Forms notice styles where the update notice or its follow-up shows.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function moved_notice_style() {
+		$done = isset( $_GET['evf_ai_adapter'] ) && 'done' === sanitize_key( wp_unslash( $_GET['evf_ai_adapter'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which message to show.
+
+		if ( ! self::on_notice_screen() || ( ! $done && 'yes' !== get_option( self::MOVED_OPTION ) ) ) {
+			return;
+		}
+
+		wp_enqueue_style( 'everest-forms-activation', plugins_url( '/assets/css/activation.css', EVF_PLUGIN_FILE ), array(), EVF_VERSION );
+		wp_style_add_data( 'everest-forms-activation', 'rtl', 'replace' );
 	}
 
 	/**
@@ -1100,16 +1130,17 @@ JS;
 		$user  = self::ai_user();
 		$items = self::passwords();
 		$head  = '<div class="evf-ai-conn__head"><h4>' . esc_html__( 'Passwords', 'everest-forms' ) . '</h4>';
+		$kept  = 'yes' === get_option( self::OLD_SITE_OPTION ) ? ' ' . esc_html__( 'AI apps you connected before this update keep working with their own passwords.', 'everest-forms' ) : '';
 
 		if ( ! $user ) {
-			return $head . '</div><p class="evf-ai-conn__empty">' . esc_html__( 'No passwords generated yet.', 'everest-forms' ) . '</p>';
+			return $head . '</div><p class="evf-ai-conn__empty">' . esc_html__( 'No passwords generated yet.', 'everest-forms' ) . $kept . '</p>';
 		}
 
 		$login = '<a class="evf-ai-conn__user" href="' . esc_url( get_edit_user_link( $user->ID ) ) . '">' . esc_html( $user->user_login ) . '</a>';
 
 		if ( ! $items ) {
 			/* translators: %s: login of the AI user. */
-			return $head . '</div><p class="evf-ai-conn__empty">' . sprintf( esc_html__( 'No passwords generated yet. The AI user %s is ready.', 'everest-forms' ), $login ) . '</p>';
+			return $head . '</div><p class="evf-ai-conn__empty">' . sprintf( esc_html__( 'No passwords generated yet. The AI user %s is ready.', 'everest-forms' ), $login ) . $kept . '</p>';
 		}
 
 		$html = $head . '<span class="evf-ai-conn__count">' . count( $items ) . '</span>'
