@@ -114,10 +114,10 @@ test.afterEach(async ({ page }) => {
  *          is still exposed.
  */
 test('AI Abilities settings save and the abilities follow them @fresh @rest-api @settings', async ({ page }) => {
-  await writeSettings(page, { enabled: true, changes: true, areas: ['forms', 'entries', 'fields'] });
+  await writeSettings(page, { enabled: true, changes: true, areas: ['forms', 'entries', 'notifications'] });
   const saved = await readSettings(page);
   expect(saved.enabled && saved.changes, 'Enable AI Abilities or Allow changes did not survive a save and reload.').toBe(true);
-  expect(saved.areas, 'The Enabled Abilities choice did not survive a save and reload.').toEqual(['forms', 'entries', 'fields']);
+  expect(saved.areas, 'The Enabled Abilities choice did not survive a save and reload.').toEqual(['forms', 'entries', 'notifications']);
 
   const list = await abilities(page);
   const names = list.map((ability) => ability.name.replace('everest-forms/', ''));
@@ -211,7 +211,7 @@ test('a notification recipient outside the site needs confirmation @fresh @rest-
  *          think a Pro ability works for them.
  */
 test('free names the Pro areas with the upgrade prompt @fresh @rest-api @settings', async ({ page }) => {
-  await writeSettings(page, { enabled: true, changes: true, areas: ['forms', 'entries', 'fields'] });
+  await writeSettings(page, { enabled: true, changes: true, areas: ['forms', 'entries'] });
   test.skip(await isPro(page), 'Pro is active, so nothing is locked.');
 
   await page.locator('#evf-ai-abilities-open').click();

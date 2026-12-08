@@ -89,8 +89,8 @@ class EVF_AI_Access {
 			'restore-entry'             => array( 'entries', 'write' ),
 			'delete-entry'              => array( 'entries', 'write' ),
 			'bulk-delete-entries'       => array( 'entries', 'write' ),
-			'list-field-types'          => array( 'fields', 'read' ),
-			'describe-field-type'       => array( 'fields', 'read' ),
+			'list-field-types'          => array( 'forms', 'read' ),
+			'describe-field-type'       => array( 'forms', 'read' ),
 			'list-addons'               => array( 'addons', 'read' ),
 			'activate-addon'            => array( 'addons', 'write' ),
 			'list-notifications'        => array( 'notifications', 'read' ),
@@ -163,11 +163,11 @@ class EVF_AI_Access {
 				'read_only'   => __( 'See a form\'s colours, fonts, spacing and template.', 'everest-forms' ),
 			),
 			'payments'     => array(
-				'label'       => __( 'Payments (read only)', 'everest-forms' ),
+				'label'       => __( 'Payments', 'everest-forms' ),
 				'description' => __( 'Read payment totals and the list of payments, plus the currency and gateway settings. Never card details, customer details, transaction ids or secret keys.', 'everest-forms' ),
 			),
 			'integrations' => array(
-				'label'       => __( 'Integration logs (read only)', 'everest-forms' ),
+				'label'       => __( 'Integration logs', 'everest-forms' ),
 				'description' => __( 'See whether integrations such as Mailchimp, HubSpot or webhooks are failing on submissions. Never the data that was sent or received.', 'everest-forms' ),
 			),
 		);
@@ -183,25 +183,25 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Whether AI abilities are switched on. Sites updated from a version without the switch keep them on.
+	 * Whether AI abilities are switched on. They stay off until the site owner turns them on.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return bool
 	 */
 	public static function is_on() {
-		return 'yes' === get_option( self::ENABLED_OPTION, 'yes' );
+		return 'yes' === get_option( self::ENABLED_OPTION, 'no' );
 	}
 
 	/**
-	 * Whether AI apps can make changes. Sites updated from a version without the switch keep them allowed.
+	 * Whether AI apps can make changes. They only read until the site owner allows changes.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return bool
 	 */
 	public static function can_change() {
-		return 'yes' === get_option( self::CHANGES_OPTION, 'yes' );
+		return 'yes' === get_option( self::CHANGES_OPTION, 'no' );
 	}
 
 	/**
@@ -235,7 +235,7 @@ class EVF_AI_Access {
 			'forms'         => array(
 				'label'       => __( 'Forms', 'everest-forms' ),
 				'description' => __( 'Look through your forms, and build, copy, edit, publish or delete them.', 'everest-forms' ),
-				'read_only'   => __( 'Look through your forms and check where they are used.', 'everest-forms' ),
+				'read_only'   => __( 'Look through your forms, check where they are used, and learn which fields a form can have.', 'everest-forms' ),
 				'note'        => __( 'Can delete forms. They go to the trash first, where you can restore them, and their entries stay.', 'everest-forms' ),
 			),
 			'entries'       => array(
@@ -243,10 +243,6 @@ class EVF_AI_Access {
 				'description' => __( 'Read and count submissions, and add, edit, sort or delete them.', 'everest-forms' ),
 				'read_only'   => __( 'Read and count submissions.', 'everest-forms' ),
 				'note'        => __( 'Can delete entries. They go to the trash first, and are deleted for good only when you ask.', 'everest-forms' ),
-			),
-			'fields'        => array(
-				'label'       => __( 'Field types', 'everest-forms' ),
-				'description' => __( 'Learn which fields can go in a form, what each one needs, and which add-on brings it.', 'everest-forms' ),
 			),
 			'addons'        => array(
 				'label'       => __( 'Add-ons', 'everest-forms' ),
@@ -264,15 +260,15 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Areas used until the list is saved: forms, entries and field types, plus analytics with Pro. Every other area
-	 * waits until the site owner chooses it.
+	 * Areas used until the list is saved: forms and entries, plus analytics with Pro. Every other area waits until
+	 * the site owner chooses it.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return string[]
 	 */
 	public static function default_areas() {
-		return array_values( array_intersect( array( 'forms', 'entries', 'fields', 'analytics' ), array_keys( self::areas() ) ) );
+		return array_values( array_intersect( array( 'forms', 'entries', 'analytics' ), array_keys( self::areas() ) ) );
 	}
 
 	/**
@@ -517,7 +513,7 @@ class EVF_AI_Access {
 				'desc'     => esc_html__( 'Let AI apps such as Claude, Codex and Cursor connect to this site through MCP. Once on, you choose what they can do. An app that tried to connect while this was off needs to reconnect.', 'everest-forms' ),
 				'id'       => self::ENABLED_OPTION,
 				'type'     => 'toggle',
-				'default'  => 'yes',
+				'default'  => 'no',
 				'desc_tip' => true,
 			),
 			array(
@@ -533,10 +529,10 @@ class EVF_AI_Access {
 			),
 			array(
 				'title'    => esc_html__( 'Allow changes', 'everest-forms' ),
-				'desc'     => esc_html__( 'Let AI apps also create, change and delete forms and entries in the chosen areas.', 'everest-forms' ),
+				'desc'     => esc_html__( 'Let AI apps also make changes in the chosen areas, not only read them. For example, build or delete forms, edit entries, change email notifications or switch on add-ons. Deleted forms and entries go to the trash first.', 'everest-forms' ),
 				'id'       => self::CHANGES_OPTION,
 				'type'     => 'toggle',
-				'default'  => 'yes',
+				'default'  => 'no',
 				'desc_tip' => true,
 			),
 			array(

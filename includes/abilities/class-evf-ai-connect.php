@@ -656,7 +656,7 @@ JS;
 			array( 'styling', true, __( 'Make the submit button on my Contact Form green with white text.', 'everest-forms' ) ),
 			array( 'payments', false, __( 'How much did my forms take in payments this month, and was anything refunded?', 'everest-forms' ) ),
 			array( 'integrations', false, __( 'Did any integration fail to send my form submissions this week?', 'everest-forms' ) ),
-			array( 'fields', false, __( 'Can I add a file upload field to my forms? Tell me which add-on it needs.', 'everest-forms' ) ),
+			array( 'forms', false, __( 'Can I add a file upload field to my forms? Tell me which add-on it needs.', 'everest-forms' ) ),
 			array( 'forms', true, __( 'Add a Phone field and a \'How did you hear about us?\' dropdown to my Contact Form.', 'everest-forms' ) ),
 			array( 'entries', false, __( 'Summarize the latest 20 entries of my Contact Form and group them by topic.', 'everest-forms' ) ),
 			array( 'analytics', false, __( 'Which forms do people view but not submit? Show views and conversion for the last 30 days.', 'everest-forms' ) ),
