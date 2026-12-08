@@ -83,6 +83,20 @@ class EVF_Abilities_Handlers {
 	}
 
 	/**
+	 * Whether an installed plugin is made by Everest Forms, judged by the author site in its header.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $data Plugin header data from get_plugins().
+	 * @return bool
+	 */
+	private static function is_evf_addon( $data ) {
+		$host = isset( $data['AuthorURI'] ) ? (string) wp_parse_url( $data['AuthorURI'], PHP_URL_HOST ) : '';
+
+		return in_array( preg_replace( '/^www\./', '', strtolower( $host ) ), array( 'wpeverest.com', 'everestforms.net' ), true );
+	}
+
+	/**
 	 * Whether the user can read the payment settings: those who manage the settings, and the AI user.
 	 *
 	 * @since 3.6.8
@@ -455,6 +469,9 @@ class EVF_Abilities_Handlers {
 		}
 
 		$installed = (array) get_plugins();
+		if ( isset( $installed[ $plugin ] ) && ! self::is_evf_addon( $installed[ $plugin ] ) ) {
+			return new WP_Error( 'evf_not_an_evf_addon', 'This ability only activates Everest Forms addons.', array( 'status' => 400 ) );
+		}
 		if ( ! isset( $installed[ $plugin ] ) ) {
 			return new WP_Error(
 				'evf_addon_not_installed',

@@ -381,6 +381,19 @@ class EVF_AI_Access {
 	}
 
 	/**
+	 * Whether a check may be passed by lending: never when WordPress refuses it outright or a multisite network
+	 * keeps plugins to itself.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string[] $caps Capabilities the check needs.
+	 * @return bool
+	 */
+	private static function lendable( $caps ) {
+		return ! array_intersect( $caps, array( 'do_not_allow', 'manage_network_plugins' ) );
+	}
+
+	/**
 	 * Give the AI user the capabilities the running ability lends.
 	 *
 	 * @since 3.6.8
@@ -396,6 +409,7 @@ class EVF_AI_Access {
 			'' === self::$running
 			|| ! in_array( $args[0], self::lent( self::$running ), true )
 			|| ! in_array( EVF_AI_Connect::ROLE, (array) $user->roles, true )
+			|| ! self::lendable( $caps )
 		) {
 			return $allcaps;
 		}
@@ -419,7 +433,8 @@ class EVF_AI_Access {
 		}
 
 		return in_array( $capability, self::lent( $name ), true )
-			&& in_array( EVF_AI_Connect::ROLE, (array) wp_get_current_user()->roles, true );
+			&& in_array( EVF_AI_Connect::ROLE, (array) wp_get_current_user()->roles, true )
+			&& self::lendable( map_meta_cap( $capability, get_current_user_id() ) );
 	}
 
 	/**
