@@ -748,7 +748,7 @@ class EVF_Form_Builder {
 	 * @return string
 	 */
 	protected static function activate_step( $plugin ) {
-		return true === EVF_Abilities_Handlers::can_activate_plugins()
+		return EVF_AI_Access::may( 'activate_plugins', 'activate-addon' )
 			? sprintf( 'Ask the user to confirm, then call the "activate-addon" ability with plugin="%s".', $plugin )
 			: 'This account cannot activate plugins, so ask the user to have a site admin activate it under Everest Forms, Addons.';
 	}

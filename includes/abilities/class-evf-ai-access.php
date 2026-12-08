@@ -33,6 +33,13 @@ class EVF_AI_Access {
 	const CHANGES_OPTION = 'everest_forms_ai_allow_changes';
 
 	/**
+	 * Ability running now, while it lends capabilities.
+	 *
+	 * @var string
+	 */
+	private static $running = '';
+
+	/**
 	 * Area and kind of each ability, keyed by ability name. A `read` ability only looks; `write` changes or deletes.
 	 *
 	 * @since 3.6.8
@@ -171,6 +178,7 @@ class EVF_AI_Access {
 	 */
 	public static function init() {
 		add_filter( 'everest_forms_admin_settings_sanitize_option_' . self::AREAS_OPTION, array( __CLASS__, 'save_areas' ) );
+		add_filter( 'user_has_cap', array( __CLASS__, 'lend_caps' ), 10, 4 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 	}
 
@@ -240,7 +248,7 @@ class EVF_AI_Access {
 				'label'       => __( 'Field types and add-ons', 'everest-forms' ),
 				'description' => __( 'Learn which fields can go in a form, and switch on installed add-ons that bring more.', 'everest-forms' ),
 				'read_only'   => __( 'Learn which fields can go in a form, and which add-ons are installed.', 'everest-forms' ),
-				'note'        => __( 'Add-ons are switched on only by someone who can manage plugins.', 'everest-forms' ),
+				'note'        => __( 'Can switch on installed Everest Forms add-ons, never other plugins, and asks for your yes first.', 'everest-forms' ),
 			),
 			'notifications' => array(
 				'label'       => __( 'Email notifications', 'everest-forms' ),
@@ -305,25 +313,113 @@ class EVF_AI_Access {
 			$definition['args']['permission_callback'] = EVF_AI_Activity::wrap_permission(
 				$name,
 				$level,
-				function ( $input = array() ) use ( $name, $permission ) {
-					$blocked = EVF_AI_Access::blocked( $name );
+				self::lend(
+					$name,
+					function ( $input = array() ) use ( $name, $permission ) {
+						$blocked = EVF_AI_Access::blocked( $name );
 
-					if ( $blocked ) {
-						return $blocked;
+						if ( $blocked ) {
+							return $blocked;
+						}
+
+						return is_callable( $permission ) ? call_user_func( $permission, $input ) : true;
 					}
-
-					return is_callable( $permission ) ? call_user_func( $permission, $input ) : true;
-				}
+				)
 			);
 
 			if ( isset( $definition['args']['execute_callback'] ) ) {
-				$definition['args']['execute_callback'] = EVF_AI_Activity::wrap_execute( $name, $level, $definition['args']['execute_callback'] );
+				$definition['args']['execute_callback'] = EVF_AI_Activity::wrap_execute( $name, $level, self::lend( $name, $definition['args']['execute_callback'] ) );
 			}
 
 			$kept[] = $definition;
 		}
 
 		return $kept;
+	}
+
+	/**
+	 * Run a callback of an ability with the capabilities that ability lends the AI user.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string   $name     Ability name.
+	 * @param callable $callback Permission check or what the ability runs.
+	 * @return callable
+	 */
+	private static function lend( $name, $callback ) {
+		if ( array() === self::lent( $name ) ) {
+			return $callback;
+		}
+
+		return function ( $input = null ) use ( $name, $callback ) {
+			self::$running = $name;
+
+			try {
+				return call_user_func( $callback, $input );
+			} finally { // phpcs:ignore PHPCompatibility.Keywords.NewKeywords.t_finallyFound -- The plugin requires PHP 7.2.
+				self::$running = '';
+			}
+		};
+	}
+
+	/**
+	 * Capabilities the AI user borrows only while an ability runs, as asked for with current_user_can().
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $name Ability name.
+	 * @return string[]
+	 */
+	private static function lent( $name ) {
+		$lent = array(
+			'activate-addon'  => array( 'activate_plugins' ),
+			'get-form-usage'  => array( 'read_post', 'read_page' ),
+			'get-form-health' => array( 'manage_everest_forms' ),
+		);
+
+		return isset( $lent[ $name ] ) ? $lent[ $name ] : array();
+	}
+
+	/**
+	 * Give the AI user the capabilities the running ability lends.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array   $allcaps Capabilities the user has.
+	 * @param array   $caps    Capabilities the check needs.
+	 * @param array   $args    The capability asked for, then its arguments.
+	 * @param WP_User $user    User being checked.
+	 * @return array
+	 */
+	public static function lend_caps( $allcaps, $caps, $args, $user ) {
+		if (
+			'' === self::$running
+			|| ! in_array( $args[0], self::lent( self::$running ), true )
+			|| ! in_array( EVF_AI_Connect::ROLE, (array) $user->roles, true )
+		) {
+			return $allcaps;
+		}
+
+		return array_merge( $allcaps, array_fill_keys( $caps, true ) );
+	}
+
+	/**
+	 * Whether the current user may do what a capability allows in an ability: they have it, or they are the AI user
+	 * and the ability lends it.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $capability Capability.
+	 * @param string $name       Ability name.
+	 * @return bool
+	 */
+	public static function may( $capability, $name ) {
+		if ( current_user_can( $capability ) ) {
+			return true;
+		}
+
+		return in_array( $capability, self::lent( $name ), true )
+			&& in_array( EVF_AI_Connect::ROLE, (array) wp_get_current_user()->roles, true );
 	}
 
 	/**
