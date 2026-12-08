@@ -1,13 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
 
 /**
- * AI Abilities: the settings that govern what AI apps may do, and the MCP
- * endpoint that enforces them.
+ * AI Abilities: the settings that govern what AI apps may do, and the abilities
+ * that enforce them.
  *
- * Every call goes through `/everest-forms/v1/mcp` as the logged-in admin, the
- * same route an AI app uses, so a failure here is what a connected app would
- * see. The settings are changed through the real Settings screen and read back
- * from the database, never assumed.
+ * AI apps reach the abilities through the MCP Adapter plugin, which runs them
+ * through the WordPress Abilities API. Every call here goes through that same
+ * API (`/wp-abilities/v1`) as the logged-in admin, so a failure here is what a
+ * connected app would see. The settings are changed through the real Settings
+ * screen and read back from the database, never assumed.
  *
  * Each test captures the three AI options first and puts them back after, and
  * every form a test creates is deleted for good before it ends. Pro areas a
@@ -16,13 +17,15 @@ import { test, expect, type Page } from '@playwright/test';
  */
 
 const SETTINGS = '/wp-admin/admin.php?page=evf-settings&tab=ai_integration';
-const MCP = '/?rest_route=/everest-forms/v1/mcp';
+const ABILITIES = '/?rest_route=/wp-abilities/v1/abilities';
 const SWITCH = '#everest_forms_enable_ai_abilities';
 const AREAS = '#everest_forms_ai_ability_areas';
 const CHANGES = '#everest_forms_ai_allow_changes';
+const READ_ONLY = ['list-forms', 'list-entries', 'get-form', 'list-notifications'];
 
 type AiSettings = { enabled: boolean; changes: boolean; areas: string[] };
 type ToolResult = { error?: string; data?: any };
+type Ability = { name: string; meta?: { annotations?: Record<string, boolean>; mcp?: { public?: boolean } } };
 
 async function readSettings(page: Page): Promise<AiSettings> {
   await page.goto(SETTINGS, { waitUntil: 'domcontentloaded' });
@@ -61,33 +64,20 @@ async function restNonce(page: Page): Promise<string> {
   return (await response.text()).trim();
 }
 
-async function rpc(page: Page, method: string, params: Record<string, unknown> = {}) {
-  const response = await page.request.post(MCP, {
-    headers: { 'X-WP-Nonce': await restNonce(page), 'Content-Type': 'application/json', Accept: 'application/json' },
-    data: { jsonrpc: '2.0', id: Date.now(), method, params },
-  });
-  return { status: response.status(), body: await response.json().catch(() => null) };
+async function abilities(page: Page): Promise<Ability[]> {
+  const response = await page.request.get(ABILITIES, { headers: { 'X-WP-Nonce': await restNonce(page) }, params: { per_page: 100 } });
+  const list = 200 === response.status() ? ((await response.json()) as Ability[]) : [];
+  return list.filter((ability) => ability.name.startsWith('everest-forms/'));
 }
 
 async function tool(page: Page, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
-  const { status, body } = await rpc(page, 'tools/call', { name, arguments: args });
-  if (200 !== status) {
-    return { error: `HTTP ${status} ${body?.code ?? ''} ${body?.message ?? ''}` };
-  }
-  if (body?.error) {
-    return { error: body.error.message };
-  }
-  const text = body?.result?.content?.[0]?.text ?? '';
-  let data: any;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    data = text;
-  }
-  if (body?.result?.isError) {
-    return { error: typeof data === 'object' && data?.message ? data.message : String(text) };
-  }
-  return { data };
+  const url = `${ABILITIES}/everest-forms/${name}/run`;
+  const headers = { 'X-WP-Nonce': await restNonce(page) };
+  const response = READ_ONLY.includes(name)
+    ? await page.request.get(url, { headers, params: Object.fromEntries(Object.entries(args).map(([key, value]) => [`input[${key}]`, String(value)])) })
+    : await page.request.post(url, { headers, data: { input: args } });
+  const body = await response.json().catch(() => null);
+  return 200 === response.status() ? { data: body } : { error: body?.message ?? `HTTP ${response.status()}` };
 }
 
 async function isPro(page: Page): Promise<boolean> {
@@ -117,26 +107,27 @@ test.afterEach(async ({ page }) => {
 /**
  * @area    rest-api
  * @tier    fresh
- * @source  #1686 AI Abilities settings and MCP endpoint
+ * @source  #1686 AI Abilities settings and the abilities AI apps reach
  * @why     The AI Abilities tab is the site owner's only control over what an
  *          AI app can see and change. If its options stop saving, or the
- *          endpoint stops reading them, an owner who switched something off
+ *          abilities stop reading them, an owner who switched something off
  *          is still exposed.
  */
-test('AI Abilities settings save and the MCP endpoint follows them @fresh @rest-api @settings', async ({ page }) => {
+test('AI Abilities settings save and the abilities follow them @fresh @rest-api @settings', async ({ page }) => {
   await writeSettings(page, { enabled: true, changes: true, areas: ['forms', 'entries', 'fields'] });
   const saved = await readSettings(page);
   expect(saved.enabled && saved.changes, 'Enable AI Abilities or Allow changes did not survive a save and reload.').toBe(true);
   expect(saved.areas, 'The Enabled Abilities choice did not survive a save and reload.').toEqual(['forms', 'entries', 'fields']);
 
-  const list = await rpc(page, 'tools/list');
-  const tools: Array<{ name: string; annotations?: Record<string, boolean> }> = list.body?.result?.tools ?? [];
-  const names = tools.map((t) => t.name);
+  const list = await abilities(page);
+  const names = list.map((ability) => ability.name.replace('everest-forms/', ''));
   for (const name of ['list-forms', 'get-form-health', 'restore-form', 'restore-entry', 'bulk-update-entry-status', 'list-notifications', 'update-form-notifications']) {
     expect(names, `The ${name} ability is no longer offered to AI apps.`).toContain(name);
   }
-  expect(tools.find((t) => 'list-forms' === t.name)?.annotations?.readOnlyHint, 'list-forms is no longer marked read-only, so AI apps will ask before every read.').toBe(true);
-  expect(tools.find((t) => 'delete-form' === t.name)?.annotations?.destructiveHint, 'delete-form is no longer marked destructive, so AI apps may run it without asking.').toBe(true);
+  const listForms = list.find((ability) => 'everest-forms/list-forms' === ability.name);
+  expect(listForms?.meta?.mcp?.public, 'list-forms is no longer public for the MCP Adapter, so AI apps cannot reach it.').toBe(true);
+  expect(listForms?.meta?.annotations?.readonly, 'list-forms is no longer marked read-only, so AI apps will ask before every read.').toBe(true);
+  expect(list.find((ability) => 'everest-forms/delete-form' === ability.name)?.meta?.annotations?.destructive, 'delete-form is no longer marked destructive, so AI apps may run it without asking.').toBe(true);
 
   if (!(await isPro(page))) {
     for (const name of ['analytics-summary', 'get-submission-trends', 'update-form-style', 'get-payment-settings']) {
@@ -155,8 +146,7 @@ test('AI Abilities settings save and the MCP endpoint follows them @fresh @rest-
   expect(read.error, 'Reads must keep working while changes are switched off.').toBeUndefined();
 
   await writeSettings(page, { enabled: false, changes: false, areas: ['forms'] });
-  const off = await rpc(page, 'tools/list');
-  expect(off.status, 'Enable AI Abilities is off, yet the MCP endpoint still answers.').toBe(403);
+  expect((await abilities(page)).length, 'Enable AI Abilities is off, yet AI apps can still find Everest Forms abilities.').toBe(0);
 });
 
 /**
@@ -215,22 +205,22 @@ test('a notification recipient outside the site needs confirmation @fresh @rest-
 /**
  * @area    rest-api
  * @tier    fresh
- * @source  #1686 Pro abilities shown locked in free
- * @why     Free sites see what Pro adds, locked, using the same upgrade prompt
- *          as the rest of the plugin. If the lock breaks, free users either
- *          see nothing or think a Pro ability works for them.
+ * @source  #1686 Pro areas named in View abilities on a free site
+ * @why     Free sites see what Pro adds, using the same upgrade prompt as the
+ *          rest of the plugin. If it breaks, free users either see nothing or
+ *          think a Pro ability works for them.
  */
-test('free shows Pro abilities locked with the upgrade prompt @fresh @rest-api @settings', async ({ page }) => {
+test('free names the Pro areas with the upgrade prompt @fresh @rest-api @settings', async ({ page }) => {
   await writeSettings(page, { enabled: true, changes: true, areas: ['forms', 'entries', 'fields'] });
   test.skip(await isPro(page), 'Pro is active, so nothing is locked.');
 
   await page.locator('#evf-ai-abilities-open').click();
-  const chip = page.locator('.evf-ai-chip.is-locked', { hasText: 'Form analytics' });
-  await expect(chip, 'Form analytics is not shown as a locked Pro ability on a free site.').toBeVisible();
-  await expect(chip.locator('.evf-ai-pro'), 'The locked ability has no PRO badge.').toBeVisible();
-  await chip.click();
+  const box = page.locator('.evf-ai-list__box', { hasText: 'With Everest Forms Pro' });
+  await expect(box, 'A free site no longer shows which areas Pro adds.').toBeVisible();
+  await expect(box, 'The Pro line no longer names Analytics.').toContainText('Analytics');
+  await box.locator('.evf-upgradable-feature').click();
   await expect(
-    page.locator('.jconfirm-title', { hasText: 'Form analytics is a PRO Feature' }),
-    'Clicking a locked ability does not open the upgrade prompt.',
+    page.locator('.jconfirm-title', { hasText: 'is a PRO Feature' }),
+    'See what they add does not open the upgrade prompt.',
   ).toBeVisible();
 });

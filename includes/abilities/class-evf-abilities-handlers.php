@@ -490,8 +490,6 @@ class EVF_Abilities_Handlers {
 				'addon'            => $name,
 				'requires_confirm' => true,
 				'message'          => sprintf( 'Activating the "%s" addon will change this site. Ask the user to confirm, then call activate-addon again with confirm:true to proceed. Do NOT activate without the user\'s explicit agreement.', $name ),
-				/* translators: %s: addon name */
-				'question'         => sprintf( __( 'Activate the "%s" addon on this site?', 'everest-forms' ), $name ),
 			);
 		}
 
@@ -2655,8 +2653,6 @@ class EVF_Abilities_Handlers {
 				'status'             => 'confirmation_required',
 				'requires_confirm'   => true,
 				'message'            => sprintf( 'Nothing changed. %s is outside %s, so the user must agree before submissions are emailed there. Ask the user, and only if they say yes call update-form-notifications again with confirm:true. Never confirm on their behalf.', implode( ', ', $outside ), self::site_domain() ),
-				/* translators: 1: email addresses, 2: form title, 3: site domain. */
-				'question'           => sprintf( __( 'Email submissions of the form "%2$s" to %1$s? These addresses are outside %3$s.', 'everest-forms' ), implode( ', ', $outside ), $title, self::site_domain() ),
 				'outside_recipients' => $outside,
 				'changes'            => $changes,
 			);

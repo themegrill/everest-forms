@@ -28,19 +28,9 @@ class EVF_AI_Connect {
 	const ADAPTER_FILE = 'mcp-adapter/mcp-adapter.php';
 
 	/**
-	 * MCP Adapter version installed from here.
+	 * WordPress.org slug of the MCP Adapter.
 	 */
-	const ADAPTER_VERSION = '0.7.2';
-
-	/**
-	 * Download address of that version. A fixed release, so what is installed is known.
-	 */
-	const ADAPTER_ZIP = 'https://github.com/WordPress/mcp-adapter/releases/download/v0.7.2/mcp-adapter.zip';
-
-	/**
-	 * SHA-256 of that download, checked before it is unpacked.
-	 */
-	const ADAPTER_SHA256 = 'baab734f26bd347a87947d141bb0728a8594ab7f17af03d2ae2e95e31d828b5b';
+	const ADAPTER_SLUG = 'mcp-adapter';
 
 	/**
 	 * REST route of the MCP Adapter default server.
@@ -90,7 +80,7 @@ class EVF_AI_Connect {
 	public static function limit_rest( $result, $server, $request ) {
 		$route = $request->get_route();
 
-		if ( null !== $result || '/everest-forms/v1/mcp' === $route || 0 === strpos( $route, '/mcp/' ) || ! self::is_ai_user( get_current_user_id() ) ) {
+		if ( null !== $result || 0 === strpos( $route, '/mcp/' ) || ! self::is_ai_user( get_current_user_id() ) ) {
 			return $result;
 		}
 
@@ -138,14 +128,14 @@ class EVF_AI_Connect {
 	}
 
 	/**
-	 * MCP address AI apps connect to: the MCP Adapter when it is active, otherwise the Everest Forms endpoint.
+	 * MCP address AI apps connect to: the default server of the MCP Adapter.
 	 *
 	 * @since 3.6.8
 	 *
 	 * @return string
 	 */
 	public static function endpoint() {
-		return rest_url( self::adapter_active() ? self::ADAPTER_ROUTE : EVF_Abilities::NAMESPACE_ID . '/v1/mcp' );
+		return rest_url( self::ADAPTER_ROUTE );
 	}
 
 	/**
@@ -682,6 +672,12 @@ JS;
 
 		return array(
 			array(
+				'label' => __( 'WordPress 6.9 or newer', 'everest-forms' ),
+				'ok'    => EVF_Abilities::has_abilities_api(),
+				/* translators: %s: WordPress version of this site. */
+				'fix'   => sprintf( __( 'This site runs WordPress %s. Update WordPress to use AI abilities.', 'everest-forms' ), get_bloginfo( 'version' ) ),
+			),
+			array(
 				'label' => __( 'AI abilities are switched on', 'everest-forms' ),
 				'ok'    => EVF_AI_Access::is_on(),
 				'fix'   => __( 'Switch on Enable AI Abilities and save.', 'everest-forms' ),
@@ -702,6 +698,12 @@ JS;
 				'fix'   => __( 'Your host or a security plugin has turned application passwords off. Turn them back on.', 'everest-forms' ),
 			),
 			array(
+				'label' => __( 'MCP Adapter plugin is active', 'everest-forms' ),
+				'ok'    => $adapter,
+				'fix'   => __( 'AI apps connect through MCP Adapter, the official WordPress plugin. Install and activate it.', 'everest-forms' ),
+				'do'    => $adapter ? '' : self::adapter_step(),
+			),
+			array(
 				'label' => __( 'A user for the AI exists, with a password', 'everest-forms' ),
 				'ok'    => $has_pass,
 				'fix'   => __( 'Generate a password in the Connect MCP tab.', 'everest-forms' ),
@@ -712,13 +714,6 @@ JS;
 				'ok'       => $logging,
 				'fix'      => __( 'The AI works without it, but nothing is recorded. Turn on Enable Log to keep a record of what AI apps read, change and delete.', 'everest-forms' ),
 				'do'       => $logging ? '' : 'log',
-				'optional' => true,
-			),
-			array(
-				'label'    => __( 'MCP Adapter plugin (optional)', 'everest-forms' ),
-				'ok'       => $adapter,
-				'fix'      => __( 'AI apps connect through the Everest Forms endpoint without it. Add it for one connection to every plugin that supports WordPress abilities.', 'everest-forms' ),
-				'do'       => $adapter ? '' : self::adapter_step(),
 				'optional' => true,
 			),
 		);
@@ -815,7 +810,47 @@ JS;
 	}
 
 	/**
-	 * Install the pinned MCP Adapter when it is missing, then activate it.
+	 * What the site needs before an AI app can connect, while the MCP Adapter is not active.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return string
+	 */
+	private static function adapter_need() {
+		if ( ! EVF_Abilities::has_abilities_api() ) {
+			return __( 'AI apps connect through MCP Adapter, the official WordPress plugin, which needs WordPress 6.9 or newer. Update WordPress first.', 'everest-forms' );
+		}
+
+		if ( '' === self::adapter_step() ) {
+			return __( 'AI apps connect through MCP Adapter, the official WordPress plugin. Ask someone who can manage plugins to install and activate it.', 'everest-forms' );
+		}
+
+		return __( 'AI apps connect through MCP Adapter, the official WordPress plugin. Install and activate it, then generate a password here.', 'everest-forms' );
+	}
+
+	/**
+	 * The button that installs or activates the MCP Adapter from the Connect MCP pane, when it can be done here.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return string Escaped markup, empty when there is nothing to press.
+	 */
+	private static function adapter_button() {
+		$step   = self::adapter_step();
+		$labels = array(
+			'install'  => __( 'Install and activate MCP Adapter', 'everest-forms' ),
+			'activate' => __( 'Activate MCP Adapter', 'everest-forms' ),
+		);
+
+		if ( ! isset( $labels[ $step ] ) ) {
+			return '';
+		}
+
+		return '<button type="button" class="everest-forms-btn everest-forms-btn-primary evf-ai-fix" data-do="' . esc_attr( $step ) . '">' . esc_html( $labels[ $step ] ) . '</button>';
+	}
+
+	/**
+	 * Install the MCP Adapter from WordPress.org when it is missing, then activate it.
 	 *
 	 * @since 3.6.8
 	 *
@@ -826,18 +861,28 @@ JS;
 
 		if ( 'install' === $step ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 			require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
 			if ( 'direct' !== get_filesystem_method() ) {
 				return new WP_Error( 'evf_ai_adapter_filesystem', __( 'This site cannot install plugins by itself. Install the MCP Adapter plugin from the Plugins screen.', 'everest-forms' ) );
 			}
 
+			$info = plugins_api(
+				'plugin_information',
+				array(
+					'slug'   => self::ADAPTER_SLUG,
+					'fields' => array( 'sections' => false ),
+				)
+			);
+
+			if ( is_wp_error( $info ) ) {
+				return $info;
+			}
+
 			$skin     = new WP_Ajax_Upgrader_Skin();
 			$upgrader = new Plugin_Upgrader( $skin );
-
-			add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_adapter_download' ), 10, 2 );
-			$result = $upgrader->install( self::ADAPTER_ZIP );
-			remove_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_adapter_download' ), 10 );
+			$result   = $upgrader->install( $info->download_link );
 
 			if ( is_wp_error( $result ) ) {
 				return $result;
@@ -859,35 +904,6 @@ JS;
 		$activated = activate_plugin( self::ADAPTER_FILE );
 
 		return is_wp_error( $activated ) ? $activated : true;
-	}
-
-	/**
-	 * Download the pinned MCP Adapter and check its SHA-256 before WordPress unpacks it.
-	 *
-	 * @since 3.6.8
-	 *
-	 * @param bool|string|WP_Error $reply   False to let the upgrader download.
-	 * @param string               $package Package address.
-	 * @return bool|string|WP_Error
-	 */
-	public static function verify_adapter_download( $reply, $package ) {
-		if ( self::ADAPTER_ZIP !== $package ) {
-			return $reply;
-		}
-
-		$file = download_url( $package );
-
-		if ( is_wp_error( $file ) ) {
-			return $file;
-		}
-
-		if ( ! hash_equals( self::ADAPTER_SHA256, (string) hash_file( 'sha256', $file ) ) ) {
-			wp_delete_file( $file );
-
-			return new WP_Error( 'evf_ai_adapter_checksum', __( 'The MCP Adapter download did not match the expected file, so it was not installed. Install the plugin from the Plugins screen.', 'everest-forms' ) );
-		}
-
-		return $file;
 	}
 
 	/**
@@ -1048,11 +1064,7 @@ JS;
 				'confirmActivate' => __( 'Activate the MCP Adapter plugin?', 'everest-forms' ),
 				'confirmLog'      => __( 'Turn on Enable Log? Everest Forms then writes its logs, including what AI apps read, change and delete.', 'everest-forms' ),
 				'logOn'           => __( 'Logging is on.', 'everest-forms' ),
-				'confirmInstall'  => sprintf(
-					/* translators: %s: version of the MCP Adapter plugin. */
-					__( 'Install the MCP Adapter plugin, version %s, and activate it? It is made by the WordPress project and is downloaded from github.com/WordPress/mcp-adapter to your site.', 'everest-forms' ),
-					self::ADAPTER_VERSION
-				),
+				'confirmInstall'  => __( 'Install the MCP Adapter plugin from WordPress.org and activate it? It is the official plugin from the WordPress project that connects AI apps to your site.', 'everest-forms' ),
 			),
 		);
 	}
@@ -1095,10 +1107,18 @@ JS;
 					</div>
 				</div>
 
-				<div class="evf-ai-box__actions">
-					<button type="button" class="everest-forms-btn everest-forms-btn-primary" id="evf-ai-create"><?php esc_html_e( 'Generate', 'everest-forms' ); ?></button>
-					<button type="button" class="evf-ai-link" id="evf-ai-manual-toggle" aria-controls="evf-ai-out"><?php esc_html_e( 'Prefer manual setup?', 'everest-forms' ); ?></button>
-				</div>
+				<?php if ( self::adapter_active() ) : ?>
+					<div class="evf-ai-box__actions">
+						<button type="button" class="everest-forms-btn everest-forms-btn-primary" id="evf-ai-create"><?php esc_html_e( 'Generate', 'everest-forms' ); ?></button>
+						<button type="button" class="evf-ai-link" id="evf-ai-manual-toggle" aria-controls="evf-ai-out"><?php esc_html_e( 'Prefer manual setup?', 'everest-forms' ); ?></button>
+					</div>
+				<?php else : ?>
+					<div class="evf-ai-need" id="evf-ai-need" tabindex="-1">
+						<p><?php echo esc_html( self::adapter_need() ); ?></p>
+						<?php echo self::adapter_button(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in adapter_button(). ?>
+						<em></em>
+					</div>
+				<?php endif; ?>
 
 				<div class="evf-ai-out" id="evf-ai-out" hidden>
 					<div class="evf-ai-out__head">
@@ -1172,6 +1192,10 @@ JS;
 
 		if ( ! EVF_AI_Access::is_on() ) {
 			wp_send_json_error( array( 'message' => __( 'Switch on Enable AI Abilities and save first.', 'everest-forms' ) ), 400 );
+		}
+
+		if ( ! self::adapter_active() ) {
+			wp_send_json_error( array( 'message' => __( 'Install and activate the MCP Adapter plugin first.', 'everest-forms' ) ), 400 );
 		}
 
 		$app    = isset( $_POST['app'] ) ? sanitize_text_field( wp_unslash( $_POST['app'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in self::guard().

@@ -2,9 +2,8 @@
 /**
  * WordPress Abilities API integration for Everest Forms.
  *
- * Registers a starter set of abilities (forms, entries, analytics) against
- * the WordPress Abilities API when available, and exposes them through a
- * minimal MCP-over-HTTP endpoint so external MCP clients can call them.
+ * Registers the Everest Forms abilities with the WordPress Abilities API. AI apps reach them through the MCP
+ * Adapter plugin.
  *
  * @package EverestForms\Abilities
  */
@@ -78,24 +77,8 @@ class EVF_Abilities {
 	 * Init hooks.
 	 */
 	public static function init() {
-		// Always populate our internal registry — MCP reads from it directly,
-		// which keeps tools/list deterministic regardless of the Abilities API
-		// lifecycle. Registered on `init` (not `plugins_loaded`) because the
-		// ability definitions contain translated labels/descriptions, and
-		// requesting translations before `init` triggers the WordPress 6.7+
-		// "translation loading was triggered too early" notice. Consumers run
-		// later (`wp_abilities_api_init`, `rest_api_init`), so `init` is early
-		// enough.
-		add_action( 'init', array( __CLASS__, 'self_register' ), 20 );
-
-		// Additionally mirror into the WP Abilities API when present, so other
-		// Abilities-aware consumers (e.g. the official REST controller + MCP
-		// adapters) see them. Categories MUST be registered on their own
-		// earlier hook; abilities reference the category on wp_abilities_api_init.
 		add_action( 'wp_abilities_api_categories_init', array( __CLASS__, 'register_category' ) );
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
-
-		add_action( 'rest_api_init', array( __CLASS__, 'register_mcp_route' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'maybe_show_missing_api_notice' ) );
 	}
 
@@ -109,8 +92,7 @@ class EVF_Abilities {
 	}
 
 	/**
-	 * Show an admin notice if the Abilities API isn't installed yet, so
-	 * site owners know how to light up full integration.
+	 * On Everest Forms screens, tell site managers that AI abilities need WordPress 6.9 or newer.
 	 */
 	public static function maybe_show_missing_api_notice() {
 		if ( self::has_abilities_api() ) {
@@ -124,7 +106,7 @@ class EVF_Abilities {
 		if ( ! $screen || false === strpos( (string) $screen->id, 'everest-forms' ) ) {
 			return;
 		}
-		echo '<div class="notice notice-info"><p><strong>Everest Forms</strong>: WordPress Abilities API not detected. The plugin\'s MCP endpoint still works at <code>/wp-json/everest-forms/v1/mcp</code>, but to expose abilities to other Abilities-aware plugins, install the <a href="https://github.com/WordPress/abilities-api" target="_blank" rel="noopener">WordPress Abilities API</a>.</p></div>';
+		echo '<div class="notice notice-info"><p><strong>Everest Forms</strong>: ' . esc_html__( 'AI abilities need WordPress 6.9 or newer. Update WordPress to let AI apps such as Claude work with your forms.', 'everest-forms' ) . '</p></div>';
 	}
 
 	/**
@@ -185,13 +167,6 @@ class EVF_Abilities {
 	}
 
 	/**
-	 * Register abilities into our internal registry. Always runs.
-	 */
-	public static function self_register() {
-		EVF_Abilities_Registry::instance()->bulk_register( EVF_AI_Access::filter_definitions( self::ability_definitions() ) );
-	}
-
-	/**
 	 * Ability definitions.
 	 *
 	 * @return array
@@ -225,7 +200,7 @@ class EVF_Abilities {
 				'name' => 'get-form',
 				'args' => array(
 					'label'               => __( 'Get form', 'everest-forms' ),
-					'description'         => __( 'Get a single form including its fields and settings. Values that look like secrets, such as passwords, tokens, keys and webhook addresses, show as "(hidden)".', 'everest-forms' ),
+					'description'         => __( 'Get a single form including its fields and settings. Forms are found by numeric id only, never by name: call list-forms first to find the id. Values that look like secrets, such as passwords, tokens, keys and webhook addresses, show as "(hidden)".', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'form_id' ),
@@ -242,7 +217,7 @@ class EVF_Abilities {
 				'name' => 'create-form',
 				'args' => array(
 					'label'               => __( 'Create form', 'everest-forms' ),
-					'description'         => __( 'Create a new Everest Forms form. By default the new form is created **inactive** (the Active toggle is off and post_status is `inactive`) so it does not start collecting submissions until you explicitly publish it — pass `status: "publish"` to make it live on creation. Accepts a flat `fields` array (one field per row), or a richer `layout` array of rows for multi-column layouts. Each layout row may carry `part: N` to assign it to a multi-step page; pass `multi_part: { parts: [{name:"..."}] }` to enable the Multi-Part Forms addon and label the steps. Pass `conversational: { enabled: true, slug, title, description }` to render the form one-question-at-a-time via the Conversational Forms addon (mutually exclusive with multi_part). Fields support `choices` (select/radio/checkbox/country), `default_value`, `description`, `placeholder`, `required`, `sublabels`, plus any type-specific keys. Unknown field types AND missing required addons (Multi-Part, Conversational Forms, Coupons, etc.) return a structured error naming what to activate. Pass `dry_run: true` to validate without persisting.', 'everest-forms' ),
+					'description'         => __( 'Create a new Everest Forms form. By default the new form is created **inactive** (the Active toggle is off and post_status is `inactive`) so it does not start collecting submissions until you explicitly publish it — pass `status: "publish"` to make it live on creation. Accepts a flat `fields` array (one field per row), or a richer `layout` array of rows for multi-column layouts. Each layout row may carry `part: N` to assign it to a multi-step page; pass `multi_part: { parts: [{name:"..."}] }` to enable the Multi-Part Forms addon and label the steps. Pass `conversational: { enabled: true, slug, title, description }` to render the form one-question-at-a-time via the Conversational Forms addon (mutually exclusive with multi_part). Fields support `choices` (select/radio/checkbox/country), `default_value`, `description`, `placeholder`, `required`, `sublabels`, plus any type-specific keys. Unknown field types AND missing required addons (Multi-Part, Conversational Forms, Coupons, etc.) return a structured error naming what to activate. Pass `dry_run: true` to validate without persisting. Use these exact field types: "text", "textarea", "email", "url", "number", "phone", "first-name" and "last-name" (there is no "name" type), "select" (not "dropdown"), "radio", "checkbox", "country", "date-time", "address", "file-upload", "image-upload", "hidden", "html", "divider", "title", "signature", "wysiwyg"; call list-field-types when unsure. `choices` items are strings or {label, value?, default?}. Side-by-side fields share a layout row with grid 1 to 3. When an addon is needed: action "activate" means it is installed but off, so ask the user before calling activate-addon; action "install_or_upgrade" means it is not installed, so tell the user and leave that part out if they decline. Save and Continue links last "week", "two_weeks" or "month". After creating, share the returned edit_url.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'title' ),
@@ -429,7 +404,7 @@ class EVF_Abilities {
 				'name' => 'activate-addon',
 				'args' => array(
 					'label'               => __( 'Activate an Everest Forms addon', 'everest-forms' ),
-					'description'         => __( 'Activate an installed Everest Forms addon plugin by its plugin file (e.g. "everest-forms-survey-polls-quiz/everest-forms-survey-polls-quiz.php"). If your app can ask the user directly (MCP elicitation), the site asks them and this one call returns the outcome: activated, declined or no_answer. Otherwise it is TWO-STEP: calling without confirm:true returns status:"confirmation_required" and does NOT activate — you must ask the user to confirm, then call again with confirm:true. Activating plugins changes site state, so never confirm on the user\'s behalf. If the plugin is not installed, the response indicates the user must install/upgrade it from their Everest Forms account.', 'everest-forms' ),
+					'description'         => __( 'Activate an installed Everest Forms addon plugin by its plugin file (e.g. "everest-forms-survey-polls-quiz/everest-forms-survey-polls-quiz.php"). It is TWO-STEP: calling without confirm:true returns status:"confirmation_required" and does NOT activate — you must ask the user to confirm, then call again with confirm:true. Activating plugins changes site state, so never confirm on the user\'s behalf. If the plugin is not installed, the response indicates the user must install/upgrade it from their Everest Forms account.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'plugin' ),
@@ -635,7 +610,7 @@ class EVF_Abilities {
 				'name' => 'create-entry',
 				'args' => array(
 					'label'               => __( 'Create entry', 'everest-forms' ),
-					'description'         => __( 'Create a new entry for a form. Pass fields as an object keyed by field id, meta key or field label. Pass dry_run: true to see what would change without changing anything.', 'everest-forms' ),
+					'description'         => __( 'Create a new entry for a form. Pass fields as an object keyed by field id, meta key or field label. Email notifications and integrations run as for a real submission; pass fire_hooks: false to skip them, for example for test or imported entries. Pass dry_run: true to see what would change without changing anything.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'form_id', 'fields' ),
@@ -905,7 +880,7 @@ class EVF_Abilities {
 				'name' => 'update-form-notifications',
 				'args' => array(
 					'label'               => __( 'Update a notification', 'everest-forms' ),
-					'description'         => __( 'Turn one email notification of a form on or off, or change its subject, message or recipients (to). Get connection_id from list-notifications. Recipients are email addresses, {admin_email}, or {field_id="..."} of an Email field on the form, at most 10. If a new recipient is outside the site\'s domain, the site asks the user directly when your app supports it; otherwise the call returns confirmation_required and changes nothing until the user agrees and you call again with confirm: true. Never confirm on the user\'s behalf. Pass dry_run: true to preview the change.', 'everest-forms' ),
+					'description'         => __( 'Turn one email notification of a form on or off, or change its subject, message or recipients (to). Get connection_id from list-notifications. Recipients are email addresses, {admin_email}, or {field_id="..."} of an Email field on the form, at most 10. If a new recipient is outside the site\'s domain, the call returns confirmation_required and changes nothing until the user agrees and you call again with confirm: true. Never confirm on the user\'s behalf. Pass dry_run: true to preview the change.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'form_id' ),
@@ -1099,22 +1074,5 @@ class EVF_Abilities {
 		 * @param array $definitions List of array( 'name' => string, 'args' => array ) as passed to wp_register_ability().
 		 */
 		return apply_filters( 'everest_forms_ability_definitions', $definitions );
-	}
-
-	/**
-	 * Register the in-plugin MCP HTTP endpoint.
-	 */
-	public static function register_mcp_route() {
-		add_filter( 'rest_pre_serve_request', array( 'EVF_MCP_Server', 'serve_empty' ), 10, 3 );
-
-		register_rest_route(
-			'everest-forms/v1',
-			'/mcp',
-			array(
-				'methods'             => array( 'POST', 'GET', 'DELETE' ),
-				'callback'            => array( 'EVF_MCP_Server', 'handle_request' ),
-				'permission_callback' => array( 'EVF_MCP_Server', 'permission_check' ),
-			)
-		);
 	}
 }
