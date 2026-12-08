@@ -740,7 +740,8 @@ class EVF_Form_Builder {
 	}
 
 	/**
-	 * What the AI app should do to get an installed add-on activated, by whether this account can activate plugins.
+	 * What the AI app should do to get an installed add-on activated, by whether this account can activate plugins
+	 * and the AI Abilities settings let it.
 	 *
 	 * @since 3.6.8
 	 *
@@ -748,9 +749,15 @@ class EVF_Form_Builder {
 	 * @return string
 	 */
 	protected static function activate_step( $plugin ) {
-		return EVF_AI_Access::may( 'activate_plugins', 'activate-addon' )
-			? sprintf( 'Ask the user to confirm, then call the "activate-addon" ability with plugin="%s".', $plugin )
-			: 'This account cannot activate plugins, so ask the user to have a site admin activate it under Everest Forms, Addons.';
+		if ( ! EVF_AI_Access::may( 'activate_plugins', 'activate-addon' ) ) {
+			return 'This account cannot activate plugins, so ask the user to have a site admin activate it under Everest Forms, Addons.';
+		}
+
+		if ( EVF_AI_Access::blocked( 'activate-addon' ) ) {
+			return 'The AI Abilities settings do not let AI apps switch add-ons on, so ask the user to activate it under Everest Forms, Addons, or to turn on Add-ons and Allow changes under Everest Forms, Settings, AI Abilities.';
+		}
+
+		return sprintf( 'Ask the user to confirm, then call the "activate-addon" ability with plugin="%s".', $plugin );
 	}
 
 	/**

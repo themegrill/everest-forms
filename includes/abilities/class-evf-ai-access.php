@@ -91,8 +91,8 @@ class EVF_AI_Access {
 			'bulk-delete-entries'       => array( 'entries', 'write' ),
 			'list-field-types'          => array( 'fields', 'read' ),
 			'describe-field-type'       => array( 'fields', 'read' ),
-			'list-addons'               => array( 'fields', 'read' ),
-			'activate-addon'            => array( 'fields', 'write' ),
+			'list-addons'               => array( 'addons', 'read' ),
+			'activate-addon'            => array( 'addons', 'write' ),
 			'list-notifications'        => array( 'notifications', 'read' ),
 			'update-form-notifications' => array( 'notifications', 'write' ),
 		);
@@ -245,9 +245,13 @@ class EVF_AI_Access {
 				'note'        => __( 'Can delete entries. They go to the trash first, and are deleted for good only when you ask.', 'everest-forms' ),
 			),
 			'fields'        => array(
-				'label'       => __( 'Field types and add-ons', 'everest-forms' ),
-				'description' => __( 'Learn which fields can go in a form, and switch on installed add-ons that bring more.', 'everest-forms' ),
-				'read_only'   => __( 'Learn which fields can go in a form, and which add-ons are installed.', 'everest-forms' ),
+				'label'       => __( 'Field types', 'everest-forms' ),
+				'description' => __( 'Learn which fields can go in a form, what each one needs, and which add-on brings it.', 'everest-forms' ),
+			),
+			'addons'        => array(
+				'label'       => __( 'Add-ons', 'everest-forms' ),
+				'description' => __( 'See which Everest Forms add-ons are installed, and switch on the ones a form needs.', 'everest-forms' ),
+				'read_only'   => __( 'See which Everest Forms add-ons are installed and which are on.', 'everest-forms' ),
 				'note'        => __( 'Can switch on installed Everest Forms add-ons, never other plugins, and asks for your yes first.', 'everest-forms' ),
 			),
 			'notifications' => array(
