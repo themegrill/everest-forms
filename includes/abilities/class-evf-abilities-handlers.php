@@ -1752,7 +1752,7 @@ class EVF_Abilities_Handlers {
 		 */
 		return (array) apply_filters(
 			'everest_forms_ai_protected_settings',
-			array( 'email', 'redirect_to', 'external_url', 'custom_page', 'enable_redirect_in_new_tab', 'enable_redirect_query_string', 'query_string', 'submission_redirection', 'enable_webhook', 'webhook', 'slack', 'telegram', 'sms_notifications', 'evf-custom-js', 'evf-enable-custom-js', 'enable_user_registration', 'user_registration_role', 'dropbox_enabled', 'dropbox_destination_path', 'google_drive_enabled', 'google_drive_destination_path', 'enable_send_pdf_dropbox', 'enable_send_pdf_google_drive' )
+			array( 'email', 'redirect_to', 'external_url', 'custom_page', 'enable_redirect_in_new_tab', 'enable_redirect_query_string', 'query_string', 'submission_redirection', 'enable_webhook', 'webhook', 'webhooks', 'slack', 'telegram', 'sms_notifications', 'evf-custom-js', 'evf-enable-custom-js', 'enable_user_registration', 'user_registration_role', 'dropbox_enabled', 'dropbox_destination_path', 'google_drive_enabled', 'google_drive_destination_path', 'enable_send_pdf_dropbox', 'enable_send_pdf_google_drive' )
 		);
 	}
 
@@ -1773,12 +1773,34 @@ class EVF_Abilities_Handlers {
 			unset( $descriptor['settings'][ $key ] );
 		}
 
-		if ( isset( $descriptor['settings']['form_restriction']['password_form_password'] ) ) {
-			unset( $descriptor['settings']['form_restriction']['password_form_password'] );
-			$ignored[] = 'form_restriction.password_form_password';
+		return array_merge( $ignored, self::drop_endpoints_and_secrets( $descriptor['settings'] ) );
+	}
+
+	/**
+	 * Drop settings, at any depth, whose key names where submissions are sent or a secret: a webhook, an API key,
+	 * a token, a secret or a password. This covers add-ons the protected list does not name.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array  $settings Settings, changed in place.
+	 * @param string $path     Where they are, for the report.
+	 * @return string[] Dotted paths of the settings left out.
+	 */
+	private static function drop_endpoints_and_secrets( array &$settings, $path = '' ) {
+		$dropped = array();
+
+		foreach ( array_keys( $settings ) as $key ) {
+			$where = '' === $path ? (string) $key : $path . '.' . $key;
+
+			if ( preg_match( '/(webhooks?|webhook_url|api_?key|token|secret|password)$/i', (string) $key ) ) {
+				unset( $settings[ $key ] );
+				$dropped[] = $where;
+			} elseif ( is_array( $settings[ $key ] ) ) {
+				$dropped = array_merge( $dropped, self::drop_endpoints_and_secrets( $settings[ $key ], $where ) );
+			}
 		}
 
-		return $ignored;
+		return $dropped;
 	}
 
 	/**
@@ -1794,7 +1816,7 @@ class EVF_Abilities_Handlers {
 
 		return array(
 			'ignored_settings' => $ignored,
-			'ignored_reason'   => 'For safety, AI apps cannot change notification recipients, redirects, webhooks, custom code or registration roles. Ask the site owner to change these on the form\'s settings screen.',
+			'ignored_reason'   => 'For safety, AI apps cannot change notification recipients, redirects, webhooks, API keys, passwords, custom code or registration roles. Ask the site owner to change these on the form\'s settings screen.',
 		);
 	}
 
