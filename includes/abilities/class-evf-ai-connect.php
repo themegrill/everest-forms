@@ -38,6 +38,16 @@ class EVF_AI_Connect {
 	const ADAPTER_ROUTE = 'mcp/mcp-adapter-default-server';
 
 	/**
+	 * MCP address Everest Forms served itself before the MCP Adapter, from 3.5.0.
+	 */
+	const OLD_ROUTE = 'everest-forms/v1/mcp';
+
+	/**
+	 * Option set on sites updated from a version with that address, until they see the MCP Adapter is needed.
+	 */
+	const MOVED_OPTION = 'everest_forms_ai_moved_notice';
+
+	/**
 	 * Hook the Connect MCP pane and its requests.
 	 */
 	public static function init() {
@@ -48,6 +58,10 @@ class EVF_AI_Connect {
 		add_action( 'wp_ajax_evf_ai_connect_revoke', array( __CLASS__, 'ajax_revoke' ) );
 		add_action( 'wp_ajax_evf_ai_connect_adapter', array( __CLASS__, 'ajax_adapter' ) );
 		add_action( 'wp_ajax_evf_ai_connect_log', array( __CLASS__, 'ajax_log' ) );
+		add_action( 'rest_api_init', array( __CLASS__, 'register_old_route' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'moved_notice' ) );
+		add_action( 'admin_post_evf_ai_install_adapter', array( __CLASS__, 'install_from_notice' ) );
+		add_action( 'everest_forms_hide_ai_moved_notice', array( __CLASS__, 'forget_moved' ) );
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'limit_rest' ), 10, 3 );
 		add_filter( 'wp_authenticate_application_password_errors', array( __CLASS__, 'rest_only' ), 10, 2 );
 		add_action( 'add_option_' . EVF_AI_Access::ENABLED_OPTION, array( __CLASS__, 'revoke_when_off' ), 10, 2 );
@@ -80,7 +94,7 @@ class EVF_AI_Connect {
 	public static function limit_rest( $result, $server, $request ) {
 		$route = $request->get_route();
 
-		if ( null !== $result || 0 === strpos( $route, '/mcp/' ) || ! self::is_ai_user( get_current_user_id() ) ) {
+		if ( null !== $result || 0 === strpos( $route, '/mcp/' ) || '/' . self::OLD_ROUTE === $route || ! self::is_ai_user( get_current_user_id() ) ) {
 			return $result;
 		}
 
@@ -925,6 +939,143 @@ JS;
 		$activated = activate_plugin( self::ADAPTER_FILE );
 
 		return is_wp_error( $activated ) ? $activated : true;
+	}
+
+	/**
+	 * Keep the MCP address Everest Forms served before 3.6.8, so AI apps set up with it keep working.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function register_old_route() {
+		register_rest_route(
+			'everest-forms/v1',
+			'/mcp',
+			array(
+				'methods'             => array( 'GET', 'POST', 'DELETE' ),
+				'callback'            => array( __CLASS__, 'forward_old_route' ),
+				'permission_callback' => 'is_user_logged_in',
+			)
+		);
+	}
+
+	/**
+	 * Hand a request sent to the old MCP address to the MCP Adapter, or say what the site needs when it is missing.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public static function forward_old_route( $request ) {
+		if ( ! self::adapter_active() ) {
+			$message = json_decode( $request->get_body(), true );
+
+			return new WP_REST_Response(
+				array(
+					'jsonrpc' => '2.0',
+					'id'      => is_array( $message ) && isset( $message['id'] ) ? $message['id'] : null,
+					'error'   => array(
+						'code'    => -32000,
+						'message' => __( 'Everest Forms now connects AI apps through the MCP Adapter plugin. Ask the site owner to install it under Everest Forms, Settings, AI Abilities, Connect MCP. This connection then works again as it is.', 'everest-forms' ),
+					),
+				)
+			);
+		}
+
+		$forward = new WP_REST_Request( $request->get_method(), '/' . self::ADAPTER_ROUTE );
+		$forward->set_headers( $request->get_headers() );
+		$forward->set_query_params( $request->get_query_params() );
+		$forward->set_body( $request->get_body() );
+
+		return rest_do_request( $forward );
+	}
+
+	/**
+	 * Tell owners of sites updated from a version with the old MCP address that AI apps now need the MCP Adapter.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function moved_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$screen = get_current_screen();
+
+		if ( ! $screen || ! ( in_array( $screen->id, evf_get_screen_ids(), true ) || in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) ) {
+			return;
+		}
+
+		$result = isset( $_GET['evf_ai_adapter'] ) ? sanitize_key( wp_unslash( $_GET['evf_ai_adapter'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which message to show.
+
+		if ( self::adapter_active() ) {
+			delete_option( self::MOVED_OPTION );
+
+			if ( 'done' === $result ) {
+				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'MCP Adapter is active. AI apps you connected to Everest Forms before work again.', 'everest-forms' ) . '</p></div>';
+			}
+
+			return;
+		}
+
+		if ( 'yes' !== get_option( self::MOVED_OPTION ) ) {
+			return;
+		}
+
+		$step    = self::adapter_step();
+		$labels  = array(
+			'install'  => __( 'Install and activate MCP Adapter', 'everest-forms' ),
+			'activate' => __( 'Activate MCP Adapter', 'everest-forms' ),
+		);
+		$dismiss = wp_nonce_url( add_query_arg( 'evf-hide-notice', 'ai_moved' ), 'everest_forms_hide_notices_nonce', '_evf_notice_nonce' );
+		?>
+		<div class="notice notice-warning">
+			<p>
+				<strong><?php esc_html_e( 'Everest Forms:', 'everest-forms' ); ?></strong>
+				<?php esc_html_e( 'AI apps such as Claude now connect through MCP Adapter, the official WordPress plugin. Install it to keep the AI apps you connected before working. Nothing else needs to change.', 'everest-forms' ); ?>
+			</p>
+			<?php if ( 'failed' === $result ) : ?>
+				<p><?php esc_html_e( 'MCP Adapter could not be installed from here. Install it from the Plugins screen, or try again under Everest Forms, Settings, AI Abilities.', 'everest-forms' ); ?></p>
+			<?php endif; ?>
+			<p>
+				<?php if ( isset( $labels[ $step ] ) ) : ?>
+					<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=evf_ai_install_adapter' ), 'evf_ai_install_adapter' ) ); ?>"><?php echo esc_html( $labels[ $step ] ); ?></a>
+				<?php else : ?>
+					<?php echo esc_html( self::adapter_need() ); ?>
+				<?php endif; ?>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=evf-settings&tab=' . EVF_AI_Access::TAB ) ); ?>"><?php esc_html_e( 'AI Abilities settings', 'everest-forms' ); ?></a>
+				<a href="<?php echo esc_url( $dismiss ); ?>"><?php esc_html_e( 'Dismiss', 'everest-forms' ); ?></a>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Install and activate the MCP Adapter from the update notice, then go back to the screen it was on.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function install_from_notice() {
+		check_admin_referer( 'evf_ai_install_adapter' );
+
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			wp_die( esc_html__( 'You cannot install or activate plugins on this site.', 'everest-forms' ) );
+		}
+
+		$result = self::install_adapter();
+		$back   = wp_get_referer() ? wp_get_referer() : admin_url();
+
+		wp_safe_redirect( add_query_arg( 'evf_ai_adapter', is_wp_error( $result ) ? 'failed' : 'done', remove_query_arg( 'evf_ai_adapter', $back ) ) );
+		exit;
+	}
+
+	/**
+	 * Stop showing the update notice once it is dismissed.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function forget_moved() {
+		delete_option( self::MOVED_OPTION );
 	}
 
 	/**
