@@ -1157,6 +1157,50 @@ class EVF_Abilities_Handlers {
 			);
 		}
 
+		if ( array() === $values && ! empty( $entry->meta ) ) {
+			return self::meta_values( $entry, $meta );
+		}
+
+		return $values;
+	}
+
+	/**
+	 * Answers of an entry saved without its fields JSON, such as very old entries or ones made by AI apps before
+	 * 3.6.8, read from its meta by the field's meta key or its lowercased id.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param object $entry Entry with its meta.
+	 * @param array  $meta  Meta-key map to hide the same answers in.
+	 * @return array field_id, label, type and value of each answer.
+	 */
+	private static function meta_values( $entry, &$meta ) {
+		$data   = self::form_data( (int) $entry->form_id );
+		$values = array();
+
+		foreach ( isset( $data['form_fields'] ) && is_array( $data['form_fields'] ) ? $data['form_fields'] : array() as $field_id => $field ) {
+			foreach ( array( isset( $field['meta-key'] ) ? (string) $field['meta-key'] : '', strtolower( (string) $field_id ) ) as $key ) {
+				if ( '' === $key || ! isset( $entry->meta[ $key ] ) ) {
+					continue;
+				}
+
+				$type   = isset( $field['type'] ) ? (string) $field['type'] : '';
+				$hidden = in_array( $type, self::hidden_field_types(), true );
+
+				if ( $hidden && isset( $meta[ $key ] ) ) {
+					$meta[ $key ] = '(hidden)';
+				}
+
+				$values[] = array(
+					'field_id' => (string) $field_id,
+					'label'    => isset( $field['label'] ) ? (string) $field['label'] : '',
+					'type'     => $type,
+					'value'    => $hidden ? '(hidden)' : $entry->meta[ $key ],
+				);
+				break;
+			}
+		}
+
 		return $values;
 	}
 
