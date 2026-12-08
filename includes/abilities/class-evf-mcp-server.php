@@ -256,6 +256,10 @@ class EVF_MCP_Server {
 			$bare  = self::tool_name_from_id( $id );
 			$hints = EVF_Abilities::annotations( $bare );
 
+			if ( 'activate-addon' === $bare && true !== EVF_Abilities_Handlers::can_activate_plugins() ) {
+				continue;
+			}
+
 			// MCP "annotations" hint to the client (Claude Desktop, etc.) how
 			// a tool behaves so the UI can render an appropriate confirmation
 			// prompt before invoking it. Without these, Claude Desktop treats
@@ -340,6 +344,7 @@ class EVF_MCP_Server {
 			'## Addon-required errors — how to react',
 			'- action:"activate" -> addon is installed but inactive. When your app can ask the user directly, activate-addon asks them itself and returns the outcome in one call. Otherwise it is TWO-STEP: first call WITHOUT confirm returns confirmation_required and does nothing. You MUST ask the user to confirm, then call activate-addon again with confirm:true, then retry the original call. Never set confirm:true unless the user explicitly agreed in this conversation.',
 			'- action:"install_or_upgrade" -> addon is NOT installed. Do NOT call activate-addon (it will fail). Tell the user to install/purchase it from their Everest Forms account or upgrade their plan.',
+			'- No activate-addon in your tool list means this account cannot activate plugins: ask the user to have a site admin activate the addon under Everest Forms, Addons.',
 			'- If the user declines either, omit the offending field/setting and proceed with the rest.',
 			'- You can pre-check availability with list-addons (look at fully_operational) before building.',
 			'',

@@ -270,7 +270,7 @@ class EVF_Form_Builder {
 			'active'    => false,
 			'action'    => $action,
 			'message'   => $installed
-				? sprintf( 'Multi-step (page break) layout requires the "Multi-Part Forms" addon, which is installed but not active. Ask the user to confirm, then call the "activate-addon" ability with plugin="%s". If they decline, omit `multi_part`/row parts and proceed with a single-page form.', $plugin )
+				? sprintf( 'Multi-step (page break) layout requires the "Multi-Part Forms" addon, which is installed but not active. %s If they decline, omit `multi_part`/row parts and proceed with a single-page form.', self::activate_step( $plugin ) )
 				: 'Multi-step (page break) layout requires the "Multi-Part Forms" addon, which is not installed on this site. The user must install/purchase it from their Everest Forms account, or upgrade their plan if it isn\'t included. If they decline, omit `multi_part`/row parts and proceed with a single-page form.',
 		);
 	}
@@ -319,7 +319,7 @@ class EVF_Form_Builder {
 				'active'    => false,
 				'action'    => $action,
 				'message'   => $installed
-					? sprintf( 'Setting "%s" needs the "%s" addon, which is installed but not active. Ask the user to confirm, then call the "activate-addon" ability with plugin="%s". If they decline, omit `%s` from settings and proceed.', $key, $hint['addon'], $plugin, $key )
+					? sprintf( 'Setting "%s" needs the "%s" addon, which is installed but not active. %s If they decline, omit `%s` from settings and proceed.', $key, $hint['addon'], self::activate_step( $plugin ), $key )
 					: sprintf( 'Setting "%s" needs the "%s" addon, which is not installed on this site. The user must install/purchase it from their Everest Forms account, or upgrade their plan if it isn\'t included. If they decline, omit `%s` from settings and proceed.', $key, $hint['addon'], $key ),
 			);
 		}
@@ -354,7 +354,7 @@ class EVF_Form_Builder {
 			'active'    => false,
 			'action'    => $action,
 			'message'   => $installed
-				? sprintf( 'Conversational (one-question-at-a-time) layout requires the "Conversational Forms" addon, which is installed but not active. Ask the user to confirm, then call the "activate-addon" ability with plugin="%s". If they decline, omit `conversational` and proceed with a standard form.', $plugin )
+				? sprintf( 'Conversational (one-question-at-a-time) layout requires the "Conversational Forms" addon, which is installed but not active. %s If they decline, omit `conversational` and proceed with a standard form.', self::activate_step( $plugin ) )
 				: 'Conversational (one-question-at-a-time) layout requires the "Conversational Forms" addon, which is not installed on this site. The user must install/purchase it from their Everest Forms account, or upgrade their plan if it isn\'t included. If they decline, omit `conversational` and proceed with a standard form.',
 		);
 	}
@@ -566,7 +566,7 @@ class EVF_Form_Builder {
 
 			$message = $hint
 				? ( 'activate' === $action
-					? sprintf( 'Field type "%s" needs the "%s" addon, which is installed but not active. Ask the user to confirm, then call the "activate-addon" ability with plugin="%s". If the user declines, omit this field and proceed with the rest.', $type, $hint['addon'], $hint['plugin'] )
+					? sprintf( 'Field type "%s" needs the "%s" addon, which is installed but not active. %s If the user declines, omit this field and proceed with the rest.', $type, $hint['addon'], self::activate_step( $hint['plugin'] ) )
 					: sprintf( 'Field type "%s" needs the "%s" addon, which is not installed on this site. The user must install/purchase it from their Everest Forms account (or upgrade their plan if it isn\'t in their tier). If the user declines, omit this field and proceed with the rest.', $type, $hint['addon'] )
 				)
 				: sprintf( 'Field type "%s" is not registered on this site.', $type );
@@ -732,6 +732,20 @@ class EVF_Form_Builder {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * What the AI app should do to get an installed add-on activated, by whether this account can activate plugins.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $plugin Add-on plugin file.
+	 * @return string
+	 */
+	protected static function activate_step( $plugin ) {
+		return true === EVF_Abilities_Handlers::can_activate_plugins()
+			? sprintf( 'Ask the user to confirm, then call the "activate-addon" ability with plugin="%s".', $plugin )
+			: 'This account cannot activate plugins, so ask the user to have a site admin activate it under Everest Forms, Addons.';
 	}
 
 	/**

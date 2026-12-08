@@ -69,8 +69,17 @@ class EVF_Abilities_Handlers {
 		return current_user_can( 'everest_forms_edit_entries' ) || current_user_can( 'manage_everest_forms' );
 	}
 
+	/**
+	 * Whether the user can activate add-ons, with a reason the AI app can pass on when not.
+	 *
+	 * @return true|WP_Error
+	 */
 	public static function can_activate_plugins() {
-		return current_user_can( 'activate_plugins' );
+		if ( current_user_can( 'activate_plugins' ) ) {
+			return true;
+		}
+
+		return new WP_Error( 'evf_cannot_activate_plugins', 'This account cannot turn on plugins, so nothing was activated. Ask a site admin to activate the add-on under Everest Forms, Addons, then try again.', array( 'status' => 403 ) );
 	}
 
 	/**
