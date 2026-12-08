@@ -159,16 +159,25 @@ class EVF_AI_Connect {
 	}
 
 	/**
-	 * Whether the MCP Adapter plugin is active on a WordPress that has the Abilities API.
+	 * Whether MCP Adapter runs on a WordPress that has the Abilities API: its plugin is active, or another plugin,
+	 * such as Elementor, loads its own copy.
 	 *
 	 * @return bool
 	 */
 	private static function adapter_active() {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return false;
+		}
+
+		if ( class_exists( 'WP\MCP\Core\McpAdapter' ) ) {
+			return true;
+		}
+
 		if ( ! function_exists( 'is_plugin_active' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
-		return function_exists( 'wp_register_ability' ) && is_plugin_active( self::ADAPTER_FILE );
+		return is_plugin_active( self::ADAPTER_FILE );
 	}
 
 	/**
@@ -740,7 +749,7 @@ JS;
 				'fix'   => __( 'Your host or a security plugin has turned application passwords off. Turn them back on.', 'everest-forms' ),
 			),
 			array(
-				'label' => __( 'MCP Adapter plugin is active', 'everest-forms' ),
+				'label' => __( 'MCP Adapter is active', 'everest-forms' ),
 				'ok'    => $adapter,
 				'fix'   => __( 'AI apps connect through MCP Adapter, the official WordPress plugin. Install and activate it.', 'everest-forms' ),
 				'do'    => $adapter ? '' : self::adapter_step(),
@@ -1029,12 +1038,16 @@ JS;
 			'install'  => __( 'Install and activate MCP Adapter', 'everest-forms' ),
 			'activate' => __( 'Activate MCP Adapter', 'everest-forms' ),
 		);
+		$texts   = array(
+			'install'  => __( 'Install MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. Nothing else needs to change.', 'everest-forms' ),
+			'activate' => __( 'Activate MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. Nothing else needs to change.', 'everest-forms' ),
+		);
 		$dismiss = wp_nonce_url( add_query_arg( 'evf-hide-notice', 'ai_moved' ), 'everest_forms_hide_notices_nonce', '_evf_notice_nonce' );
 		?>
 		<div class="updated everest-forms-message evf-ai-moved-notice inline">
 			<a class="notice-dismiss" href="<?php echo esc_url( $dismiss ); ?>"><span class="screen-reader-text"><?php esc_html_e( 'Dismiss', 'everest-forms' ); ?></span></a>
 			<p><strong><?php esc_html_e( 'Everest Forms: AI apps now connect through MCP Adapter', 'everest-forms' ); ?></strong></p>
-			<p><?php esc_html_e( 'Install MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. Nothing else needs to change.', 'everest-forms' ); ?></p>
+			<p><?php echo esc_html( isset( $texts[ $step ] ) ? $texts[ $step ] : __( 'The AI apps you connected before, such as Claude, need MCP Adapter, the official WordPress plugin, to keep working.', 'everest-forms' ) ); ?></p>
 			<?php if ( 'failed' === $result ) : ?>
 				<p><?php esc_html_e( 'MCP Adapter could not be installed from here. Install it from the Plugins screen, or try again under Everest Forms, Settings, AI Abilities.', 'everest-forms' ); ?></p>
 			<?php endif; ?>
