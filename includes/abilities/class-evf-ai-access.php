@@ -153,14 +153,15 @@ class EVF_AI_Access {
 			'styling'      => array(
 				'label'       => __( 'Form styling', 'everest-forms' ),
 				'description' => __( 'See and change a form\'s colours, fonts, spacing and template in the Style Customizer, one form at a time. Never Custom CSS.', 'everest-forms' ),
+				'read_only'   => __( 'See a form\'s colours, fonts, spacing and template.', 'everest-forms' ),
 			),
 			'payments'     => array(
 				'label'       => __( 'Payments (read only)', 'everest-forms' ),
-				'description' => __( 'Read payment totals and the list of payments, plus the currency and gateway settings. Never card details, customer details, transaction ids or secret keys. Off until you turn it on.', 'everest-forms' ),
+				'description' => __( 'Read payment totals and the list of payments, plus the currency and gateway settings. Never card details, customer details, transaction ids or secret keys.', 'everest-forms' ),
 			),
 			'integrations' => array(
 				'label'       => __( 'Integration logs (read only)', 'everest-forms' ),
-				'description' => __( 'See whether integrations such as Mailchimp, HubSpot or webhooks are failing on submissions. Never the data that was sent or received. Off until you turn it on.', 'everest-forms' ),
+				'description' => __( 'See whether integrations such as Mailchimp, HubSpot or webhooks are failing on submissions. Never the data that was sent or received.', 'everest-forms' ),
 			),
 		);
 	}
@@ -208,7 +209,8 @@ class EVF_AI_Access {
 		 *
 		 * @since 3.6.8
 		 *
-		 * @param array $areas Area slug => array( 'label' => string, 'description' => string ).
+		 * @param array $areas Area slug => array( 'label' => string, 'description' => string ), plus optional 'read_only'
+		 *                     (the description while changes are off) and 'note' (a safeguard shown while they are on).
 		 */
 		return apply_filters( 'everest_forms_ai_ability_areas', self::core_areas() + ( self::pro() ? self::pro_areas() : array() ) );
 	}
@@ -225,18 +227,26 @@ class EVF_AI_Access {
 			'forms'         => array(
 				'label'       => __( 'Forms', 'everest-forms' ),
 				'description' => __( 'Look through your forms, and build, copy, edit, publish or delete them.', 'everest-forms' ),
+				'read_only'   => __( 'Look through your forms and check where they are used.', 'everest-forms' ),
+				'note'        => __( 'Can delete forms. They go to the trash first, where you can restore them, and their entries stay.', 'everest-forms' ),
 			),
 			'entries'       => array(
 				'label'       => __( 'Entries', 'everest-forms' ),
 				'description' => __( 'Read and count submissions, and add, edit, sort or delete them.', 'everest-forms' ),
+				'read_only'   => __( 'Read and count submissions.', 'everest-forms' ),
+				'note'        => __( 'Can delete entries. They go to the trash first, and are deleted for good only when you ask.', 'everest-forms' ),
 			),
 			'fields'        => array(
 				'label'       => __( 'Field types and add-ons', 'everest-forms' ),
 				'description' => __( 'Learn which fields can go in a form, and switch on installed add-ons that bring more.', 'everest-forms' ),
+				'read_only'   => __( 'Learn which fields can go in a form, and which add-ons are installed.', 'everest-forms' ),
+				'note'        => __( 'Add-ons are switched on only by someone who can manage plugins.', 'everest-forms' ),
 			),
 			'notifications' => array(
 				'label'       => __( 'Email notifications', 'everest-forms' ),
-				'description' => __( 'See who gets emailed, and turn notifications on or off or change their subject, message and recipients. Off until you turn it on.', 'everest-forms' ),
+				'description' => __( 'See who gets emailed, and turn notifications on or off or change their subject, message and recipients.', 'everest-forms' ),
+				'read_only'   => __( 'See who gets emailed when a form is submitted.', 'everest-forms' ),
+				'note'        => __( 'Sending submissions to an address outside your site needs your yes first.', 'everest-forms' ),
 			),
 		);
 	}
@@ -447,6 +457,8 @@ class EVF_AI_Access {
 			$list[ $slug ] = array(
 				'label'       => $area['label'],
 				'description' => isset( $area['description'] ) ? $area['description'] : '',
+				'read_only'   => isset( $area['read_only'] ) ? $area['read_only'] : '',
+				'note'        => isset( $area['note'] ) ? $area['note'] : '',
 				'pro'         => ! isset( $core_areas[ $slug ] ),
 				'locked'      => $locked && isset( $pro_areas[ $slug ] ),
 				'read'        => array(),

@@ -966,6 +966,7 @@ JS;
 			'trash'   => '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
 			'warning' => '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
 			'close'   => '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+			'shield'  => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>',
 			'shuffle' => '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
 		);
 
@@ -992,16 +993,37 @@ JS;
 			'apps'      => self::apps(),
 			'asks'      => self::prompts(),
 			'copyIcon'  => self::copy_icon(),
+			'icons'     => array(
+				'warning' => self::icon( 'warning' ),
+				'shield'  => self::icon( 'shield' ),
+			),
 			'consent'   => self::consent_text(),
 			'i18n'      => array(
 				/* translators: 1: abilities AI apps can use now, 2: all abilities. */
 				'abilitiesOn'     => __( '%1$d of %2$d abilities on.', 'everest-forms' ),
 				'abilitiesTitle'  => __( 'What AI apps can do', 'everest-forms' ),
+				/* translators: 1: areas switched on, 2: all areas. */
+				'areasOn'         => __( '%1$d of %2$d areas on', 'everest-forms' ),
+				'canMakeChanges'  => __( 'AI apps can make changes', 'everest-forms' ),
+				'readOnly'        => __( 'read only', 'everest-forms' ),
+				'changeWhere'     => __( 'Change these in the AI Abilities tab', 'everest-forms' ),
+				'canSeeChange'    => __( 'Can see and change', 'everest-forms' ),
+				'canSee'          => __( 'Can see', 'everest-forms' ),
+				'showAction'      => __( 'Show the action', 'everest-forms' ),
+				/* translators: %d: number of actions. */
+				'showActions'     => __( 'Show the %d actions', 'everest-forms' ),
+				'hideAction'      => __( 'Hide the action', 'everest-forms' ),
+				/* translators: %d: number of actions. */
+				'hideActions'     => __( 'Hide the %d actions', 'everest-forms' ),
+				'offAreas'        => __( 'Off:', 'everest-forms' ),
+				'offHint'         => __( 'AI apps cannot use these. Turn them on under Enabled Abilities.', 'everest-forms' ),
+				'withPro'         => __( 'With Everest Forms Pro', 'everest-forms' ),
+				'proAdds'         => __( 'See what they add', 'everest-forms' ),
+				'proFeature'      => __( 'More AI abilities', 'everest-forms' ),
 				'canRead'         => __( 'Can read', 'everest-forms' ),
 				'canChange'       => __( 'Can change', 'everest-forms' ),
-				'areaOff'         => __( 'Off', 'everest-forms' ),
 				'pro'             => __( 'Pro', 'everest-forms' ),
-				'readOnlyNote'    => __( 'Allow changes is off, so AI apps can only read.', 'everest-forms' ),
+				'readOnlyNote'    => __( 'Allow changes is off, so AI apps can only look. Nothing on your site can be changed or deleted.', 'everest-forms' ),
 				'tabAbilities'    => __( 'AI Abilities', 'everest-forms' ),
 				'tabConnect'      => __( 'Connect MCP', 'everest-forms' ),
 				'needsOn'         => __( 'Turn on Enable AI Abilities first.', 'everest-forms' ),

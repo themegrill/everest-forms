@@ -70,17 +70,15 @@
 	}
 
 	function chip(item) {
-		var el = $('<span class="evf-ai-chip">').toggleClass("is-delete", item["delete"]).text(item.label);
+		return $('<span class="evf-ai-chip">').toggleClass("is-delete", item["delete"]).text(item.label);
+	}
 
-		if (item.locked) {
-			el.addClass("is-locked evf-upgradable-feature").attr("data-feature", item.label).prepend($('<span class="dashicons dashicons-lock">'));
+	function actionsLabel(count, open) {
+		if (1 === count) {
+			return open ? i18n.hideAction : i18n.showAction;
 		}
 
-		if (item.pro) {
-			el.append($('<span class="evf-ai-pro">').text(i18n.pro));
-		}
-
-		return el;
+		return (open ? i18n.hideActions : i18n.showActions).replace("%d", count);
 	}
 
 	function upgrade(feature) {
@@ -122,39 +120,74 @@
 
 	function showAbilities() {
 		var areas = chosenAreas();
-		var list = $('<div class="evf-ai-list">').toggleClass("is-read-only", !changesOn());
+		var changes = changesOn();
+		var list = $('<div class="evf-ai-list">');
+		var shown = [];
+		var off = [];
+		var locked = [];
 
-		if (!changesOn()) {
+		$.each(cfg.showcase || {}, function (slug, area) {
+			if (area.locked) {
+				locked.push(area.label);
+			} else if (areas.indexOf(slug) < 0) {
+				off.push(area.label);
+			} else {
+				shown.push(area);
+			}
+		});
+
+		list.append(
+			$('<div class="evf-ai-list__top">').append(
+				$("<span>").append($("<b>").text(i18n.areasOn.replace("%1$d", shown.length).replace("%2$d", shown.length + off.length)), " · " + (changes ? i18n.canMakeChanges : i18n.readOnly)),
+				$("<span>").text(i18n.changeWhere)
+			)
+		);
+
+		if (!changes) {
 			list.append($('<div class="evf-ai-list__note">').text(i18n.readOnlyNote));
 		}
 
-		$.each(cfg.showcase || {}, function (slug, area) {
-			var off = !area.locked && areas.indexOf(slug) < 0;
-			var head = $("<h4>").text(area.label);
-			var section = $('<div class="evf-ai-list__area">').toggleClass("is-off", off).toggleClass("is-locked", !!area.locked).append(head);
+		shown.forEach(function (area) {
+			var write = changes && area.write.length > 0;
+			var count = area.read.length + (write ? area.write.length : 0);
+			var details = $('<div class="evf-ai-list__details" hidden>');
+			var section = $('<div class="evf-ai-list__area">').append(
+				$('<div class="evf-ai-list__head">').append($("<h4>").text(area.label), $('<span class="evf-ai-list__can">').toggleClass("is-change", write).text(write ? i18n.canSeeChange : i18n.canSee)),
+				$('<div class="evf-ai-list__desc">').text(!write && area.read_only ? area.read_only : area.description)
+			);
 
-			if (area.pro) {
-				head.append($('<span class="evf-ai-pro">').text(i18n.pro));
-			}
+			if (write && area.note) {
+				var risky = area.write.some(function (item) {
+					return item["delete"];
+				});
 
-			if (off) {
-				head.append($('<span class="evf-ai-list__off">').text(i18n.areaOff));
-			}
-
-			if (area.description) {
-				section.append($('<div class="evf-ai-list__desc">').text(area.description));
+				section.append($('<div class="evf-ai-list__safe">').toggleClass("is-delete", risky).append(risky ? cfg.icons.warning : cfg.icons.shield, $("<span>").text(area.note)));
 			}
 
 			[["read", i18n.canRead], ["write", i18n.canChange]].forEach(function (kind) {
-				if (area[kind[0]].length) {
-					section.append(
-						$('<div class="evf-ai-list__row">').addClass("is-" + kind[0]).append($("<b>").text(kind[1]), $("<div>").append(area[kind[0]].map(chip)))
-					);
+				if (area[kind[0]].length && ("read" === kind[0] || write)) {
+					details.append($('<div class="evf-ai-list__row">').addClass("is-" + kind[0]).append($("<b>").text(kind[1]), $("<div>").append(area[kind[0]].map(chip))));
 				}
 			});
 
+			section.append($('<button type="button" class="evf-ai-link evf-ai-list__more" aria-expanded="false">').attr({ "data-show": actionsLabel(count, false), "data-hide": actionsLabel(count, true) }).text(actionsLabel(count, false)), details);
 			list.append(section);
 		});
+
+		if (off.length) {
+			list.append($('<div class="evf-ai-list__box">').append($("<b>").text(i18n.offAreas), " " + off.join(", "), $('<div class="evf-ai-list__sub">').text(i18n.offHint)));
+		}
+
+		if (locked.length) {
+			list.append(
+				$('<div class="evf-ai-list__box">').append(
+					$("<b>").text(i18n.withPro),
+					$('<span class="evf-ai-pro">').text(i18n.pro),
+					$('<div class="evf-ai-list__sub">').text(locked.join(", ") + "."),
+					$('<button type="button" class="evf-ai-link evf-upgradable-feature">').attr("data-feature", i18n.proFeature).text(i18n.proAdds + " ›")
+				)
+			);
+		}
 
 		$.dialog({
 			title: i18n.abilitiesTitle,
@@ -436,6 +469,14 @@
 
 		$(document).on("change", "#" + cfg.areasId + ", #" + cfg.changesId, countAbilities);
 		$(document).on("click", "#evf-ai-abilities-open", showAbilities);
+
+		$(document).on("click", ".evf-ai-list__more", function () {
+			var button = $(this);
+			var open = "true" !== button.attr("aria-expanded");
+
+			button.attr("aria-expanded", open ? "true" : "false").text(button.attr(open ? "data-hide" : "data-show"));
+			button.next(".evf-ai-list__details").prop("hidden", !open);
+		});
 		lockAreas();
 		countAbilities();
 
