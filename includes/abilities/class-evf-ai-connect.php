@@ -213,24 +213,35 @@ class EVF_AI_Connect {
 	}
 
 	/**
-	 * Add the AI role when it is missing.
+	 * Capabilities the AI user has while this version of Everest Forms runs. The role saves none of them, so after
+	 * a rollback or removal the AI user can do nothing.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array Capability => true.
+	 */
+	public static function caps() {
+		$capabilities = EVF_Install::get_core_capabilities();
+
+		return array_fill_keys( array_merge( $capabilities['forms'], $capabilities['entries'], array( 'everest_forms_view_payment_settings' ) ), true );
+	}
+
+	/**
+	 * Add the AI role when it is missing, keeping only `read` saved on it.
 	 */
 	private static function ensure_role() {
-		if ( get_role( self::ROLE ) ) {
+		$role = get_role( self::ROLE );
+
+		if ( ! $role ) {
+			add_role( self::ROLE, __( 'Everest Forms AI', 'everest-forms' ), array( 'read' => true ) );
 			return;
 		}
 
-		$capabilities = EVF_Install::get_core_capabilities();
-		$granted      = array(
-			'read'                                => true,
-			'everest_forms_view_payment_settings' => true,
-		);
-
-		foreach ( array_merge( $capabilities['forms'], $capabilities['entries'] ) as $capability ) {
-			$granted[ $capability ] = true;
+		foreach ( array_keys( $role->capabilities ) as $capability ) {
+			if ( 'read' !== $capability ) {
+				$role->remove_cap( $capability );
+			}
 		}
-
-		add_role( self::ROLE, __( 'Everest Forms AI', 'everest-forms' ), $granted );
 	}
 
 	/**

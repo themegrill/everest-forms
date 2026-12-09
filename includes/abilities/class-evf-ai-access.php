@@ -394,7 +394,7 @@ class EVF_AI_Access {
 	}
 
 	/**
-	 * Give the AI user the capabilities the running ability lends.
+	 * Give the AI user its capabilities, plus the ones the running ability lends.
 	 *
 	 * @since 3.6.8
 	 *
@@ -405,10 +405,15 @@ class EVF_AI_Access {
 	 * @return array
 	 */
 	public static function lend_caps( $allcaps, $caps, $args, $user ) {
+		if ( ! in_array( EVF_AI_Connect::ROLE, (array) $user->roles, true ) ) {
+			return $allcaps;
+		}
+
+		$allcaps = array_merge( EVF_AI_Connect::caps(), $allcaps );
+
 		if (
 			'' === self::$running
 			|| ! in_array( $args[0], self::lent( self::$running ), true )
-			|| ! in_array( EVF_AI_Connect::ROLE, (array) $user->roles, true )
 			|| ! self::lendable( $caps )
 		) {
 			return $allcaps;
