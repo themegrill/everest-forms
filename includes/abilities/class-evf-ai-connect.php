@@ -159,8 +159,9 @@ class EVF_AI_Connect {
 	}
 
 	/**
-	 * Whether MCP Adapter runs on a WordPress that has the Abilities API: its plugin is active, or another plugin,
-	 * such as Elementor, loads its own copy.
+	 * Whether MCP Adapter serves AI apps on a WordPress that has the Abilities API: its plugin is active, or another
+	 * plugin, such as Elementor, starts its own copy. A copy that is only bundled as a library, as in WooCommerce,
+	 * registers no MCP address and does not count.
 	 *
 	 * @return bool
 	 */
@@ -169,15 +170,17 @@ class EVF_AI_Connect {
 			return false;
 		}
 
-		if ( class_exists( 'WP\MCP\Core\McpAdapter' ) ) {
-			return true;
-		}
-
 		if ( ! function_exists( 'is_plugin_active' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
-		return is_plugin_active( self::ADAPTER_FILE );
+		if ( is_plugin_active( self::ADAPTER_FILE ) ) {
+			return true;
+		}
+
+		$routes = rest_get_server()->get_routes();
+
+		return isset( $routes[ '/' . self::ADAPTER_ROUTE ] );
 	}
 
 	/**
@@ -1018,6 +1021,11 @@ JS;
 		}
 
 		$result = isset( $_GET['evf_ai_adapter'] ) ? sanitize_key( wp_unslash( $_GET['evf_ai_adapter'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which message to show.
+		$moved  = 'yes' === get_option( self::MOVED_OPTION );
+
+		if ( ! $moved && 'done' !== $result ) {
+			return;
+		}
 
 		if ( self::adapter_active() ) {
 			delete_option( self::MOVED_OPTION );
@@ -1029,7 +1037,7 @@ JS;
 			return;
 		}
 
-		if ( 'yes' !== get_option( self::MOVED_OPTION ) ) {
+		if ( ! $moved ) {
 			return;
 		}
 
