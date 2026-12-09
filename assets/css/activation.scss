@@ -167,4 +167,22 @@ div.everest-forms-message {
 		font-size: 18px;
 		border-radius: 50%;
 	}
+
+	&.evf-ai-moved-notice {
+		padding-right: 38px;
+
+		.everest-forms-message__action {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px;
+			margin: 14px 0 16px;
+			padding: 0;
+
+			.button-secondary {
+				color: $everestforms;
+				border-color: $everestforms;
+			}
+		}
+	}
 }

@@ -905,7 +905,7 @@ final class RestController {
 	 * @param int   $form_id Form id.
 	 * @param array $all     The full `everest_forms_styles` option (pre-overwrite).
 	 */
-	protected static function maybe_backup_legacy_record( $form_id, $all ) {
+	public static function maybe_backup_legacy_record( $form_id, $all ) {
 		if ( empty( $all[ $form_id ] ) || Engine::is_v2_record( $all[ $form_id ] ) ) {
 			return;
 		}

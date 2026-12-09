@@ -22,6 +22,7 @@ class EVF_Site_Assistant {
 	const SPAM_PROTECTION_SKIPPED = 'everest_forms_spam_protection_skipped';
 	const CREATE_FORM_SKIPPED     = 'everest_forms_create_form_skipped';
 	const SEND_TEST_EMAIL_SKIPPED = 'everest_forms_send_test_email_skipped';
+	const AI_INTEGRATION_SKIPPED  = 'everest_forms_ai_integration_skipped';
 
 	/**
 	 * Constructor.
@@ -69,6 +70,18 @@ class EVF_Site_Assistant {
 							'sanitize_callback' => 'sanitize_text_field',
 						),
 					),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/enable-ai',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'enable_ai' ),
+					'permission_callback' => array( $this, 'check_settings_permissions' ),
 				),
 			)
 		);
@@ -211,24 +224,43 @@ class EVF_Site_Assistant {
 	 * @return WP_REST_Response|WP_Error Response object on success, or WP_Error object on failure.
 	 */
 	public function get_status( $request ) {
-		$skipped_steps           = array();
-		$spam_protection_skipped = $this->is_spam_protection_completed();
-		$create_form_skipped     = (bool) get_option( self::CREATE_FORM_SKIPPED, false );
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'data'    => $this->status_data(),
+			)
+		);
+	}
 
-		if ( $spam_protection_skipped ) {
+	/**
+	 * The state of every setup step, as the Site Assistant screen reads it.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return array
+	 */
+	protected function status_data() {
+		$skipped_steps = array();
+
+		if ( $this->is_spam_protection_completed() ) {
 			$skipped_steps[] = 'spam_protection';
 		}
 
-		if ( $create_form_skipped ) {
+		if ( get_option( self::CREATE_FORM_SKIPPED, false ) ) {
 			$skipped_steps[] = 'create_form';
 		}
 
-		// Get test_email_sent status (defaults to false)
-		$test_email_sent = (bool) get_option( self::TEST_EMAIL_SENT, false );
+		if ( get_option( self::SEND_TEST_EMAIL_SKIPPED, false ) ) {
+			$skipped_steps[] = 'send_test_email';
+		}
 
-		$response_data = array(
+		if ( get_option( self::AI_INTEGRATION_SKIPPED, false ) ) {
+			$skipped_steps[] = 'ai_integration';
+		}
+
+		return array(
 			'skipped_steps'              => $skipped_steps,
-			'test_email_sent'            => $test_email_sent,
+			'test_email_sent'            => (bool) get_option( self::TEST_EMAIL_SENT, false ),
 			'spam_protection_configured' => $this->is_spam_protection_configured(),
 			'all_steps_completed'        => $this->are_all_steps_completed(),
 			'has_forms'                  => $this->has_forms(),
@@ -236,14 +268,56 @@ class EVF_Site_Assistant {
 			'is_smtp_active'             => $this->is_smtp_active(),
 			'is_smart_smtp_installed'    => $this->is_smart_smtp_installed(),
 			'is_smart_smtp_active'       => $this->is_smart_smtp_active(),
+			'ai_enabled'                 => $this->is_ai_enabled(),
 		);
+	}
+
+	/**
+	 * Whether AI abilities are switched on.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return bool
+	 */
+	protected function is_ai_enabled() {
+		return class_exists( 'EVF_AI_Access' ) && EVF_AI_Access::is_on();
+	}
+
+	/**
+	 * Switch AI abilities on from the Site Assistant.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function enable_ai() {
+		if ( ! class_exists( 'EVF_AI_Access' ) ) {
+			return new \WP_Error( 'evf_ai_unavailable', __( 'AI Abilities are not available on this site.', 'everest-forms' ), array( 'status' => 400 ) );
+		}
+
+		update_option( EVF_AI_Access::ENABLED_OPTION, 'yes' );
 
 		return rest_ensure_response(
 			array(
 				'success' => true,
-				'data'    => $response_data,
+				'data'    => $this->status_data(),
 			)
 		);
+	}
+
+	/**
+	 * Check the user can change site settings, which switching AI on is.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return bool|WP_Error
+	 */
+	public function check_settings_permissions() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to change this setting.', 'everest-forms' ), array( 'status' => 403 ) );
+		}
+
+		return true;
 	}
 
 	/**
@@ -272,6 +346,9 @@ class EVF_Site_Assistant {
 		} elseif ( 'send_test_email' === $step ) {
 			update_option( self::SEND_TEST_EMAIL_SKIPPED, true );
 			$skipped[] = 'send_test_email';
+		} elseif ( 'ai_integration' === $step ) {
+			update_option( self::AI_INTEGRATION_SKIPPED, true );
+			$skipped[] = 'ai_integration';
 		} else {
 			return new \WP_Error(
 				'rest_invalid_param',
@@ -282,26 +359,8 @@ class EVF_Site_Assistant {
 
 		do_action( 'everest_forms_setup_skipped', $step );
 
-		$skipped_steps           = array();
-		$spam_protection_skipped = $this->is_spam_protection_completed();
-		$create_form_skipped     = (bool) get_option( self::CREATE_FORM_SKIPPED, false );
-
-		if ( $spam_protection_skipped && $create_form_skipped ) {
+		if ( $this->is_spam_protection_completed() && get_option( self::CREATE_FORM_SKIPPED, false ) ) {
 			update_option( 'everest_forms_site_assistant', array( 'all_steps_completed' => true ) );
-		}
-
-		if ( $spam_protection_skipped ) {
-			$skipped_steps[] = 'spam_protection';
-		}
-
-		if ( $create_form_skipped ) {
-			$skipped_steps[] = 'create_form';
-		}
-
-		$test_email_sent         = (bool) get_option( self::TEST_EMAIL_SENT, false );
-		$send_test_email_skipped = (bool) get_option( self::SEND_TEST_EMAIL_SKIPPED, false );
-		if ( $send_test_email_skipped ) {
-			$skipped_steps[] = 'send_test_email';
 		}
 
 		return rest_ensure_response(
@@ -311,17 +370,7 @@ class EVF_Site_Assistant {
 					__( 'Setup steps skipped: %s', 'everest-forms' ),
 					implode( ',', $skipped )
 				),
-				'data'    => array(
-					'skipped_steps'              => $skipped_steps,
-					'test_email_sent'            => $test_email_sent,
-					'spam_protection_configured' => $this->is_spam_protection_configured(),
-					'all_steps_completed'        => $this->are_all_steps_completed(),
-					'has_forms'                  => $this->has_forms(),
-					'last_form_email_status'     => get_option( 'everest_forms_last_form_email_status', '' ),
-					'is_smtp_active'             => $this->is_smtp_active(),
-					'is_smart_smtp_installed'    => $this->is_smart_smtp_installed(),
-					'is_smart_smtp_active'       => $this->is_smart_smtp_active(),
-				),
+				'data'    => $this->status_data(),
 			)
 		);
 	}
@@ -346,18 +395,6 @@ class EVF_Site_Assistant {
 
 		$email_sent = $this->process_test_email( $email );
 
-		$skipped_steps           = array();
-		$spam_protection_skipped = $this->is_spam_protection_completed();
-		$create_form_skipped     = (bool) get_option( self::CREATE_FORM_SKIPPED, false );
-
-		if ( $spam_protection_skipped ) {
-			$skipped_steps[] = 'spam_protection';
-		}
-
-		if ( $create_form_skipped ) {
-			$skipped_steps[] = 'create_form';
-		}
-
 		if ( $email_sent ) {
 			update_option( self::TEST_EMAIL_SENT, true );
 			do_action( 'everest_forms_test_email_sent', $email );
@@ -366,39 +403,29 @@ class EVF_Site_Assistant {
 				array(
 					'success' => true,
 					'message' => __( 'Test email sent successfully. Didn\'t receive it? Please check your Spam or Junk folder.', 'everest-forms' ),
-					'data'    => array(
-						'email_sent'              => true,
-						'test_email_sent'         => true,
-						'skipped_steps'           => $skipped_steps,
-						'spam_protection_configured' => $this->is_spam_protection_configured(),
-						'all_steps_completed'     => $this->are_all_steps_completed(),
-						'has_forms'               => $this->has_forms(),
-						'last_form_email_status'  => get_option( 'everest_forms_last_form_email_status', '' ),
-						'is_smtp_active'          => $this->is_smtp_active(),
-						'is_smart_smtp_installed' => $this->is_smart_smtp_installed(),
-						'is_smart_smtp_active'    => $this->is_smart_smtp_active(),
-					),
-				)
-			);
-		} else {
-			return rest_ensure_response(
-				array(
-					'success' => true,
-					'data'    => array(
-						'email_sent'              => false,
-						'test_email_sent'         => false,
-						'skipped_steps'           => $skipped_steps,
-						'spam_protection_configured' => $this->is_spam_protection_configured(),
-						'all_steps_completed'     => $this->are_all_steps_completed(),
-						'has_forms'               => $this->has_forms(),
-						'last_form_email_status'  => get_option( 'everest_forms_last_form_email_status', '' ),
-						'is_smtp_active'          => $this->is_smtp_active(),
-						'is_smart_smtp_installed' => $this->is_smart_smtp_installed(),
-						'is_smart_smtp_active'    => $this->is_smart_smtp_active(),
+					'data'    => array_merge(
+						$this->status_data(),
+						array(
+							'email_sent'      => true,
+							'test_email_sent' => true,
+						)
 					),
 				)
 			);
 		}
+
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'data'    => array_merge(
+					$this->status_data(),
+					array(
+						'email_sent'      => false,
+						'test_email_sent' => false,
+					)
+				),
+			)
+		);
 	}
 
 	/**
@@ -446,8 +473,9 @@ class EVF_Site_Assistant {
 		$spam_protection_completed = $this->is_spam_protection_completed();
 		$test_email_sent           = (bool) get_option( self::TEST_EMAIL_SENT, false )
 				|| (bool) get_option( self::SEND_TEST_EMAIL_SKIPPED, false );
+		$ai_completed              = $this->is_ai_enabled() || (bool) get_option( self::AI_INTEGRATION_SKIPPED, false );
 
-		return $create_form_completed && $spam_protection_completed && $test_email_sent;
+		return $create_form_completed && $spam_protection_completed && $test_email_sent && $ai_completed;
 	}
 
 	/**

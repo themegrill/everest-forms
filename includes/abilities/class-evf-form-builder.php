@@ -45,7 +45,12 @@ class EVF_Form_Builder {
 	 * @return array|WP_Error Updated form-data array, or WP_Error on validation failure.
 	 */
 	public static function build( array $existing, array $descriptor ) {
-		$data = $existing;
+		$data     = $existing;
+		$problems = self::value_type_problems( $data, $descriptor );
+
+		if ( $problems ) {
+			return new WP_Error( 'evf_invalid_value_type', 'Nothing changed. ' . implode( ' ', $problems ), array( 'status' => 400 ) );
+		}
 
 		// --- Multi-Part addon gate ------------------------------------------
 		// If the descriptor asks for multi-part behavior, the Multi-Part Forms
@@ -141,9 +146,14 @@ class EVF_Form_Builder {
 			}
 		}
 		if ( ! empty( $errors ) ) {
+			$details = array();
+			foreach ( $errors as $error ) {
+				$details[] = sprintf( 'Row %d, column %d: %s', $error['row'], $error['col'], $error['message'] );
+			}
+
 			return new WP_Error(
 				'evf_field_validation_failed',
-				sprintf( '%d field validation error(s).', count( $errors ) ),
+				sprintf( '%d field validation error(s). %s', count( $errors ), implode( ' ', $details ) ),
 				array( 'status' => 400, 'errors' => $errors )
 			);
 		}
@@ -270,7 +280,7 @@ class EVF_Form_Builder {
 			'active'    => false,
 			'action'    => $action,
 			'message'   => $installed
-				? sprintf( 'Multi-step (page break) layout requires the "Multi-Part Forms" addon, which is installed but not active. Ask the user to confirm, then call the "activate-addon" ability with plugin="%s". If they decline, omit `multi_part`/row parts and proceed with a single-page form.', $plugin )
+				? sprintf( 'Multi-step (page break) layout requires the "Multi-Part Forms" addon, which is installed but not active. %s If they decline, omit `multi_part`/row parts and proceed with a single-page form.', self::activate_step( $plugin ) )
 				: 'Multi-step (page break) layout requires the "Multi-Part Forms" addon, which is not installed on this site. The user must install/purchase it from their Everest Forms account, or upgrade their plan if it isn\'t included. If they decline, omit `multi_part`/row parts and proceed with a single-page form.',
 		);
 	}
@@ -319,7 +329,7 @@ class EVF_Form_Builder {
 				'active'    => false,
 				'action'    => $action,
 				'message'   => $installed
-					? sprintf( 'Setting "%s" needs the "%s" addon, which is installed but not active. Ask the user to confirm, then call the "activate-addon" ability with plugin="%s". If they decline, omit `%s` from settings and proceed.', $key, $hint['addon'], $plugin, $key )
+					? sprintf( 'Setting "%s" needs the "%s" addon, which is installed but not active. %s If they decline, omit `%s` from settings and proceed.', $key, $hint['addon'], self::activate_step( $plugin ), $key )
 					: sprintf( 'Setting "%s" needs the "%s" addon, which is not installed on this site. The user must install/purchase it from their Everest Forms account, or upgrade their plan if it isn\'t included. If they decline, omit `%s` from settings and proceed.', $key, $hint['addon'], $key ),
 			);
 		}
@@ -354,7 +364,7 @@ class EVF_Form_Builder {
 			'active'    => false,
 			'action'    => $action,
 			'message'   => $installed
-				? sprintf( 'Conversational (one-question-at-a-time) layout requires the "Conversational Forms" addon, which is installed but not active. Ask the user to confirm, then call the "activate-addon" ability with plugin="%s". If they decline, omit `conversational` and proceed with a standard form.', $plugin )
+				? sprintf( 'Conversational (one-question-at-a-time) layout requires the "Conversational Forms" addon, which is installed but not active. %s If they decline, omit `conversational` and proceed with a standard form.', self::activate_step( $plugin ) )
 				: 'Conversational (one-question-at-a-time) layout requires the "Conversational Forms" addon, which is not installed on this site. The user must install/purchase it from their Everest Forms account, or upgrade their plan if it isn\'t included. If they decline, omit `conversational` and proceed with a standard form.',
 		);
 	}
@@ -566,7 +576,7 @@ class EVF_Form_Builder {
 
 			$message = $hint
 				? ( 'activate' === $action
-					? sprintf( 'Field type "%s" needs the "%s" addon, which is installed but not active. Ask the user to confirm, then call the "activate-addon" ability with plugin="%s". If the user declines, omit this field and proceed with the rest.', $type, $hint['addon'], $hint['plugin'] )
+					? sprintf( 'Field type "%s" needs the "%s" addon, which is installed but not active. %s If the user declines, omit this field and proceed with the rest.', $type, $hint['addon'], self::activate_step( $hint['plugin'] ) )
 					: sprintf( 'Field type "%s" needs the "%s" addon, which is not installed on this site. The user must install/purchase it from their Everest Forms account (or upgrade their plan if it isn\'t in their tier). If the user declines, omit this field and proceed with the rest.', $type, $hint['addon'] )
 				)
 				: sprintf( 'Field type "%s" is not registered on this site.', $type );
@@ -618,7 +628,8 @@ class EVF_Form_Builder {
 		// method expects. Without this, e.g. a likert field saves with no
 		// rows/columns and renders blank on the frontend even though it shows
 		// in the builder. Caller-supplied values below override these.
-		$out = self::field_type_defaults( $type );
+		$schema = EVF_Field_Schemas::for_type( $type );
+		$out    = array_merge( self::field_type_defaults( $type ), $schema ? $schema['defaults'] : array() );
 
 		$out['id']         = $field_id;
 		$out['type']       = $type;
@@ -701,7 +712,9 @@ class EVF_Form_Builder {
 		foreach ( $groups as $fields ) {
 			foreach ( (array) $fields as $f ) {
 				if ( is_object( $f ) && isset( $f->type ) && $f->type === $type && isset( $f->defaults ) && is_array( $f->defaults ) ) {
-					return $f->defaults;
+					$first = reset( $f->defaults );
+
+					return is_array( $first ) && isset( $first['label'] ) ? array( 'choices' => $f->defaults ) : $f->defaults;
 				}
 			}
 		}
@@ -732,6 +745,27 @@ class EVF_Form_Builder {
 	}
 
 	/**
+	 * What the AI app should do to get an installed add-on activated, by whether this account can activate plugins
+	 * and the AI Abilities settings let it.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param string $plugin Add-on plugin file.
+	 * @return string
+	 */
+	protected static function activate_step( $plugin ) {
+		if ( ! EVF_AI_Access::may( 'activate_plugins', 'activate-addon' ) ) {
+			return 'This account cannot activate plugins, so ask the user to have a site admin activate it under Everest Forms, Addons.';
+		}
+
+		if ( EVF_AI_Access::blocked( 'activate-addon' ) ) {
+			return 'The AI Abilities settings do not let AI apps switch add-ons on, so ask the user to activate it under Everest Forms, Addons, or to turn on Add-ons and Allow changes under Everest Forms, Settings, AI Abilities.';
+		}
+
+		return sprintf( 'Ask the user to confirm, then call the "activate-addon" ability with plugin="%s".', $plugin );
+	}
+
+	/**
 	 * Normalize a choices array.
 	 *
 	 * Accepts either an indexed list of strings (`["Red","Green","Blue"]`) or
@@ -747,13 +781,15 @@ class EVF_Form_Builder {
 		foreach ( $choices as $choice ) {
 			$i++;
 			if ( is_string( $choice ) ) {
-				$out[ $i ] = array( 'label' => sanitize_text_field( $choice ), 'value' => '', 'default' => '' );
+				$out[ $i ] = array( 'label' => sanitize_text_field( $choice ), 'value' => '' );
 			} elseif ( is_array( $choice ) ) {
 				$out[ $i ] = array(
-					'label'   => isset( $choice['label'] ) ? sanitize_text_field( (string) $choice['label'] ) : '',
-					'value'   => isset( $choice['value'] ) ? sanitize_text_field( (string) $choice['value'] ) : '',
-					'default' => ! empty( $choice['default'] ) ? '1' : '',
+					'label' => isset( $choice['label'] ) ? sanitize_text_field( (string) $choice['label'] ) : '',
+					'value' => isset( $choice['value'] ) ? sanitize_text_field( (string) $choice['value'] ) : '',
 				);
+				if ( ! empty( $choice['default'] ) ) {
+					$out[ $i ]['default'] = '1';
+				}
 			}
 		}
 		return $out;
@@ -789,6 +825,81 @@ class EVF_Form_Builder {
 			}
 		}
 		return ! empty( $row_fields );
+	}
+
+	/**
+	 * Settings and field values in a descriptor that do not have the kind the form keeps there. The form page and the
+	 * builder fail on a list where they expect text, or text where they expect a list.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array $data       Form data the descriptor changes.
+	 * @param array $descriptor Descriptor.
+	 * @return string[] One message per wrong value.
+	 */
+	protected static function value_type_problems( array $data, array $descriptor ) {
+		$problems = array();
+
+		if ( isset( $descriptor['settings'] ) && is_array( $descriptor['settings'] ) ) {
+			$problems = self::kind_problems(
+				isset( $data['settings'] ) && is_array( $data['settings'] ) ? $data['settings'] : array(),
+				$descriptor['settings'],
+				'settings',
+				array( 'email', 'form_rows', 'submit', 'submission_redirection', 'form_restriction', 'multi_part', 'pdf_submission', 'post_tax_category', 'post_tax_category_value', 'post_tax_tags', 'post_tax_tags_value', 'score_feedback', 'conversational_forms', 'telegram', 'sms_notifications', 'slack', 'qr_generator', 'multi_part_conditional', 'social_login_network_select' )
+			);
+		}
+
+		if ( isset( $descriptor['form_fields_patch'] ) && is_array( $descriptor['form_fields_patch'] ) ) {
+			$fields = isset( $data['form_fields'] ) && is_array( $data['form_fields'] ) ? $data['form_fields'] : array();
+
+			foreach ( $descriptor['form_fields_patch'] as $fid => $patch ) {
+				if ( ! isset( $fields[ $fid ] ) || ! is_array( $patch ) ) {
+					continue;
+				}
+
+				$problems = array_merge( $problems, self::kind_problems( $fields[ $fid ], $patch, 'form_fields_patch.' . $fid, array( 'choices', 'conditionals', 'country_list', 'lookup_filter_by_field_name' ) ) );
+
+				if ( isset( $patch['choices'] ) && is_array( $patch['choices'] ) && count( array_filter( $patch['choices'], 'is_array' ) ) !== count( $patch['choices'] ) ) {
+					$problems[] = sprintf( 'form_fields_patch.%s.choices must be a list of objects such as {"label":"Red"}.', $fid );
+				}
+			}
+		}
+
+		return array_values( array_unique( $problems ) );
+	}
+
+	/**
+	 * Where new values change kind from the saved ones. A key not saved yet must be a list when it is one of $lists,
+	 * and text, a number or true/false otherwise; that rule applies at the top level only.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array      $saved  Saved values.
+	 * @param array      $values New values.
+	 * @param string     $path   Where they are, for the message.
+	 * @param array|null $lists  Keys that hold a list, or null below the top level.
+	 * @return string[]
+	 */
+	protected static function kind_problems( array $saved, array $values, $path, $lists = null ) {
+		$problems = array();
+
+		foreach ( $values as $key => $value ) {
+			if ( isset( $saved[ $key ] ) ) {
+				$list = is_array( $saved[ $key ] );
+			} elseif ( null !== $lists ) {
+				$list = in_array( (string) $key, $lists, true );
+			} else {
+				continue;
+			}
+
+			if ( is_array( $value ) !== $list ) {
+				$problems[] = sprintf( '%s.%s must be %s.', $path, $key, $list ? 'a list or object' : 'text, a number or true/false' );
+			} elseif ( $list && isset( $saved[ $key ] ) ) {
+				$problems = array_merge( $problems, self::kind_problems( $saved[ $key ], $value, $path . '.' . $key ) );
+			}
+		}
+
+		return $problems;
 	}
 
 	/**

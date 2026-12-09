@@ -329,6 +329,17 @@ class EVF_Install {
 	 * Sets up the default options used on the settings page.
 	 */
 	private static function create_options() {
+		if (
+			! self::is_new_install()
+			&& version_compare( (string) get_option( 'everest_forms_version' ), '3.5.0', '>=' )
+			&& false === get_option( EVF_AI_Access::ENABLED_OPTION )
+		) {
+			add_option( EVF_AI_Access::ENABLED_OPTION, 'yes' );
+			add_option( EVF_AI_Access::CHANGES_OPTION, 'yes' );
+			add_option( EVF_AI_Access::AREAS_OPTION, array( 'forms', 'entries', 'addons', 'analytics' ) );
+			add_option( EVF_AI_Connect::OLD_SITE_OPTION, 'yes' );
+		}
+
 		// Include settings so that we can run through defaults.
 		include_once __DIR__ . '/admin/class-evf-admin-settings.php';
 
@@ -516,7 +527,7 @@ class EVF_Install {
 	 *
 	 * @return array $capabilities Core capabilities.
 	 */
-	private static function get_core_capabilities() {
+	public static function get_core_capabilities() {
 		$capabilities = array();
 
 		$capabilities['core'] = array(
