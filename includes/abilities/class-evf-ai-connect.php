@@ -1047,8 +1047,8 @@ JS;
 			'activate' => __( 'Activate MCP Adapter', 'everest-forms' ),
 		);
 		$texts   = array(
-			'install'  => __( 'Install MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. Nothing else needs to change.', 'everest-forms' ),
-			'activate' => __( 'Activate MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. Nothing else needs to change.', 'everest-forms' ),
+			'install'  => __( 'Install MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. They may ask you to approve their tools again.', 'everest-forms' ),
+			'activate' => __( 'Activate MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. They may ask you to approve their tools again.', 'everest-forms' ),
 		);
 		$dismiss = wp_nonce_url( add_query_arg( 'evf-hide-notice', 'ai_moved' ), 'everest_forms_hide_notices_nonce', '_evf_notice_nonce' );
 		?>
