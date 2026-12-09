@@ -571,15 +571,27 @@
 
 		$(document).on("click", "#evf-ai-check", function () {
 			var button = $(this).prop("disabled", true);
+			var status = $("#evf-ai-ready-status");
+			var before = { text: status.text(), className: status.attr("class") };
 
-			$("#evf-ai-ready-status").removeClass("is-ok is-bad").addClass("is-loading").text(i18n.checking);
+			function restore(response) {
+				status.attr("class", before.className).text(before.text);
+				toast(message(response), "error");
+			}
+
+			status.removeClass("is-ok is-bad").addClass("is-loading").text(i18n.checking);
 			$("#evf-ai-checks").children().addClass("is-loading");
 
 			post("evf_ai_connect_check")
 				.done(function (response) {
-					if (response.success) {
+					if (response && response.success) {
 						applyState(response.data);
+					} else {
+						restore(response);
 					}
+				})
+				.fail(function (xhr) {
+					restore(xhr.responseJSON);
 				})
 				.always(function () {
 					$("#evf-ai-checks").children().removeClass("is-loading");
