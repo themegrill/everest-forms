@@ -1073,6 +1073,17 @@ class EVF_Abilities {
 		 *
 		 * @param array $definitions List of array( 'name' => string, 'args' => array ) as passed to wp_register_ability().
 		 */
-		return apply_filters( 'everest_forms_ability_definitions', $definitions );
+		$definitions = apply_filters( 'everest_forms_ability_definitions', $definitions );
+
+		return array_values(
+			array_filter(
+				(array) $definitions,
+				function ( $definition ) {
+					return isset( $definition['name'], $definition['args']['execute_callback'] )
+						&& is_string( $definition['name'] )
+						&& is_callable( $definition['args']['execute_callback'] );
+				}
+			)
+		);
 	}
 }
