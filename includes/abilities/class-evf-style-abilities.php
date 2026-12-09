@@ -680,6 +680,10 @@ class EVF_Style_Abilities {
 			return new WP_Error( 'evf_form_not_found', 'Form not found.', array( 'status' => 404 ) );
 		}
 
+		if ( 'trash' === $form->post_status ) {
+			return new WP_Error( 'evf_form_trashed', 'The form is in the trash. Use restore-form to bring it back first.', array( 'status' => 409 ) );
+		}
+
 		return $form;
 	}
 
