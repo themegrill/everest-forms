@@ -4860,9 +4860,22 @@ function evf_sanitize_entry($entry = array())
 				case 'radio':
 				case 'checkbox':
 				case 'select':
+					$known = array();
+					foreach ( isset( $field['choices'] ) && is_array( $field['choices'] ) ? $field['choices'] : array() as $choice ) {
+						foreach ( array( 'label', 'value' ) as $part ) {
+							if ( isset( $choice[ $part ] ) && is_string( $choice[ $part ] ) ) {
+								$known[] = $choice[ $part ];
+							}
+						}
+					}
+
 					$entry['form_fields'][ $key ] = map_deep(
 						$entry['form_fields'][ $key ],
-						function ( $value ) {
+						function ( $value ) use ( $known ) {
+							if ( in_array( $value, $known, true ) ) {
+								return $value;
+							}
+
 							return preg_match( '/\<.*\>/', $value ) ? wp_kses_post( $value ) : sanitize_text_field( $value );
 						}
 					);

@@ -44,6 +44,27 @@ class EVF_Sanitize_Entry_Test extends WP_UnitTestCase {
 			);
 		}
 
+		$form_fields['img'] = array(
+			'id'             => 'img',
+			'type'           => 'radio',
+			'label'          => 'Age',
+			'choices_images' => '1',
+			'choices'        => array(
+				1 => array(
+					'label' => 'Kid < 18',
+					'value' => '',
+					'image' => 'https://example.org/kid.png',
+				),
+				2 => array(
+					'label' => 'Teen &lt; 13',
+					'value' => '',
+					'image' => 'https://example.org/teen.png',
+				),
+			),
+		);
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
 		$this->form_id = self::factory()->post->create(
 			array(
 				'post_type'    => 'everest_form',
@@ -117,6 +138,26 @@ class EVF_Sanitize_Entry_Test extends WP_UnitTestCase {
 				)
 			)
 		);
+	}
+
+	/**
+	 * An image choice keeps its image whether its saved label has a raw "<" or "&lt;".
+	 */
+	public function test_less_than_labels_keep_their_images() {
+		$form_data = evf_decode( get_post_field( 'post_content', $this->form_id ) );
+		$radio     = new EVF_Field_Radio();
+
+		foreach ( array(
+			'Kid < 18'  => 'https://example.org/kid.png',
+			'Teen < 13' => 'https://example.org/teen.png',
+		) as $submitted => $image ) {
+			$fields = $this->sanitize( array( 'img' => $submitted ) );
+			$radio->format( 'img', $fields['img'], $form_data, 'img' );
+
+			$saved = evf()->task->form_fields['img']['value'];
+
+			$this->assertSame( $image, isset( $saved['image'] ) ? $saved['image'] : '', $submitted );
+		}
 	}
 
 	/**
