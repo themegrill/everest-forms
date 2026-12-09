@@ -1792,7 +1792,7 @@ class EVF_Abilities_Handlers {
 		foreach ( array_keys( $settings ) as $key ) {
 			$where = '' === $path ? (string) $key : $path . '.' . $key;
 
-			if ( preg_match( '/(webhooks?|webhook_url|api_?key|token|secret|password)$/i', (string) $key ) ) {
+			if ( preg_match( '/(webhooks?|webhook_url|api_?key|_key|token|secret|password)$/i', (string) $key ) ) {
 				unset( $settings[ $key ] );
 				$dropped[] = $where;
 			} elseif ( is_array( $settings[ $key ] ) ) {
