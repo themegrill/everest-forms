@@ -4849,16 +4849,7 @@ function evf_sanitize_entry($entry = array())
 		$key = sanitize_text_field($key);
 		if (array_key_exists($key, $entry['form_fields'])) {
 			switch ($field['type']) {
-				case 'email':
-					if (isset($entry['form_fields'][$key]['primary'])) {
-						$entry['form_fields'][$key]['primary']   = sanitize_email($entry['form_fields'][$key]['primary']);
-						$entry['form_fields'][$key]['secondary'] = sanitize_email($entry['form_fields'][$key]['secondary']);
-					} else {
-						$entry['form_fields'][$key] = sanitize_email($entry['form_fields'][$key]);
-					}
-					break;
 				case 'file-upload':
-				case 'signature':
 				case 'image-upload':
 					if ( is_array( $entry['form_fields'][ $key ] ) ) {
 						$entry['form_fields'][ $key ] = array();
@@ -4866,16 +4857,25 @@ function evf_sanitize_entry($entry = array())
 						$entry['form_fields'][ $key ] = esc_url_raw( $entry['form_fields'][ $key ] );
 					}
 					break;
+				case 'radio':
+				case 'checkbox':
+				case 'select':
+					$entry['form_fields'][ $key ] = map_deep(
+						$entry['form_fields'][ $key ],
+						function ( $value ) {
+							return preg_match( '/\<.*\>/', $value ) ? wp_kses_post( $value ) : sanitize_text_field( $value );
+						}
+					);
+					break;
 				case 'textarea':
-				case 'html':
-				case 'privacy-policy':
-					// A request can submit this field as an array (e.g. form_fields[<id>][]); wp_kses_post() expects a string and fatals on anything else.
-					$entry['form_fields'][$key] = wp_kses_post( is_scalar( $entry['form_fields'][$key] ) ? $entry['form_fields'][$key] : '' );
+				case 'ai':
+					$entry['form_fields'][ $key ] = sanitize_textarea_field( is_scalar( $entry['form_fields'][ $key ] ) ? $entry['form_fields'][ $key ] : '' );
 					break;
 				case 'wysiwyg':
 					$entry['form_fields'][$key] = evf_sanitize_wysiwyg( is_scalar( $entry['form_fields'][$key] ) ? $entry['form_fields'][$key] : '' );
 					break;
 				case 'repeater-fields':
+				case 'password':
 					$entry['form_fields'][$key] = $entry['form_fields'][$key];
 					break;
 				case 'likert':
@@ -4909,8 +4909,9 @@ function evf_sanitize_entry($entry = array())
 					}
 			}
 		}
-		return $entry;
 	}
+
+	return $entry;
 }
 
 /**
