@@ -89,7 +89,7 @@ class EVF_AI_Connect {
 	}
 
 	/**
-	 * Keep the AI user to the MCP routes, so its password cannot use the rest of the REST API.
+	 * Keep the AI user to the MCP Adapter route, so its password cannot use the rest of the REST API or other MCP servers.
 	 *
 	 * @since 3.6.8
 	 *
@@ -101,7 +101,7 @@ class EVF_AI_Connect {
 	public static function limit_rest( $result, $server, $request ) {
 		$route = $request->get_route();
 
-		if ( null !== $result || 0 === strpos( $route, '/mcp/' ) || '/' . self::OLD_ROUTE === $route || ! self::is_ai_user( get_current_user_id() ) ) {
+		if ( null !== $result || in_array( $route, array( '/' . self::ADAPTER_ROUTE, '/' . self::OLD_ROUTE ), true ) || ! self::is_ai_user( get_current_user_id() ) ) {
 			return $result;
 		}
 
