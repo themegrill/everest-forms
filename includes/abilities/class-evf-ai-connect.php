@@ -43,7 +43,7 @@ class EVF_AI_Connect {
 	const OLD_ROUTE = 'everest-forms/v1/mcp';
 
 	/**
-	 * Option set on sites updated from a version with that address, until they see the MCP Adapter is needed.
+	 * Option set when an AI app calls that address while the MCP Adapter is inactive: 'yes' shows the notice, 'dismissed' keeps it hidden.
 	 */
 	const MOVED_OPTION = 'everest_forms_ai_moved_notice';
 
@@ -1058,6 +1058,8 @@ JS;
 	 */
 	public static function forward_old_route( $request ) {
 		if ( ! self::adapter_active() ) {
+			add_option( self::MOVED_OPTION, 'yes' );
+
 			$message = json_decode( $request->get_body(), true );
 
 			return new WP_REST_Response(
@@ -1081,7 +1083,7 @@ JS;
 	}
 
 	/**
-	 * Tell owners of sites updated from a version with the old MCP address that AI apps now need the MCP Adapter.
+	 * Tell the site owner, once an AI app has called the old MCP address without the MCP Adapter, that it needs the Adapter.
 	 *
 	 * @since 3.6.8
 	 */
@@ -1117,15 +1119,15 @@ JS;
 			'activate' => __( 'Activate MCP Adapter', 'everest-forms' ),
 		);
 		$texts   = array(
-			'install'  => __( 'Install MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. They may ask you to approve their tools again.', 'everest-forms' ),
-			'activate' => __( 'Activate MCP Adapter, the official WordPress plugin, to keep the AI apps you connected before, such as Claude, working. They may ask you to approve their tools again.', 'everest-forms' ),
+			'install'  => __( 'An AI app, such as Claude, tried to connect to Everest Forms through its old address. Install MCP Adapter, the official WordPress plugin, to keep it working. It may ask you to approve its tools again.', 'everest-forms' ),
+			'activate' => __( 'An AI app, such as Claude, tried to connect to Everest Forms through its old address. Activate MCP Adapter, the official WordPress plugin, to keep it working. It may ask you to approve its tools again.', 'everest-forms' ),
 		);
 		$dismiss = wp_nonce_url( add_query_arg( 'evf-hide-notice', 'ai_moved' ), 'everest_forms_hide_notices_nonce', '_evf_notice_nonce' );
 		?>
 		<div class="updated everest-forms-message evf-ai-moved-notice inline">
 			<a class="notice-dismiss" href="<?php echo esc_url( $dismiss ); ?>"><span class="screen-reader-text"><?php esc_html_e( 'Dismiss', 'everest-forms' ); ?></span></a>
 			<p><strong><?php esc_html_e( 'Everest Forms: AI apps now connect through MCP Adapter', 'everest-forms' ); ?></strong></p>
-			<p><?php echo esc_html( isset( $texts[ $step ] ) ? $texts[ $step ] : __( 'The AI apps you connected before, such as Claude, need MCP Adapter, the official WordPress plugin, to keep working.', 'everest-forms' ) ); ?></p>
+			<p><?php echo esc_html( isset( $texts[ $step ] ) ? $texts[ $step ] : __( 'An AI app, such as Claude, tried to connect to Everest Forms through its old address. It needs MCP Adapter, the official WordPress plugin, to keep working.', 'everest-forms' ) ); ?></p>
 			<?php if ( 'failed' === $result ) : ?>
 				<p><?php esc_html_e( 'MCP Adapter could not be installed from here. Install it from the Plugins screen, or try again under Everest Forms, Settings, AI Abilities.', 'everest-forms' ); ?></p>
 			<?php endif; ?>
@@ -1142,7 +1144,7 @@ JS;
 	}
 
 	/**
-	 * Whether the current screen shows the update notice: the dashboard, the plugins screen and Everest Forms screens,
+	 * Whether the current screen shows the update notice: the plugins screen and Everest Forms screens,
 	 * for someone who manages the site.
 	 *
 	 * @since 3.6.8
@@ -1152,7 +1154,7 @@ JS;
 	private static function on_notice_screen() {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 
-		return current_user_can( 'manage_options' ) && $screen && ( in_array( $screen->id, evf_get_screen_ids(), true ) || in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) );
+		return current_user_can( 'manage_options' ) && $screen && ( in_array( $screen->id, evf_get_screen_ids(), true ) || 'plugins' === $screen->id );
 	}
 
 	/**
@@ -1196,7 +1198,7 @@ JS;
 	 * @since 3.6.8
 	 */
 	public static function forget_moved() {
-		delete_option( self::MOVED_OPTION );
+		update_option( self::MOVED_OPTION, 'dismissed' );
 	}
 
 	/**
