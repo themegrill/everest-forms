@@ -61,3 +61,4 @@ phpunit-watcher.yml
 # playwright run artefacts
 playwright-report/
 test-results/
+/build-test/
