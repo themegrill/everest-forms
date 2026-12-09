@@ -69,6 +69,7 @@ class EVF_AI_Connect {
 		add_action( 'admin_post_evf_ai_install_adapter', array( __CLASS__, 'install_from_notice' ) );
 		add_action( 'everest_forms_hide_ai_moved_notice', array( __CLASS__, 'forget_moved' ) );
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'limit_rest' ), 10, 3 );
+		add_filter( 'wp_register_ability_args', array( __CLASS__, 'limit_abilities' ), 10, 2 );
 		add_filter( 'wp_authenticate_application_password_errors', array( __CLASS__, 'rest_only' ), 10, 2 );
 		add_action( 'add_option_' . EVF_AI_Access::ENABLED_OPTION, array( __CLASS__, 'revoke_when_off' ), 10, 2 );
 		add_action( 'update_option_' . EVF_AI_Access::ENABLED_OPTION, array( __CLASS__, 'revoke_when_off' ), 10, 2 );
@@ -105,6 +106,64 @@ class EVF_AI_Connect {
 		}
 
 		return new WP_Error( 'evf_ai_rest_limited', __( 'This login only works for AI apps, through the MCP connection.', 'everest-forms' ), array( 'status' => 403 ) );
+	}
+
+	/**
+	 * Keep the AI user to Everest Forms abilities, so the MCP Adapter cannot hand it other plugins' tools.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @param array  $args Ability arguments.
+	 * @param string $name Ability name, with its namespace.
+	 * @return array
+	 */
+	public static function limit_abilities( $args, $name ) {
+		if ( 0 === strpos( $name, EVF_Abilities::NAMESPACE_ID . '/' ) || ! isset( $args['permission_callback'] ) || ! is_callable( $args['permission_callback'] ) ) {
+			return $args;
+		}
+
+		$own        = function ( $ability ) {
+			return is_string( $ability ) && 0 === strpos( $ability, EVF_Abilities::NAMESPACE_ID . '/' );
+		};
+		$adapter    = 0 === strpos( $name, self::ADAPTER_SLUG . '/' );
+		$permission = $args['permission_callback'];
+
+		$args['permission_callback'] = function () use ( $permission, $adapter, $own ) {
+			$input = func_get_args();
+
+			if ( self::is_ai_user( get_current_user_id() ) ) {
+				$target = isset( $input[0]['ability_name'] ) ? $input[0]['ability_name'] : null;
+
+				if ( ! $adapter || ( null !== $target && ! $own( $target ) ) ) {
+					return new WP_Error( 'evf_ai_ability_limited', __( 'This login only works with Everest Forms abilities.', 'everest-forms' ), array( 'status' => 403 ) );
+				}
+			}
+
+			return call_user_func_array( $permission, $input );
+		};
+
+		if ( self::ADAPTER_SLUG . '/discover-abilities' === $name && isset( $args['execute_callback'] ) && is_callable( $args['execute_callback'] ) ) {
+			$execute = $args['execute_callback'];
+
+			$args['execute_callback'] = function () use ( $execute, $own ) {
+				$result = call_user_func_array( $execute, func_get_args() );
+
+				if ( self::is_ai_user( get_current_user_id() ) && isset( $result['abilities'] ) && is_array( $result['abilities'] ) ) {
+					$result['abilities'] = array_values(
+						array_filter(
+							$result['abilities'],
+							function ( $ability ) use ( $own ) {
+								return isset( $ability['name'] ) && $own( $ability['name'] );
+							}
+						)
+					);
+				}
+
+				return $result;
+			};
+		}
+
+		return $args;
 	}
 
 	/**
