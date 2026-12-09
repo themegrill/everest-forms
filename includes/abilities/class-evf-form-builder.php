@@ -845,7 +845,7 @@ class EVF_Form_Builder {
 				isset( $data['settings'] ) && is_array( $data['settings'] ) ? $data['settings'] : array(),
 				$descriptor['settings'],
 				'settings',
-				array( 'email', 'form_rows', 'submit', 'submission_redirection', 'form_restriction', 'multi_part', 'pdf_submission', 'post_tax_category', 'post_tax_category_value', 'post_tax_tags', 'post_tax_tags_value', 'score_feedback', 'conversational_forms', 'telegram', 'sms_notifications', 'slack', 'qr_generator' )
+				array( 'email', 'form_rows', 'submit', 'submission_redirection', 'form_restriction', 'multi_part', 'pdf_submission', 'post_tax_category', 'post_tax_category_value', 'post_tax_tags', 'post_tax_tags_value', 'score_feedback', 'conversational_forms', 'telegram', 'sms_notifications', 'slack', 'qr_generator', 'multi_part_conditional', 'social_login_network_select' )
 			);
 		}
 
@@ -857,7 +857,7 @@ class EVF_Form_Builder {
 					continue;
 				}
 
-				$problems = array_merge( $problems, self::kind_problems( $fields[ $fid ], $patch, 'form_fields_patch.' . $fid, array( 'choices', 'conditionals', 'country_list' ) ) );
+				$problems = array_merge( $problems, self::kind_problems( $fields[ $fid ], $patch, 'form_fields_patch.' . $fid, array( 'choices', 'conditionals', 'country_list', 'lookup_filter_by_field_name' ) ) );
 
 				if ( isset( $patch['choices'] ) && is_array( $patch['choices'] ) && count( array_filter( $patch['choices'], 'is_array' ) ) !== count( $patch['choices'] ) ) {
 					$problems[] = sprintf( 'form_fields_patch.%s.choices must be a list of objects such as {"label":"Red"}.', $fid );
