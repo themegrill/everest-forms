@@ -322,7 +322,7 @@ class EVF_AI_Access {
 							return $blocked;
 						}
 
-						return is_callable( $permission ) ? call_user_func( $permission, $input ) : true;
+						return is_callable( $permission ) ? call_user_func( $permission, $input ) : false;
 					}
 				)
 			);

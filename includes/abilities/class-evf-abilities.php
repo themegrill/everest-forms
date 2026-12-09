@@ -1079,9 +1079,10 @@ class EVF_Abilities {
 			array_filter(
 				(array) $definitions,
 				function ( $definition ) {
-					return isset( $definition['name'], $definition['args']['execute_callback'] )
+					return isset( $definition['name'], $definition['args']['execute_callback'], $definition['args']['permission_callback'] )
 						&& is_string( $definition['name'] )
-						&& is_callable( $definition['args']['execute_callback'] );
+						&& is_callable( $definition['args']['execute_callback'] )
+						&& is_callable( $definition['args']['permission_callback'] );
 				}
 			)
 		);
