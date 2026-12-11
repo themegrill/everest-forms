@@ -1,3 +1,5 @@
+# Style Customizer compiles Bourbon at runtime; keep it. Must stay above *.scss (rsync: first match wins).
++ /assets/css/bourbon/***
 .*
 .*/
 *.md
@@ -11,7 +13,6 @@ tests/
 node_modules/
 playwright-report/
 test-results/
-none
 package-lock.json
 package.json
 phpcs.xml.dist
@@ -19,3 +20,15 @@ phpunit.xml.dist
 phpunit-watcher.yml.dist
 README.md
 renovate.json
+
+# Source / tooling not needed at runtime.
+*.scss
+*.map
+/src/
+/docs/
+/bin/
+/wp
+composer.json
+dist/*.LICENSE.txt
+vendor/composer/installers/
+vendor/bin/
