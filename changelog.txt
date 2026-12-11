@@ -1,5 +1,75 @@
 == Changelog ==
 
+= 3.6.7       - 02-12-2026
+* Fix 		  - Improved security of form-migrator notice handling.
+* Fix 		  - Improved security of form rendering.
+* Fix 		  - Improved security of remote request handling.
+* Fix 		  - Improved security of temporary uploads.
+* Fix 		  - Give each uploaded file a unique random filename suffix when saved.
+* Fix 		  - Prevented CSV export crashes for forms using Checkbox or Dropdown Likert answers.
+* Fix 		  - Improved security of file uploads.
+* Fix 		  - Improved security of date/time field initialization.
+* Enhance 	  - Live Preview with demo forms on the wordpress.org plugin page.
+= 3.6.6       - 27-11-2026
+* Tweak 	  - Updated ThemeGrill SDK to version 1.0.6.
+= 3.6.5       - 19-11-2026
+* Fix 		  - Improved security of file deletion when deleting form entries.
+* Fix 		  - Improved security of coupon data handling on form submission.
+* Fix 		  - Improved security of the addon install and activation REST endpoints.
+* Fix 		  - Improved security of WYSIWYG field content stored and shown in form entries.
+= 3.6.4       - 05-11-2026
+* Enhance 	  - Improved handling of signature files in email notification attachments.
+* Fix 		  - Improved security of form data exposed in the block editor and email preview.
+* Fix 		  - Improved security of form editing permissions and custom CSS/JS output.
+* Fix 		  - Custom JavaScript containing double quotes did not run on the form page.
+
+= 3.6.3       - 15-10-2026
+* Fix 		  - Improved security of smart tag resolution for hidden field values.
+* Fix 		  - Improved security of file type restrictions in upload field requests.
+* Fix 		  - Improved security of WYSIWYG field values shown in the Entries list.
+* Fix 		  - Improved security of file deletion when processing uploaded file submissions.
+* Fix 		  - Webhook URLs lost percent-encoded characters when the form was saved.
+* Fix 		  - Nonce error message printed outside the error page when refreshing form templates.
+* Fix 		  - Address field State list did not match the country shown when no default country was set.
+* Fix 		  - Editing an entry erased or stripped the formatting of its WYSIWYG answer.
+* Fix 		  - Fatal error on the form or Edit Entry screen when a WYSIWYG value contained a percent sign.
+
+= 3.6.2       - 21-09-2026
+* Fix 		  - Improved security of smart tag processing for submitted form field values.
+* Fix 		  - Improved security of permission checks for MCP-based form and entry access.
+* Fix 		  - Improved security of admin notification message rendering.
+
+= 3.6.1       - 07-09-2026
+* Fix 		  - Date/Time dropdown fields showed today's date instead of the saved value, and Smart Phone fields lost their country code, when editing an existing entry.
+* Fix 		  - Query parameters in external redirect URLs were HTML-encoded, causing incorrect values.
+* Fix 		  - Improved security of file upload field data handling.
+* Fix 		  - Cloud storage integrations (Google Drive, Google Sheets, Google Calendar, OneDrive) did not return the OAuth access code after connecting.
+* Fix 		  - File attachment missing from later email notifications when multiple notifications are enabled on a form.
+* Fix 		  - Country field smart tag rendered blank instead of the selected country.
+* Fix 		  - Manage Columns reorder of S.N. and Entry ID not respected in the Entries table.
+* Fix 		  - Saved image field values (e.g. PDF header/footer logo) could be cleared right after saving if the site's own self-request to verify the image failed.
+* Fix 		  - Style Customizer borders, colors and corner rounding not rendering in the builder's Style panel.
+* Fix 		  - Stray "96" appearing in notification emails sent without a chosen Email Template.
+
+= 3.6.0       - 13-08-2026
+* Enhance 	  - Revamped Style Customizer.
+* Fix 		  - PHP warning in single entry view for coupon field values when the Coupons addon is deactivated.
+* Fix 		  - Integration "Remove Authentication" silently failing with "Connection missing" for Google Drive, Dropbox, Google Calendar, OneDrive, and Amazon S3.
+
+= 3.5.3       - 04-08-2026
+* Enhance 	  - Show active addons list in System Info.
+* Fix 		  - Capability checks.
+* Fix 		  - Loader alignment in form migrator.
+* Fix 		  - Currency symbol issue on subscription field.
+* Fix 		  - Add preset not working for multi choice field.
+* Dev 		  - Conditional logic not working for address field.
+* Fix 		  - Query String example text misaligned beside the input field in Settings > Confirmation.
+* Fix 		  - Original file name not shown for upload fields in All Forms entries view.
+* Fix 		  - Hide repeater "Add Repeater Row" builder control when Pro is inactive.
+* Fix 		  - Google reCAPTCHA/hCaptcha/Turnstile language setting resets to English (UK) after saving.
+* Fix 		  - Field settings tabs sluggish and required double-click to switch.
+* Fix 		  - Renamed Payment admin menu to Payments.
+
 = 3.5.2       - 02-07-2026
 * Fix 		  - Improved security of the addon activation process.
 * Fix 		  - Bulk Add option not opening for Dropdown, Checkbox, and Multiple Choice fields.

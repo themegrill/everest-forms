@@ -67,6 +67,14 @@ class EVF_Form_Task {
 	public $evf_notice_print = false;
 
 	/**
+	 * Success message, display location and form state set for a same-page submission.
+	 *
+	 * @since 3.6.7
+	 * @var array
+	 */
+	public $success_state = array();
+
+	/**
 	 * Primary class constructor.
 	 *
 	 * @since 1.0.0
@@ -87,6 +95,8 @@ class EVF_Form_Task {
 		 */
 		add_action( 'before_delete_post', array( $this, 'delete_entry_files_before_form_delete' ), 10, 1 );
 		add_action( 'everest_forms_before_delete_entries', array( $this, 'delete_entry_files' ), 10, 1 );
+		add_action( 'everest_forms_after_delete_entries', 'evf_release_booked_slot', 10, 2 );
+		add_action( 'deleted_post', 'evf_delete_form_entries', 10, 2 );
 	}
 
 	/**
@@ -570,6 +580,8 @@ class EVF_Form_Task {
 			// Pass the form created date into the form data.
 			$this->form_data['created'] = $form->post_date;
 
+			$files_to_delete = array();
+
 			// Format and Sanitize inputs.
 			foreach ( (array) $this->form_data['form_fields'] as $field ) {
 				$field_id     = $field['id'];
@@ -598,51 +610,13 @@ class EVF_Form_Task {
 						$deleted_files = isset( $_POST[ 'everest_forms_' . $form_id . '_delete_' . $field_id ] )
 							? stripslashes_deep( $_POST[ 'everest_forms_' . $form_id . '_delete_' . $field_id ] )
 							: '';
+						$deleted_files = is_string( $deleted_files ) ? json_decode( $deleted_files, true ) : array();
 
-						if ( ! empty( $deleted_files ) ) {
-							$deleted_files = json_decode( $deleted_files, true );
+						foreach ( (array) $deleted_files as $file ) {
+							$file = is_string( $file ) ? json_decode( $file, true ) : null;
 
-							if ( is_array( $deleted_files ) ) {
-								$upload_dir      = wp_get_upload_dir();
-								$uploads_baseurl = trailingslashit( $upload_dir['baseurl'] );
-								$uploads_basedir = wp_normalize_path( trailingslashit( $upload_dir['basedir'] ) );
-
-								foreach ( $deleted_files as $file ) {
-									$file = json_decode( $file, true );
-
-									if ( empty( $file['value'] ) || ! is_string( $file['value'] ) ) {
-										continue;
-									}
-
-									$file_url = esc_url_raw( $file['value'] );
-
-									if ( 0 !== strpos( $file_url, $uploads_baseurl ) ) {
-										continue;
-									}
-
-									$path      = wp_parse_url( $file_url, PHP_URL_PATH );
-									$base_path = wp_parse_url( $uploads_baseurl, PHP_URL_PATH );
-
-									if ( ! is_string( $path ) || ! is_string( $base_path ) || 0 !== strpos( $path, $base_path ) ) {
-										continue;
-									}
-
-									$relative_path = ltrim( substr( $path, strlen( $base_path ) ), '/' );
-									$candidate     = wp_normalize_path( $uploads_basedir . $relative_path );
-									$resolved_path = realpath( $candidate );
-
-									if ( false === $resolved_path ) {
-										continue;
-									}
-
-									$resolved_path = wp_normalize_path( $resolved_path );
-
-									if ( 0 !== strpos( $resolved_path, $uploads_basedir ) ) {
-										continue;
-									}
-
-									FormHelper::remove_file( $file_url );
-								}
+							if ( FormHelper::is_valid_file_key( $form_id, $field_id, $file ) ) {
+								$files_to_delete[] = $file['value'];
 							}
 						}
 					}
@@ -722,14 +696,27 @@ class EVF_Form_Task {
 			$logger->notice( sprintf( 'Everest Form Process After: %s', evf_print_r( $this->form_fields, true ) ) );
 
 			/**
-			 *  Apply smart tags to form fields values.
+			 * Apply smart tags to form fields values.
+			 *
+			 * Resolved strictly from the field's own admin-configured default_value
+			 * (the trusted form definition), never from the submitted value, so a
+			 * crafted request body cannot inject arbitrary smart tags such as
+			 * {post_meta key=...}. See https://github.com/themegrill/everest-forms/pull/1667.
 			 *
 			 * @since 3.2.3
 			 */
 			foreach ( $this->form_fields as $key => $value ) {
-				if ( ! empty( $value['value'] ) && is_string( $value['value'] ) && strpos( $value['value'], '{' ) !== false ) {
-					$this->form_fields[ $key ]['value'] = apply_filters( 'everest_forms_process_smart_tags', $value['value'], $this->form_data, $this->form_fields );
+				if ( 'hidden' !== $value['type'] ) {
+					continue;
 				}
+
+				if ( ! isset( $value['value'] ) || ! is_string( $value['value'] ) ) {
+					continue;
+				}
+
+				$default_value = isset( $this->form_data['form_fields'][ $key ]['default_value'] ) ? $this->form_data['form_fields'][ $key ]['default_value'] : '';
+
+				$this->form_fields[ $key ]['value'] = $this->resolve_hidden_field_default_tags( $value['value'], $default_value, $this->form_data, $this->form_fields );
 			}
 
 			// One last error check - don't proceed if there are any errors.
@@ -766,16 +753,30 @@ class EVF_Form_Task {
 				if ( is_array( $decoded_coupons ) ) {
 					foreach ( $decoded_coupons as $coupon ) {
 						$field_id = isset( $coupon['field_id'] ) ? $coupon['field_id'] : '';
-						if ( ! empty( $field_id ) && isset( $this->form_fields[ $field_id ] ) ) {
-							if ( ! is_array( $this->form_fields[ $field_id ]['value'] ) ) {
-								$this->form_fields[ $field_id ]['value'] = array();
-							}
-							$this->form_fields[ $field_id ]['value'][] = $coupon;
+
+						if (
+							empty( $field_id )
+							|| ! isset( $this->form_fields[ $field_id ] )
+							|| ! isset( $this->form_data['form_fields'][ $field_id ]['type'] )
+							|| 'payment-coupon' !== $this->form_data['form_fields'][ $field_id ]['type']
+						) {
+							continue;
 						}
+
+						if ( ! is_array( $this->form_fields[ $field_id ]['value'] ) ) {
+							$this->form_fields[ $field_id ]['value'] = array();
+						}
+						$this->form_fields[ $field_id ]['value'][] = $coupon;
 					}
 				}
 			}
 			$entry_id = $this->entry_save( $this->form_fields, $entry, $this->form_data['id'], $this->form_data );
+
+			if ( ! is_wp_error( $entry_id ) ) {
+				foreach ( $files_to_delete as $file_url ) {
+					FormHelper::remove_file( $file_url );
+				}
+			}
 
 			do_action( 'everest_forms_process_user_registration', $this->form_fields, $entry, $this->form_data, $entry_id );
 
@@ -979,7 +980,7 @@ class EVF_Form_Task {
 					} else {
 						$redirect_url = $settings['external_url'];
 					}
-					$response_data['redirect_url']               = ! empty( $redirect_url ) ? esc_url( $redirect_url ) : 'undefined';
+					$response_data['redirect_url']               = ! empty( $redirect_url ) ? esc_url_raw( $redirect_url ) : 'undefined';
 					$response_data['enable_redirect_in_new_tab'] = isset( $settings['enable_redirect_in_new_tab'] ) ? $settings['enable_redirect_in_new_tab'] : false;
 
 				} elseif ( isset( $settings['redirect_to'] ) && 'custom_page' === $settings['redirect_to'] ) {
@@ -993,7 +994,7 @@ class EVF_Form_Task {
 					} else {
 						$redirect_url = get_page_link( $settings['custom_page'] );
 					}
-					$response_data['redirect_url'] = ! empty( $redirect_url ) ? esc_url( $redirect_url ) : 'undefined';
+					$response_data['redirect_url'] = ! empty( $redirect_url ) ? esc_url_raw( $redirect_url ) : 'undefined';
 
 				}
 			} else {
@@ -1010,7 +1011,7 @@ class EVF_Form_Task {
 					$response_data['message'] = $submission_redirection_process['settings']['successful_form_submission_message'];
 
 				} else {
-					$response_data['redirect_url']               = esc_url( $submission_redirection_process['external_url'] );
+					$response_data['redirect_url']               = esc_url_raw( $submission_redirection_process['external_url'] );
 					$response_data['enable_redirect_in_new_tab'] = isset( $settings['enable_redirect_in_new_tab'] ) ? $settings['enable_redirect_in_new_tab'] : false;
 				}
 			}
@@ -1028,8 +1029,8 @@ class EVF_Form_Task {
 				evf_add_notice( $message, 'success' );
 			}
 
-			$form_state_type                 = isset( $this->form_data['settings']['form_state_type'] ) ? $this->form_data['settings']['form_state_type'] : 'hide';
-			$_REQUEST['evf_form_state_type'] = sanitize_text_field( $form_state_type );
+			$form_state_type                        = isset( $this->form_data['settings']['form_state_type'] ) ? $this->form_data['settings']['form_state_type'] : 'hide';
+			$this->success_state['form_state_type'] = sanitize_text_field( $form_state_type );
 
 		} elseif ( ! empty( $submission_redirection_process ) && 'same' == $submission_redirection_process['redirect_to'] ) {
 			$form_state_type = $submission_redirection_process['settings']['form_state_type'];
@@ -1044,9 +1045,11 @@ class EVF_Form_Task {
 				evf_add_notice( $message, 'success' );
 			}
 			// Setting message to reflect back after page refresh.
-			$_REQUEST['evf_message_display_location'] = sanitize_text_field( $message_display_location );
-			$_REQUEST['evf_form_state_type']          = sanitize_text_field( $form_state_type );
-			$_REQUEST['evf_popup_message']            = wp_kses_post( $message );
+			$this->success_state = array(
+				'message_display_location' => sanitize_text_field( $message_display_location ),
+				'form_state_type'          => sanitize_text_field( $form_state_type ),
+				'message'                  => wp_kses_post( $message ),
+			);
 		}
 		$logger->info(
 			'Everest Forms After success Message.',
@@ -1287,7 +1290,7 @@ class EVF_Form_Task {
 						<script type="text/javascript">
 							document.addEventListener('DOMContentLoaded', function() {
 								var a = document.createElement('a');
-								a.href = '<?php echo esc_url( $redirect_url ); ?>';
+								a.href = '<?php echo esc_url_raw( $redirect_url ); ?>';
 								a.target = '_blank';
 								a.rel = 'noopener noreferrer';
 								a.style.display = 'none';
@@ -1298,7 +1301,7 @@ class EVF_Form_Task {
 
 								// Fallback if blocked
 								setTimeout(function() {
-									window.location.href = '<?php echo esc_url( $redirect_url ); ?>';
+									window.location.href = '<?php echo esc_url_raw( $redirect_url ); ?>';
 								}, 100);
 							});
 						</script>
@@ -1307,7 +1310,7 @@ class EVF_Form_Task {
 					?>
 					<script type="text/javascript">
 					setTimeout(function() {
-						window.location.replace('<?php echo esc_url( $redirect_url ); ?>');
+						window.location.replace('<?php echo esc_url_raw( $redirect_url ); ?>');
 					}, 100);
 					</script>
 					<?php
@@ -1391,6 +1394,9 @@ class EVF_Form_Task {
 
 		$notifications = isset( $form_data['settings']['email'] ) ? $form_data['settings']['email'] : array();
 
+		// Connections whose attachments still need cleaning up once every notification is sent.
+		$cleanup_connections = array();
+
 		foreach ( $notifications as $connection_id => $notification ) :
 
 			// Don't proceed if email notification is not enabled.
@@ -1455,10 +1461,20 @@ class EVF_Form_Task {
 				$emails->send( trim( $address ), $email['subject'], $email['message'], '', $connection_id );
 			}
 
-			if ( isset( $attachment ) ) {
-				do_action( 'everest_forms_remove_attachments_after_send_email', $attachment, $fields, $form_data, 'entry-email', $connection_id, $entry_id );
-			}
+			$cleanup_connections[] = $connection_id;
 			endforeach;
+
+		/*
+		 * Clean up the attachment files only after every notification has been sent.
+		 * Cleaning up inside the loop deletes the uploaded files (when entry storage is
+		 * disabled) and the generated CSV while later notifications are still pending,
+		 * so those notifications go out without their attachments.
+		 */
+		if ( isset( $attachment ) ) {
+			foreach ( $cleanup_connections as $cleanup_connection_id ) {
+				do_action( 'everest_forms_remove_attachments_after_send_email', $attachment, $fields, $form_data, 'entry-email', $cleanup_connection_id, $entry_id );
+			}
+		}
 	}
 
 	/**
@@ -1537,7 +1553,7 @@ class EVF_Form_Task {
 
 		// Create meta data.
 		if ( $entry_id ) {
-			foreach ( $fields as $field ) {
+			foreach ( $fields as $field_key => $field ) {
 				$field = apply_filters( 'everest_forms_entry_save_fields', $field, $form_data, $entry_id );
 				// Add only whitelisted fields to entry meta.
 				if ( in_array( $field['type'], array( 'html', 'title' ), true ) ) {
@@ -1565,8 +1581,12 @@ class EVF_Form_Task {
 				}
 
 				if ( isset( $field['meta_key'], $field['value'] ) && '' !== $field['value'] ) {
-					if ( ! empty( $field['value'] ) && is_string( $field['value'] ) && strpos( $field['value'], '{' ) !== false ) {
-						$field['value'] = apply_filters( 'everest_forms_process_smart_tags', $field['value'], $form_data, $fields, $entry_id );
+					// Resolved strictly from the field's own admin-configured default_value
+					// (never the submitted value) -- see the matching fix in do_task().
+					if ( 'hidden' === $field['type'] && is_string( $field['value'] ) ) {
+						$field_id       = isset( $field['id'] ) ? $field['id'] : $field_key;
+						$default_value  = isset( $form_data['form_fields'][ $field_id ]['default_value'] ) ? $form_data['form_fields'][ $field_id ]['default_value'] : '';
+						$field['value'] = $this->resolve_hidden_field_default_tags( $field['value'], $default_value, $form_data, $fields, $entry_id );
 					}
 					$entry_metadata = array(
 						'entry_id'   => $entry_id,
@@ -1659,7 +1679,7 @@ class EVF_Form_Task {
 	 */
 	public function load_previous_field_value( $properties, $field, $form_data ) {
 
-		if ( ! isset( $_POST['everest_forms'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! isset( $_POST['everest_forms'] ) || in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return $properties;
 		}
 		$data = ! empty( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -2261,7 +2281,18 @@ class EVF_Form_Task {
 
 		$uploads           = wp_upload_dir();
 		$base_dir          = realpath( $uploads['basedir'] );
-		$everest_forms_dir = $base_dir ? realpath( $base_dir . '/everest_forms_uploads' ) : false;
+		$everest_forms_dir = $base_dir ? $base_dir . '/everest_forms_uploads' : false;
+
+		if ( ! $everest_forms_dir ) {
+			return;
+		}
+
+		// This form's own upload and signature directories. Deletions are confined to
+		// these, so a stored value can never reach another form's files or the shared
+		// everest_forms_uploads root (for example its .htaccess).
+		$form_post     = get_post( $form_id );
+		$form_folder   = $form_post ? $everest_forms_dir . '/' . absint( $form_id ) . '-' . wp_hash( $form_id . $form_post->post_date ) : false;
+		$signature_dir = $everest_forms_dir . '/' . absint( $form_id ) . '/signature';
 
 		foreach ( $get_entry->meta as $meta_key => $meta_value ) {
 			if ( empty( $meta_value ) ) {
@@ -2270,9 +2301,11 @@ class EVF_Form_Task {
 
 			$field_type = isset( $field_types[ $meta_key ] ) ? $field_types[ $meta_key ] : '';
 
-			if ( preg_match( '/signature_/', $meta_key ) || $field_type === 'signature' ) {
-				$this->safe_delete_file( $meta_value, $base_dir );
-			} elseif ( 'file-upload' === $field_type || 'image-upload' === $field_type ) {
+			// Only a field actually configured as a signature holds a stored file path; the
+			// meta key alone is not trusted, because a text field value is attacker-controlled.
+			if ( 'signature' === $field_type ) {
+				$this->safe_delete_file( $meta_value, $signature_dir );
+			} elseif ( $form_folder && ( 'file-upload' === $field_type || 'image-upload' === $field_type ) ) {
 				$files = explode( "\n", $meta_value );
 				foreach ( $files as $file ) {
 					$path_from_url = wp_parse_url( $file, PHP_URL_PATH );
@@ -2286,29 +2319,89 @@ class EVF_Form_Task {
 						$path_from_url
 					);
 
-					$this->safe_delete_file( $uploaded_file, $base_dir );
+					$this->safe_delete_file( $uploaded_file, $form_folder );
+				}
+			}
+		}
+
+		$entry_fields = ! empty( $get_entry->fields ) ? evf_decode( $get_entry->fields ) : array();
+		foreach ( (array) $entry_fields as $entry_field ) {
+			$meta_key = isset( $entry_field['meta_key'] ) ? $entry_field['meta_key'] : '';
+			if ( ! isset( $field_types[ $meta_key ] ) || ! in_array( $field_types[ $meta_key ], array( 'file-upload', 'image-upload' ), true ) || empty( $entry_field['value_raw'] ) || ! is_array( $entry_field['value_raw'] ) ) {
+				continue;
+			}
+
+			foreach ( $entry_field['value_raw'] as $file ) {
+				$attachment_id = isset( $file['attachment_id'] ) ? absint( $file['attachment_id'] ) : 0;
+				if ( $attachment_id && isset( $file['value'] ) && 'attachment' === get_post_type( $attachment_id ) && wp_get_attachment_url( $attachment_id ) === $file['value'] && ! evf_is_attachment_in_use( $attachment_id ) ) {
+					wp_delete_attachment( $attachment_id, true );
 				}
 			}
 		}
 	}
 
 	/**
-	 * Securely delete a file with path validation
+	 * Resolve the hidden field default's own smart tags that are still unresolved in the submitted value.
 	 *
-	 * @param string $path File path to delete
-	 * @param string $allowed_base Base directory path (must be realpath result)
+	 * @since 3.6.3
+	 *
+	 * @param string     $value         Submitted value.
+	 * @param string     $default_value Admin-configured default value.
+	 * @param array      $form_data     Form data.
+	 * @param array      $fields        Form fields.
+	 * @param int|string $entry_id      Entry ID.
+	 * @return string
 	 */
-	private function safe_delete_file( $path, $allowed_base ) {
-		if ( ! $allowed_base || empty( $path ) ) {
+	private function resolve_hidden_field_default_tags( $value, $default_value, $form_data, $fields, $entry_id = '' ) {
+		if ( ! is_string( $default_value ) || ! preg_match_all( '/\{[^{}]+\}/', $default_value, $tags ) ) {
+			return $value;
+		}
+
+		$replacements = array();
+
+		foreach ( array_unique( $tags[0] ) as $tag ) {
+			if ( false !== strpos( $value, $tag ) ) {
+				$replacements[ $tag ] = (string) apply_filters( 'everest_forms_process_smart_tags', $tag, $form_data, $fields, $entry_id );
+			}
+		}
+
+		// strtr() replaces in one pass, so text inserted by a resolved tag is never parsed again.
+		return $replacements ? strtr( $value, $replacements ) : $value;
+	}
+
+	/**
+	 * Securely delete a file, confined to a specific directory.
+	 *
+	 * The resolved file must be a regular file located inside $allowed_dir; anything
+	 * resolving outside of it (via traversal, symlink or a sibling "uploads-*" folder)
+	 * is ignored rather than deleted.
+	 *
+	 * @param string $path        File path to delete.
+	 * @param string $allowed_dir Directory the file must be inside of.
+	 */
+	private function safe_delete_file( $path, $allowed_dir ) {
+		if ( empty( $path ) || ! is_string( $path ) || empty( $allowed_dir ) ) {
 			return;
 		}
-		$normalized_path = wp_normalize_path( $path );
-		$resolved_path   = realpath( $normalized_path );
-		// Validate path is within allowed directory
-		if ( $resolved_path && strpos( $resolved_path, $allowed_base ) === 0 ) {
-			if ( is_file( $resolved_path ) ) {
-				wp_delete_file( $resolved_path );
-			}
+
+		// Reject null-byte poisoning before touching the filesystem.
+		if ( false !== strpos( $path, "\0" ) ) {
+			return;
+		}
+
+		$allowed_dir   = realpath( $allowed_dir );
+		$resolved_path = realpath( wp_normalize_path( $path ) );
+
+		if ( false === $allowed_dir || false === $resolved_path || ! is_file( $resolved_path ) ) {
+			return;
+		}
+
+		// Trailing slash keeps a sibling such as "uploads-backup" from matching "uploads".
+		$allowed_dir   = trailingslashit( wp_normalize_path( $allowed_dir ) );
+		$resolved_path = wp_normalize_path( $resolved_path );
+
+		if ( 0 === strpos( $resolved_path, $allowed_dir ) ) {
+			wp_delete_file( $resolved_path );
 		}
 	}
 

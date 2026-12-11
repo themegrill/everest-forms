@@ -1,6 +1,7 @@
 /* global evf_data, jconfirm, PerfectScrollbar, evfSetClipboard, evfClearClipboard */
 (function ($, evf_data) {
 	var $builder;
+	var evfStyleTabBaseline = null;
 
 	var EVFPanelBuilder = {
 		/**
@@ -705,6 +706,9 @@
 			// Bind edit form actions.
 			EVFPanelBuilder.bindEditActions();
 
+			// Snapshot the just-loaded (saved) form state, to detect unsaved changes later.
+			EVFPanelBuilder.captureStyleTabBaseline();
+
 			// jquery-confirm defaults.
 			jconfirm.defaults = {
 				closeIcon: true,
@@ -1127,9 +1131,11 @@
 			});
 			// Toggle presets list.
 			$(document.body).on('click', '.evf-toggle-presets-list', function (e) {
+				e.preventDefault();
 				$(this)
 					.closest('.everest-forms-field-option')
 					.find('.everest-forms-field-option-row .evf-options-presets')
+					.removeAttr('hidden')
 					.slideToggle();
 			});
 			// Add custom list of options.
@@ -4855,6 +4861,10 @@
 									},
 								},
 							});
+						} else {
+							EVFPanelBuilder.captureStyleTabBaseline();
+							$(document).trigger('everest_forms_form_saved');
+							EVFPanelBuilder.toggleUnsavedStyleNotice();
 						}
 
 						$('.everest-forms-panel-content-wrap').unblock();
@@ -5160,15 +5170,48 @@
 			});
 			EVFPanelBuilder.choicesInit();
 		},
+		captureStyleTabBaseline: function () {
+			var $form = $('form#everest-forms-builder-form');
+			if ($form.length) {
+				evfStyleTabBaseline = $form.serialize();
+			}
+		},
+		hasUnsavedFieldChanges: function () {
+			var $form = $('form#everest-forms-builder-form');
+			if (null === evfStyleTabBaseline || !$form.length) {
+				return false;
+			}
+			return $form.serialize() !== evfStyleTabBaseline;
+		},
 		bindDefaultTabs: function () {
 			$(document).on('click', '.evf-nav-tab-wrapper a', function (e) {
 				e.preventDefault();
 				EVFPanelBuilder.switchTab($(this).data('panel'));
 			});
 		},
+		toggleUnsavedStyleNotice: function () {
+			if ('function' === typeof window.evfScv2SetFormDirty) {
+				window.evfScv2SetFormDirty(EVFPanelBuilder.hasUnsavedFieldChanges());
+			}
+		},
 		switchTab: function (panel) {
 			var $panel = $('#everest-forms-panel-' + panel),
 				$panelBtn = $('.evf-panel-' + panel + '-button');
+
+			// Guard against silently losing unsaved Style Customizer changes when switching
+			// away via this in-app tab click — the existing `beforeunload` handler only
+			// catches a real page close/reload, not this SPA-style panel switch.
+			var currentPanel = $('.evf-nav-tab-wrapper').find('a.nav-tab-active').data('panel');
+			if (
+				'style' === currentPanel &&
+				panel !== currentPanel &&
+				'function' === typeof window.evfScv2IsDirty &&
+				window.evfScv2IsDirty()
+			) {
+				if (!window.confirm(evf_data.i18n_unsaved_style_changes)) {
+					return;
+				}
+			}
 
 			$('.evf-nav-tab-wrapper').find('a').removeClass('nav-tab-active');
 			$panelBtn.addClass('nav-tab-active');
@@ -5218,6 +5261,7 @@
 				EVFPanelBuilder.updateQueryString('tab', panel),
 			);
 			EVFPanelBuilder.switchPanel(panel);
+			EVFPanelBuilder.toggleUnsavedStyleNotice();
 		},
 		updateQueryString: function (key, value, url) {
 			if (!url) url = window.location.href;
@@ -5331,6 +5375,28 @@
 					$('.everest-forms-field-options').find('.no-fields').show();
 				}
 			}
+		},
+		/**
+		 * Drag helper for sidebar field buttons.
+		 *
+		 * The helper is attached to the body, not the sidebar: the sidebar is a fixed-height
+		 * scroll container, so a helper inside it is clipped at the sidebar edge and gets
+		 * stuck there instead of following the cursor onto the canvas.
+		 *
+		 * @return {jQuery} Helper element.
+		 */
+		getFieldDragHelper: function () {
+			var $item = $(this);
+
+			return $item
+				.clone()
+				.addClass('evf-field-drag-helper')
+				.css({
+					width: $item.outerWidth(),
+					boxSizing: 'border-box',
+					zIndex: 100050,
+				})
+				.appendTo(document.body);
 		},
 		bindFields: function () {
 			$('.evf-admin-field-wrapper')
@@ -5450,15 +5516,7 @@
 					start: function () {
 						$(this).addClass('field-dragged');
 					},
-					helper: function () {
-						return $(this)
-							.clone()
-							.insertAfter(
-								$(this)
-									.closest('.everest-forms-tab-content')
-									.siblings('.everest-forms-fields-tab'),
-							);
-					},
+					helper: EVFPanelBuilder.getFieldDragHelper,
 					stop: function () {
 						$(this).removeClass('field-dragged');
 					},
@@ -7342,15 +7400,7 @@
 						start: function () {
 							$(this).addClass('field-dragged');
 						},
-						helper: function () {
-							return $(this)
-								.clone()
-								.insertAfter(
-									$(this)
-										.closest('.everest-forms-tab-content')
-										.siblings('.everest-forms-fields-tab'),
-								);
-						},
+						helper: EVFPanelBuilder.getFieldDragHelper,
 						stop: function () {
 							$(this).removeClass('field-dragged');
 						},
@@ -8203,13 +8253,10 @@ jQuery(function ($) {
 			});
 
 			var $currentGroup = $(this).parent('.everest-forms-field-option-group');
-			// Properly sync the closed/open state: if closed, make open; if open, make closed
 			if ($currentGroup.hasClass('closed')) {
 				$currentGroup.removeClass('closed').addClass('open');
-				$currentGroup.find('.everest-forms-field-option-group-inner').show();
 			} else {
 				$currentGroup.removeClass('open').addClass('closed');
-				$currentGroup.find('.everest-forms-field-option-group-inner').hide();
 			}
 			$('.everest-forms-field-option-group.closed').not($currentGroup).each(function () {
 				$(this).find('.everest-forms-field-option-group-inner').hide();

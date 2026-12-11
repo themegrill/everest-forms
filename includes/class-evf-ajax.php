@@ -111,7 +111,6 @@ class EVF_AJAX {
 			'integration_disconnect'          => false,
 			'rated'                           => false,
 			'review_dismiss'                  => false,
-			'survey_dismiss'                  => false,
 			'allow_usage_dismiss'             => false,
 			'php_notice_dismiss'              => false,
 			'email_failed_notice_dismiss'     => false,
@@ -143,6 +142,7 @@ class EVF_AJAX {
 			'update_tags_in_bulk'             => false,
 			'save_clean_talk_settings'        => true,
 			'get_form_update_nonce'           => true,
+			'get_states'                      => true,
 		);
 
 		foreach ( $ajax_events as $ajax_event => $nopriv ) {
@@ -617,6 +617,16 @@ class EVF_AJAX {
 			$data['form_fields'] = array_merge( array_intersect_key( array_flip( $structure ), $data['form_fields'] ), $data['form_fields'] );
 		}
 
+		$stored_form = evf()->form->get( absint( $data['id'] ), array( 'content_only' => true ) );
+
+		if ( empty( $stored_form['is_new_form'] ) && ! empty( $stored_form['payments'] ) && is_array( $stored_form['payments'] ) ) {
+			foreach ( $stored_form['payments'] as $gateway => $gateway_settings ) {
+				if ( ! isset( $data['payments'][ $gateway ] ) ) {
+					$data['payments'][ $gateway ] = wp_slash( $gateway_settings );
+				}
+			}
+		}
+
 		$form_id = evf()->form->update( $data['id'], $data );
 
 		/**
@@ -697,6 +707,15 @@ class EVF_AJAX {
 	public static function template_activate_addon() {
 		check_ajax_referer( 'everest_forms_template_licence_check', 'security' );
 
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			wp_send_json_error(
+				array(
+					'errorCode'    => 'invalid_permission',
+					'errorMessage' => esc_html__( 'You do not have permission to activate plugins.', 'everest-forms' ),
+				)
+			);
+		}
+
 		if ( empty( $_POST['addon'] ) ) {
 			wp_send_json_error(
 				array(
@@ -706,7 +725,20 @@ class EVF_AJAX {
 			);
 		}
 
-		$activate = activate_plugin( sanitize_text_field( wp_unslash( $_POST['addon'] ) ) . '/' . sanitize_text_field( wp_unslash( $_POST['addon'] ) ) . '.php' );
+		$addon = sanitize_text_field( wp_unslash( $_POST['addon'] ) );
+
+		// Restrict activation to genuine Everest Forms addons so this endpoint
+		// cannot be used to activate arbitrary installed plugins.
+		if ( ! in_array( $addon, EVF_Modules::get_allowed_addon_slugs(), true ) ) {
+			wp_send_json_error(
+				array(
+					'errorCode'    => 'invalid_addon_slug',
+					'errorMessage' => esc_html__( 'The requested module is not a valid Everest Forms addon.', 'everest-forms' ),
+				)
+			);
+		}
+
+		$activate = activate_plugin( $addon . '/' . $addon . '.php' );
 
 		if ( is_wp_error( $activate ) ) {
 			wp_send_json_error(
@@ -1018,6 +1050,10 @@ class EVF_AJAX {
 			);
 		}
 
+		if ( ! EVF()->integrations ) {
+			EVF()->integrations = new EVF_Integrations();
+		}
+
 		do_action( 'everest_forms_integration_account_disconnect_' . ( isset( $_POST['source'] ) ? sanitize_text_field( wp_unslash( $_POST['source'] ) ) : '' ), $_POST );
 
 		$connected_accounts = get_option( 'everest_forms_integrations', false );
@@ -1061,21 +1097,6 @@ class EVF_AJAX {
 		$review['time']      = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
 		$review['dismissed'] = true;
 		update_option( 'everest_forms_review', $review );
-		wp_die();
-	}
-
-	/**
-	 * Triggered when clicking the survey notice button.
-	 */
-	public static function survey_dismiss() {
-		check_ajax_referer( 'everest_forms_survey_dismiss', 'security' );
-
-		if ( ! current_user_can( 'manage_everest_forms' ) ) {
-			wp_die( -1 );
-		}
-		$survey              = get_option( 'everest_forms_survey', array() );
-		$survey['dismissed'] = true;
-		update_option( 'everest_forms_survey', $survey );
 		wp_die();
 	}
 
@@ -1404,7 +1425,28 @@ class EVF_AJAX {
 	public static function active_addons() {
 		try {
 			check_ajax_referer( 'evf_active_nonce', 'security' );
-			$plugin   = isset( $_POST['plugin_file'] ) ? sanitize_text_field( wp_unslash( $_POST['plugin_file'] ) ) : '';
+
+			if ( ! current_user_can( 'activate_plugins' ) ) {
+				wp_send_json_error(
+					array(
+						'message' => esc_html__( 'You do not have permission to activate plugins.', 'everest-forms' ),
+					)
+				);
+			}
+
+			$plugin = isset( $_POST['plugin_file'] ) ? sanitize_text_field( wp_unslash( $_POST['plugin_file'] ) ) : '';
+			$slug   = dirname( $plugin );
+
+			// Restrict activation to genuine Everest Forms addons so this endpoint
+			// cannot be used to activate arbitrary installed plugins.
+			if ( '' === $plugin || ! in_array( $slug, EVF_Modules::get_allowed_addon_slugs(), true ) ) {
+				wp_send_json_error(
+					array(
+						'message' => esc_html__( 'The requested module is not a valid Everest Forms addon.', 'everest-forms' ),
+					)
+				);
+			}
+
 			$activate = activate_plugin( $plugin );
 			if ( is_wp_error( $activate ) ) {
 				$activation_error = $activate->get_error_message();
@@ -1609,7 +1651,25 @@ class EVF_AJAX {
 	public static function fm_dismiss_notice() {
 		try {
 			check_ajax_referer( 'evf_fm_dismiss_notice_nonce', 'security' );
-			$option_id = isset( $_POST['option_id'] ) ? sanitize_text_field( $_POST['option_id'] ) : ''; //phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( array( 'message' => __( 'You do not have permission to perform this action.', 'everest-forms' ) ) );
+			}
+
+			$option_id = isset( $_POST['option_id'] ) ? sanitize_text_field( wp_unslash( $_POST['option_id'] ) ) : '';
+
+			$allowed_notices = apply_filters(
+				'everest_forms_fm_dismissible_notice_options',
+				array(
+					'evf_fm_dismiss_xnotice_contact-form-7',
+					'evf_fm_dismiss_xnotice_wpforms',
+				)
+			);
+
+			if ( ! in_array( $option_id, $allowed_notices, true ) ) {
+				wp_send_json_error( array( 'message' => __( 'Invalid notice.', 'everest-forms' ) ) );
+			}
+
 			update_option( $option_id, true );
 
 			wp_send_json_success(
@@ -2315,6 +2375,18 @@ class EVF_AJAX {
 		}
 
 		wp_send_json_success( wp_create_nonce( 'everest-forms_process_submit' ) );
+	}
+
+	/**
+	 * Get the states of a country for the address field.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function get_states() {
+		$country = isset( $_POST['country'] ) ? sanitize_text_field( wp_unslash( $_POST['country'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$states  = evf_get_states();
+
+		wp_send_json_success( ! empty( $states[ $country ] ) ? $states[ $country ] : array() );
 	}
 }
 

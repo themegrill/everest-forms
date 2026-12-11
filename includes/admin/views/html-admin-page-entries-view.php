@@ -195,6 +195,10 @@ if ( false !== $entry_index ) {
 													$answer_class = 'wrong_answer';
 												}
 											}
+											// Coupon data (and other addon field values) can remain an array when the owning addon is deactivated; encode arrays so the string helpers below never receive one. Scalars are left untouched.
+											if ( is_array( $value ) ) {
+												$value = wp_json_encode( $value );
+											}
 											echo '<span class="list evf-answer-badge ' . esc_attr( $answer_class ) . '">' . esc_html( wp_strip_all_tags( $value ) ) . '</span>';
 										}
 									} else {
@@ -207,8 +211,15 @@ if ( false !== $entry_index ) {
 									} else {
 										$answer_class = 'wrong_answer';
 									}
+									if ( is_array( $field_value ) ) {
+										$field_value = wp_json_encode( $field_value );
+									}
 									echo '<span class="list evf-answer-badge ' . esc_attr( $answer_class ) . '">' . esc_html( wp_strip_all_tags( $field_value ) ) . '</span>';
 								} else {
+									// Coupon and other addon fields can leave an array value when their addon is deactivated; normalize it so the output helpers below never receive an array.
+									if ( is_array( $field_value ) ) {
+										$field_value = wp_json_encode( $field_value );
+									}
 									$allow_html_types = apply_filters(
 										'everest_forms_entry_view_field_types_allowing_html',
 										array( 'wysiwyg', 'repeater-fields' ),
@@ -217,7 +228,10 @@ if ( false !== $entry_index ) {
 									);
 									$meta_field_type = isset( $field_type_by_meta_key[ $meta_key ] ) ? $field_type_by_meta_key[ $meta_key ] : '';
 									if ( is_string( $field_value ) && in_array( $meta_field_type, $allow_html_types, true ) ) {
-										echo wp_kses_post( $field_value );
+										// WYSIWYG is raw visitor markup, so it takes the restricted allowlist that drops
+										// class/id/data-*. Other HTML types here (repeater) build their own trusted markup
+										// with their submitted values already escaped inside, so they keep wp_kses_post().
+										echo 'wysiwyg' === $meta_field_type ? evf_sanitize_wysiwyg( $field_value ) : wp_kses_post( $field_value ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Both branches escape through wp_kses().
 									} elseif ( in_array( $meta_field_type, array( 'file-upload', 'image-upload', 'signature', 'color', 'rating', 'country', 'likert', 'checkbox', 'radio', 'payment-checkbox' ), true ) ) {
 										echo nl2br( make_clickable( $field_value ) );
 									} else {

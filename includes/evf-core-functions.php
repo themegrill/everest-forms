@@ -1053,7 +1053,7 @@ function evf_html_attributes($id = '', $class = array(), $datas = array(), $atts
 				if ('style' == $escaped_att && $is_edit_entry) {
 					$parts[] = 'style = "display: block"';
 				} else {
-					$parts[] = $escaped_att . '="' . esc_attr($val) . '"';
+					$parts[] = $escaped_att . '="' . ( 'value' === $escaped_att ? str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_attr( $val ) ) : esc_attr( $val ) ) . '"';
 				}
 			}
 		}
@@ -1295,6 +1295,7 @@ function evf_get_browser()
 	$bname    = 'Unknown';
 	$platform = 'Unknown';
 	$version  = '';
+	$ub       = 'other';
 
 	// First get the platform.
 	if (preg_match('/linux/i', $u_agent)) {
@@ -1341,13 +1342,15 @@ function evf_get_browser()
 	// See how many we have.
 	$i = count($matches['browser']);
 
-	if (1 !== $i) {
+	if (0 === $i) {
+		$version = '';
+	} elseif (1 !== $i) {
 		// we will have two since we are not using 'other' argument yet.
 		// see if version is before or after the name.
 		if (strripos($u_agent, 'Version') < strripos($u_agent, $ub)) {
 			$version = $matches['version'][0];
 		} else {
-			$version = $matches['version'][1];
+			$version = isset($matches['version'][1]) ? $matches['version'][1] : $matches['version'][0];
 		}
 	} else {
 		$version = $matches['version'][0];
@@ -4737,6 +4740,19 @@ function evf_get_allowed_html_tags($context = '')
 		return $post_tags;
 	}
 
+	if ('wysiwyg' === $context) {
+		// Admin screens initialise behaviour from markup attributes, so visitor content keeps none of them.
+		foreach ($post_tags as $tag => $attributes) {
+			if (! is_array($attributes)) {
+				continue;
+			}
+
+			unset($post_tags[$tag]['class'], $post_tags[$tag]['id'], $post_tags[$tag]['data-*']);
+		}
+
+		return $post_tags;
+	}
+
 	return wp_parse_args(
 		$post_tags,
 		array(
@@ -4779,9 +4795,9 @@ function evf_sanitize_builder($post_data = array())
 		$name = sanitize_text_field( $data->name );
 		if ( preg_match( '/\<.*\>/', $data->value ) ) {
 			$value = wp_kses_post( $data->value );
-		} elseif ( 'settings[external_url]' === $data->name ) {
+		} elseif ( 'settings[external_url]' === $data->name || preg_match( '/\[webhook_url\]$/', $data->name ) ) {
 			$value = esc_url_raw( $data->value );
-		} elseif ( preg_match( '/evf_email_message/', $data->name ) || preg_match( '/telegram_message/', $data->name ) || preg_match( '/slack_message/', $data->name ) ) {
+		} elseif ( preg_match( '/evf_email_message/', $data->name ) || preg_match( '/telegram_message/', $data->name ) || preg_match( '/slack_message/', $data->name ) || preg_match( '/user_registration_email_.*_message/', $data->name ) ) {
 			$value = wp_kses_post( $data->value );
 		} elseif ( preg_match( '/calculation_field/', $data->name ) ) {
 			$value = wp_kses_post( $data->value );
@@ -4833,16 +4849,7 @@ function evf_sanitize_entry($entry = array())
 		$key = sanitize_text_field($key);
 		if (array_key_exists($key, $entry['form_fields'])) {
 			switch ($field['type']) {
-				case 'email':
-					if (isset($entry['form_fields'][$key]['primary'])) {
-						$entry['form_fields'][$key]['primary']   = sanitize_email($entry['form_fields'][$key]['primary']);
-						$entry['form_fields'][$key]['secondary'] = sanitize_email($entry['form_fields'][$key]['secondary']);
-					} else {
-						$entry['form_fields'][$key] = sanitize_email($entry['form_fields'][$key]);
-					}
-					break;
 				case 'file-upload':
-				case 'signature':
 				case 'image-upload':
 					if ( is_array( $entry['form_fields'][ $key ] ) ) {
 						$entry['form_fields'][ $key ] = array();
@@ -4850,14 +4857,59 @@ function evf_sanitize_entry($entry = array())
 						$entry['form_fields'][ $key ] = esc_url_raw( $entry['form_fields'][ $key ] );
 					}
 					break;
+				case 'radio':
+				case 'checkbox':
+				case 'select':
+					$known = array();
+					foreach ( isset( $field['choices'] ) && is_array( $field['choices'] ) ? $field['choices'] : array() as $choice ) {
+						foreach ( array( 'label', 'value' ) as $part ) {
+							if ( isset( $choice[ $part ] ) && is_string( $choice[ $part ] ) ) {
+								$known[] = $choice[ $part ];
+							}
+						}
+					}
+
+					$entry['form_fields'][ $key ] = map_deep(
+						$entry['form_fields'][ $key ],
+						function ( $value ) use ( $known ) {
+							if ( in_array( $value, $known, true ) ) {
+								return $value;
+							}
+
+							return preg_match( '/\<.*\>/', $value ) ? wp_kses_post( $value ) : sanitize_text_field( $value );
+						}
+					);
+					break;
 				case 'textarea':
-				case 'html':
-				case 'privacy-policy':
-				case 'wysiwug':
-					$entry['form_fields'][$key] = wp_kses_post($entry['form_fields'][$key]);
+				case 'ai':
+					$entry['form_fields'][ $key ] = sanitize_textarea_field( is_scalar( $entry['form_fields'][ $key ] ) ? $entry['form_fields'][ $key ] : '' );
+					break;
+				case 'wysiwyg':
+					$entry['form_fields'][$key] = evf_sanitize_wysiwyg( is_scalar( $entry['form_fields'][$key] ) ? $entry['form_fields'][$key] : '' );
 					break;
 				case 'repeater-fields':
+				case 'password':
 					$entry['form_fields'][$key] = $entry['form_fields'][$key];
+					break;
+				case 'likert':
+					if ( ! is_array( $entry['form_fields'][ $key ] ) ) {
+						$entry['form_fields'][ $key ] = sanitize_text_field( $entry['form_fields'][ $key ] );
+						break;
+					}
+
+					$likert = array();
+					foreach ( $entry['form_fields'][ $key ] as $row_key => $row_value ) {
+						$row_key = sanitize_text_field( $row_key );
+						if ( is_array( $row_value ) ) {
+							$likert[ $row_key ] = array();
+							foreach ( $row_value as $answer_key => $answer ) {
+								$likert[ $row_key ][ sanitize_text_field( $answer_key ) ] = is_scalar( $answer ) ? sanitize_text_field( $answer ) : '';
+							}
+						} else {
+							$likert[ $row_key ] = sanitize_text_field( $row_value );
+						}
+					}
+					$entry['form_fields'][ $key ] = $likert;
 					break;
 				default:
 					if (is_array($entry['form_fields'][$key])) {
@@ -4870,8 +4922,9 @@ function evf_sanitize_entry($entry = array())
 					}
 			}
 		}
-		return $entry;
 	}
+
+	return $entry;
 }
 
 /**
@@ -5713,3 +5766,49 @@ function evf_form_confirmation_backward_compatibility($form_data)
 
 	return $form_data;
 }
+
+/**
+ * Whether a Media Library attachment is still used by a post, as its featured image or attached to it.
+ *
+ * @since x.x.x
+ *
+ * @param int $attachment_id Attachment ID.
+ * @return bool
+ */
+function evf_is_attachment_in_use( $attachment_id ) {
+	global $wpdb;
+
+	$attachment_id = absint( $attachment_id );
+	$in_use        = $attachment_id && ( wp_get_post_parent_id( $attachment_id ) || $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_thumbnail_id' AND meta_value = %d LIMIT 1", $attachment_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+	return (bool) apply_filters( 'everest_forms_is_attachment_in_use', $in_use, $attachment_id );
+}
+
+if ( ! function_exists( 'evf_get_upload_tmp_file_path' ) ) {
+	/**
+	 * Path of a temporary upload on disk for the name returned to the browser.
+	 *
+	 * The stored name carries a site-secret suffix, so the public URL of a
+	 * temporary upload cannot be derived from the name the browser receives.
+	 * Files stored under the plain name before this change are still found.
+	 *
+	 * @since 3.6.6
+	 *
+	 * @param string $file File name returned by the upload request.
+	 * @return string
+	 */
+	function evf_get_upload_tmp_file_path( $file ) {
+		$uploads   = wp_upload_dir();
+		$tmp_root  = untrailingslashit( $uploads['basedir'] ) . '/everest_forms_uploads/tmp/';
+		$file      = sanitize_file_name( $file );
+		$extension = pathinfo( $file, PATHINFO_EXTENSION );
+		$stored    = pathinfo( $file, PATHINFO_FILENAME ) . '-' . wp_hash( 'evf_upload_tmp_' . $file ) . ( '' !== $extension ? '.' . $extension : '' );
+
+		if ( ! is_file( $tmp_root . $stored ) && '' !== $file && is_file( $tmp_root . $file ) ) {
+			return $tmp_root . $file;
+		}
+
+		return $tmp_root . $stored;
+	}
+}
+

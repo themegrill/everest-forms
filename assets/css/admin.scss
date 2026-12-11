@@ -5352,8 +5352,31 @@ p.search-box {
 				}
 
 				&#everest-forms-panel-field-settings-query_string-wrap {
+					flex-wrap: wrap;
+
+					> label {
+						flex: 0 0 300px;
+					}
+
+					> input[type='text'] {
+						flex: 1 1 0;
+						width: auto;
+						min-width: 0;
+					}
+
 					.evf-toggle-smart-tag-display {
-						top: 32px;
+						// Align the smart-tag icon inside the single-line input
+						// (the 2-column layout puts the input at the row top).
+						top: 5px;
+					}
+
+					// EVF-2643: keep the example/help text on its own line,
+					// aligned beneath the input instead of beside it.
+					.desc {
+						flex: 0 0 100%;
+						box-sizing: border-box;
+						padding-left: 312px; // 300px label column + 12px flex gap
+						margin: 6px 0 0;
 					}
 				}
 
@@ -6985,6 +7008,23 @@ p.search-box {
 		margin: 1em 0;
 	}
 
+	.evf-fm-select-popular-form {
+		display: flex;
+		align-items: center;
+
+		select {
+			margin: 0;
+		}
+
+		.evf-loading {
+			margin: 0 0 0 10px;
+		}
+
+		.select2-container .dropdown-wrapper[aria-hidden='true'] {
+			display: none;
+		}
+	}
+
 	.description {
 		margin-bottom: 16px;
 
@@ -7072,6 +7112,7 @@ p.search-box {
 						td {
 							.evf-fm-import-actions {
 								display: flex;
+								align-items: center;
 							}
 
 							width: 600px;
@@ -7145,9 +7186,13 @@ p.search-box {
 				.evf-fm-import-selected-wrapper {
 					display: flex;
 					flex-direction: row;
-					justify-content: space-between;
+					align-items: center;
 					margin-left: 15px;
 					margin-right: 100px;
+
+					.evf-fm-pagination {
+						margin-left: auto;
+					}
 				}
 
 				.evf-fm-import-selected-btn {
@@ -12774,14 +12819,30 @@ body {
 							padding: 0 24px !important;
 						}
 
+						.evf-fm-select-popular-form {
+							display: flex;
+							align-items: center;
+							margin-top: 8px;
+							margin-bottom: 24px;
+
+							.evf-loading {
+								margin: 0 0 0 10px;
+							}
+						}
+
 						.select2 {
 							&-container {
+								display: flex;
+								align-items: center;
 								min-height: 38px;
-								margin-top: 8px;
-								margin-bottom: 24px;
 								padding-right: 0 !important;
 								padding-left: 0 !important;
 								margin-left: 24px;
+
+								> .selection {
+									flex: 1;
+									min-width: 0;
+								}
 							}
 
 							&-selection {
@@ -14738,4 +14799,55 @@ button#show-settings-link {
         color: #2271b1 !important;
         text-decoration: underline !important;
     }
+}
+
+// EVF-2695: choice-field options (radio/checkbox/subscription-plan/likert/scale-rating/etc.) in
+// the Fields-tab canvas share generic admin-only templates (`ul.primary-input li`, or a `<table>`
+// for Likert/Scale Rating) with no v2-frontend classes at all, so they never see StyleCustomizer
+// v2's own CSS — instead they fall back to wp-admin's own `input[type=checkbox|radio]` styling
+// (wp-admin/css/forms.css), which draws a custom bordered box via `appearance: none`. The real
+// frontend/Style-tab preview never has this problem because the v2 "Default" variation
+// deliberately renders the plain native control (see StyleCustomizer/V2/assets/css/frontend.css)
+// — reset appearance back to native here too so the canvas matches instead of showing that old
+// bordered-box look. Yes/No and (star) Rating render via SVG icons, not radio/checkbox inputs,
+// so they were never affected and need no rule here.
+.evf-admin-field-wrapper,
+.evf-admin-field-container {
+	ul.primary-input li,
+	table.everest-forms-likert-table td,
+	table.everest-forms-scale-rating-table td {
+		input[type='radio'],
+		input[type='checkbox'] {
+			appearance: auto;
+			-webkit-appearance: auto;
+			border: 0;
+			border-radius: 0;
+			background: none;
+			box-shadow: none;
+		}
+	}
+}
+
+// Sidebar field drag helper. It is attached to the body (outside the sidebar scroll
+// container), so it needs its own styles rather than the sidebar-scoped ones.
+.evf-registered-item.evf-field-drag-helper {
+	margin: 0;
+	padding: 12px 8px;
+	background: #fff;
+	border: 1px solid #cdd0d8;
+	border-radius: 2px;
+	color: #6c7680;
+	font-size: 12px;
+	text-align: center;
+	cursor: move;
+	pointer-events: none;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+
+	.evf-icon {
+		display: block;
+		margin-bottom: 6px;
+		padding: 0;
+		font-size: 24px;
+		text-align: center;
+	}
 }

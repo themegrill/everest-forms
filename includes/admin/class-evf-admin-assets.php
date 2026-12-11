@@ -253,6 +253,7 @@ class EVF_Admin_Assets {
 					'i18n_copy'                           => esc_html__( '(copy)', 'everest-forms' ),
 					'i18n_close'                          => esc_html__( 'Close', 'everest-forms' ),
 					'i18n_cancel'                         => esc_html__( 'Cancel', 'everest-forms' ),
+					'i18n_unsaved_style_changes'          => esc_html__( 'You have unsaved style changes. Leave without saving?', 'everest-forms' ),
 					'i18n_row_locked'                     => esc_html__( 'Row Locked', 'everest-forms' ),
 					'i18n_single_row_locked_msg'          => esc_html__( 'Single row cannot be deleted.', 'everest-forms' ),
 					'i18n_field_locked'                   => esc_html__( 'Field Locked', 'everest-forms' ),
@@ -294,6 +295,8 @@ class EVF_Admin_Assets {
 					'form_one_time_draggable_fields'      => evf_get_one_time_draggable_fields(),
 					'i18n_privacy_policy_consent_message' => esc_html__( 'I allow this website to collect and store the submitted data.', 'everest-forms' ),
 					'is_pro'                              => ( ! defined( 'EFP_PLUGIN_FILE' ) ) ? false : true,
+					'currency_symbol'                     => function_exists( 'evf_get_currencies' ) ? ( evf_get_currencies()[ strtoupper( get_option( 'everest_forms_currency', 'USD' ) ) ]['symbol'] ?? '&#36;' ) : '&#36;',
+					'currency_symbol_pos'                 => function_exists( 'evf_get_currencies' ) ? ( evf_get_currencies()[ strtoupper( get_option( 'everest_forms_currency', 'USD' ) ) ]['symbol_pos'] ?? 'left' ) : 'left',
 					'select_form_tags_placeholder'        => __( 'Please choose a tags from the list, or type in a new tag if you\'d like to add one.', 'everest-forms' ),
 					'i18n_expiry_trial_min_date'          => esc_html__( 'Expiry must be on or after the trial ends (%s).', 'everest-forms' ),
 					'i18n_expiry_trial_blocked_day'       => esc_html__( 'This date is within the trial period and cannot be used as the expiry date.', 'everest-forms' ),
@@ -490,11 +493,16 @@ class EVF_Admin_Assets {
 
 		// AI chat assistant — only on the form editor (form_id present), not on the template selection screen.
 		if ( in_array( $screen_id, array( 'everest-forms_page_evf-builder' ), true ) && isset( $_GET['form_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			// Version by the bundle's mtime (not the static EVF_VERSION) so a rebuilt bundle busts
+			// the browser cache — matching how the Style Customizer v2 and templates bundles are
+			// versioned. Without this, a rebuild keeps the same ?ver= and the stale bundle sticks.
+			$evf_builder_ai_path = evf()->plugin_path() . '/dist/builderAI.min.js';
+			$evf_builder_ai_ver  = file_exists( $evf_builder_ai_path ) ? (string) filemtime( $evf_builder_ai_path ) : EVF_VERSION;
 			wp_enqueue_script(
 				'evf-builder-ai',
 				evf()->plugin_url() . '/dist/builderAI.min.js',
 				array( 'wp-element', 'react', 'react-dom' ),
-				EVF_VERSION,
+				$evf_builder_ai_ver,
 				true
 			);
 
@@ -503,13 +511,20 @@ class EVF_Admin_Assets {
 				'evf-builder-ai',
 				'evfBuilderAI',
 				array(
-					'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
-					'nonce'      => wp_create_nonce( 'evf_ai_nonce' ),
-					'formId'     => $evf_ai_form_id,
-					'formTitle'  => get_the_title( $evf_ai_form_id ),
+					'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
+					'nonce'         => wp_create_nonce( 'evf_ai_nonce' ),
+					'formId'        => $evf_ai_form_id,
+					'formTitle'     => get_the_title( $evf_ai_form_id ),
 					// On local / development sites the AI gateway is unavailable: the
 					// assistant is shown but disabled rather than hidden.
-					'aiDisabled' => class_exists( 'EVF_AI_Registration' ) && EVF_AI_Registration::is_local_site(),
+					'aiDisabled'    => class_exists( 'EVF_AI_Registration' ) && EVF_AI_Registration::is_local_site(),
+					// Per-user (not per-browser) — stays dismissed across devices once acted on.
+					// Also treated as dismissed if the site already registered with the AI
+					// gateway before this hint existed — the AI Form Assistant itself shipped
+					// back in 3.5.0, so a site that's already using it isn't "new" to it, even
+					// for a user who's never personally clicked dismiss.
+					'hintDismissed' => (bool) get_user_meta( get_current_user_id(), 'evf_ai_form_hint_dismissed', true )
+						|| ( class_exists( 'EVF_AI_Registration' ) && EVF_AI_Registration::is_registered() ),
 				)
 			);
 		}
@@ -700,6 +715,7 @@ class EVF_Admin_Assets {
 				'allStepsCompleted' => (
 					EVF_Admin_Dashboard::is_spam_protection_completed()
 					&& (bool) get_option( 'everest_forms_test_email_sent', false )
+					&& EVF_Admin_Dashboard::is_ai_step_completed()
 				) ? '1' : '0',
 			)
 		);

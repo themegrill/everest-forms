@@ -843,7 +843,7 @@ JS;
 			}
 		}
 		$errors   = isset( evf()->task->errors[ $form_id ][ $field_id ] ) ? evf()->task->errors[ $form_id ][ $field_id ] : '';
-		$defaults   = isset($_POST['everest_forms']['form_fields'][$field_id]) && (! is_array($_POST['everest_forms']['form_fields'][$field_id]) && ! empty($_POST['everest_forms']['form_fields'][$field_id])) ? $_POST['everest_forms']['form_fields'][$field_id] : ''; // @codingStandardsIgnoreLine
+		$defaults   = ! in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) && isset($_POST['everest_forms']['form_fields'][$field_id]) && (! is_array($_POST['everest_forms']['form_fields'][$field_id]) && ! empty($_POST['everest_forms']['form_fields'][$field_id])) ? str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), wp_unslash( $_POST['everest_forms']['form_fields'][$field_id] ) ) : ''; // @codingStandardsIgnoreLine
 
 		/**
 		 *  Count the number of smart tags in the default value which contain form fields smart tag.
@@ -1025,7 +1025,11 @@ JS;
 			return;
 		}
 
-		if ( 'publish' !== $form->post_status && 'inactive' !== $form->post_status ) {
+		// A draft form may render only for a preview by a user who can manage it — e.g. the
+		// Create-with-AI screen's iframe preview of a not-yet-published AI draft (see
+		// EVF_AI_Form_Builder::create_form()). Everyone else's draft-status gate is unchanged.
+		$is_previewable_draft = 'draft' === $form->post_status && current_user_can( 'manage_everest_forms' );
+		if ( 'publish' !== $form->post_status && 'inactive' !== $form->post_status && ! $is_previewable_draft ) {
 			return;
 		}
 
@@ -1156,21 +1160,37 @@ JS;
 			$message_display_location = isset( $form_data['settings']['message_display_location_of_reset'] ) ? $form_data['settings']['message_display_location_of_reset'] : 'top';
 		}
 		// If conditional logic match then getting messag and position.
-		if ( ! empty( $_REQUEST['evf_popup_message'] ) ) {
-			$message = sanitize_text_field( wp_unslash( $_REQUEST['evf_popup_message'] ) );
+		$success_state = evf()->task->success_state;
+		if ( ! empty( $success_state['message'] ) ) {
+			$message = sanitize_text_field( $success_state['message'] );
 		}
-		if ( ! empty( $_REQUEST['evf_message_display_location'] ) ) {
-			$message_display_location = sanitize_text_field( wp_unslash( $_REQUEST['evf_message_display_location'] ) );
+		if ( ! empty( $success_state['message_display_location'] ) ) {
+			$message_display_location = sanitize_text_field( $success_state['message_display_location'] );
 		}
 
 		$form_state_type = '';
-		if ( ! empty( $_REQUEST['evf_form_state_type'] ) ) {
-			$form_state_type = sanitize_text_field( wp_unslash( $_REQUEST['evf_form_state_type'] ) );
+		if ( ! empty( $success_state['form_state_type'] ) ) {
+			$form_state_type = sanitize_text_field( $success_state['form_state_type'] );
 		}
 
 		$success = apply_filters( 'everest_forms_success', false, $form_id );
 		if ( $success && ! empty( $form_data ) && 'hide' === $message_display_location ) {
+			$hide_classes = apply_filters( 'everest_forms_frontend_container_class', array(), $form_data );
+			// The container's own background image (v1 direct background-image, or Style
+			// Customizer v2's ::before layer) isn't part of the replaced content below, so it
+			// needs its own class-driven CSS rule to disappear too (EVF-2684).
+			$hide_classes[] = 'everest-forms-form-hidden';
+			if ( ! empty( $settings['form_class'] ) ) {
+				$hide_classes = array_merge( $hide_classes, explode( ' ', $settings['form_class'] ) );
+			}
+			if ( ! empty( $settings['layout_class'] ) ) {
+				$hide_classes = array_merge( $hide_classes, explode( ' ', $settings['layout_class'] ) );
+			}
+			$hide_classes = evf_sanitize_classes( $hide_classes, true );
+
+			printf( '<div class="evf-container %s" id="evf-%d">', esc_attr( $hide_classes ), absint( $form_id ) );
 			do_action( 'everest_forms_frontend_output_success', $form_data );
+			echo '</div><!-- .evf-container -->';
 			return;
 		}
 
@@ -1306,7 +1326,7 @@ JS;
 				do_action( 'everest_forms_frontend_output_success', $form_data );
 			} elseif ( $success && ! empty( $form_data ) && 'popup' === $message_display_location ) {
 				$form_atts['data']['message_location'] = $message_display_location;
-				$form_atts['data']['message']          = esc_html( $message );
+				$form_atts['data']['message']          = str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_html( $message ) );
 			}
 			// Adding the form state type. hide or reset.
 			$form_atts['data']['form_state_type'] = $form_state_type;
@@ -1372,7 +1392,7 @@ JS;
 
 		$form = evf()->form->get( $form_id );
 		// Check the form_data exist or not.
-		if ( ! $form ) {
+		if ( ! $form || ! in_array( $form->post_status, array( 'publish', 'inactive' ), true ) || ! self::can_output_custom_code( $form ) ) {
 			return;
 		}
 
@@ -1413,7 +1433,7 @@ JS;
 		}
 
 		if ( isset( $settings['evf-enable-custom-js'] ) && evf_string_to_bool( $settings['evf-enable-custom-js'] ) ) {
-			$custom_js = isset( $settings['evf-custom-js'] ) ? wp_specialchars_decode( wp_kses_decode_entities( $settings['evf-custom-js'] ) ) : '';
+			$custom_js = isset( $settings['evf-custom-js'] ) ? wp_specialchars_decode( wp_kses_decode_entities( $settings['evf-custom-js'] ), ENT_QUOTES ) : '';
 			if ( ! empty( $custom_js ) ) {
 				$custom_js = sprintf(
 					'( function( $ ) {
@@ -1443,6 +1463,24 @@ JS;
 				}
 			}
 		}
+	}
+
+	/**
+	 * Whether a form's custom CSS and JavaScript was saved by users allowed to add unfiltered HTML.
+	 *
+	 * @since 3.6.4
+	 *
+	 * @param WP_Post $form Form post.
+	 * @return bool
+	 */
+	private static function can_output_custom_code( $form ) {
+		if ( ! user_can( (int) $form->post_author, 'unfiltered_html' ) ) {
+			return false;
+		}
+
+		$last_editor = (int) get_post_meta( $form->ID, '_edit_last', true );
+
+		return ! $last_editor || user_can( $last_editor, 'unfiltered_html' );
 	}
 
 	/**

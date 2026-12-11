@@ -78,7 +78,7 @@ class EVF_Field_Wysiwyg extends EVF_Form_Fields {
 				&& $this->type === sanitize_text_field( wp_unslash( (string) $field_value['type'] ) )
 			) {
 				return ! empty( $field_value['value'] )
-					? wp_kses_post( wp_unslash( (string) $field_value['value'] ) )
+					? evf_sanitize_wysiwyg( wp_unslash( (string) $field_value['value'] ) )
 					: '';
 			}
 		}
@@ -95,7 +95,7 @@ class EVF_Field_Wysiwyg extends EVF_Form_Fields {
 	 */
 	public function entry_single_data( $meta, $entry ) {
 		foreach ( evf_decode( $entry->fields ) as $key => $entry ) {
-			if ( $this->type === $entry['type'] ) {
+			if ( $this->type === $entry['type'] && ! is_array( $meta[ $entry['meta_key'] ] ?? null ) ) {
 				$meta[ $entry['meta_key'] ] = serialize(
 					array(
 						'type'  => $this->type,
@@ -142,16 +142,51 @@ class EVF_Field_Wysiwyg extends EVF_Form_Fields {
 		 * @param array $form_data All Form Data.
 		 */
 	public function field_display( $field, $field_atts, $form_data ) {
-		// Define data.
-		$value             = '';
-		$primary           = $field['properties']['inputs']['primary'];
-		$conditional_id    = isset( $field['properties']['inputs']['primary']['attr']['conditional_id'] ) ? $field['properties']['inputs']['primary']['attr']['conditional_id'] : '';
-		$conditional_rules = isset( $field['properties']['inputs']['primary']['attr']['conditional_rules'] ) ? $field['properties']['inputs']['primary']['attr']['conditional_rules'] : '';
+		$value  = '';
+		$posted = isset( $_POST['everest_forms']['id'], $_POST['everest_forms']['form_fields'][ $field['id'] ], $form_data['id'] ) && absint( $_POST['everest_forms']['id'] ) === absint( $form_data['id'] ) ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
-		if ( isset( $primary['attr']['value'] ) ) {
-			$value = evf_sanitize_textarea_field( $primary['attr']['value'] );
-			unset( $primary['attr']['value'] );
+		if ( is_string( $posted ) ) {
+			$value = evf_sanitize_wysiwyg( $posted );
+		} elseif ( isset( $field['properties']['inputs']['primary']['attr']['value'] ) ) {
+			$value = evf_sanitize_textarea_field( $field['properties']['inputs']['primary']['attr']['value'] );
 		}
+
+		$this->display_editor( $field, $form_data, $value );
+	}
+
+	/**
+	 * Edit form field display on the entry back-end.
+	 *
+	 * @since 3.6.3
+	 *
+	 * @param array $entry_field Entry field data.
+	 * @param array $field       Field data.
+	 * @param array $form_data   Form data and settings.
+	 */
+	public function edit_form_field_display( $entry_field, $field, $form_data ) {
+		// value_raw keeps the saved markup (an image-only answer has an empty plain value), so the editor must load it.
+		if ( ! empty( $entry_field['value_raw'] ) && is_string( $entry_field['value_raw'] ) ) {
+			$value = $entry_field['value_raw'];
+		} else {
+			$value = isset( $entry_field['value'] ) && is_string( $entry_field['value'] ) ? $entry_field['value'] : '';
+		}
+
+		$this->display_editor( $field, $form_data, evf_sanitize_wysiwyg( $value ) );
+	}
+
+	/**
+	 * Output the rich text editor.
+	 *
+	 * @since 3.6.3
+	 *
+	 * @param array  $field     Field data.
+	 * @param array  $form_data Form data.
+	 * @param string $value     Sanitized editor content.
+	 */
+	private function display_editor( $field, $form_data, $value ) {
+		$primary           = $field['properties']['inputs']['primary'];
+		$conditional_id    = isset( $primary['attr']['conditional_id'] ) ? $primary['attr']['conditional_id'] : '';
+		$conditional_rules = isset( $primary['attr']['conditional_rules'] ) ? $primary['attr']['conditional_rules'] : '';
 
 		printf(
 			'<div id="everest_form_wysiwyg_%s"   class="input-text" data-form-id="%s" data-field-id="%s" conditional_rules="%s" conditional_id="%s">',
@@ -167,10 +202,15 @@ class EVF_Field_Wysiwyg extends EVF_Form_Fields {
 			'editor_class'  => 'evf-wysiwyg ' . implode( ' ', $primary['class'] ),
 			'textarea_name' => $primary['attr']['name'],
 		);
+		$encode_content = static function ( $content ) {
+			return str_replace( array( '[', ']', '"', "'" ), array( '&#91;', '&#93;', '&quot;', '&#039;' ), $content );
+		};
+		add_filter( 'the_editor_content', $encode_content, 99 );
 		ob_start();
 		wp_editor( $value, $primary['id'], $settings );
 		$output = ob_get_clean();
-		printf( $output ); //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		remove_filter( 'the_editor_content', $encode_content, 99 );
+		echo $output; //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		printf( '</div>' );
 	}
 
@@ -191,7 +231,7 @@ class EVF_Field_Wysiwyg extends EVF_Form_Fields {
 		evf()->task->form_fields[ $field_id ] = array(
 			'name'      => $name,
 			'value'     => evf_sanitize_textarea( $field_submit ),
-			'value_raw' => wp_kses_post( $field_submit ),
+			'value_raw' => evf_sanitize_wysiwyg( $field_submit ),
 			'id'        => $field_id,
 			'type'      => $this->type,
 			'meta_key'  => $meta_key,
@@ -214,7 +254,8 @@ class EVF_Field_Wysiwyg extends EVF_Form_Fields {
 		if ( array_key_exists( 'value_raw', $field_value ) && ! empty( $field_value['value_raw'] ) ) {
 
 			if ( ! in_array( $field['meta_key'], apply_filters( 'everest_forms_hidden_entry_fields', array() ), true ) ) {
-				$output = $field['value_raw'];
+				// Entries stored by an earlier version can still hold attributes the field no longer saves.
+				$output = evf_sanitize_wysiwyg( $field['value_raw'] );
 			}
 		}
 

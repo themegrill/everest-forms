@@ -180,17 +180,6 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 				}
 			}
 		} elseif ( ! empty( $entry_columns ) ) {
-			$key = array_search( 'sn', $entry_columns, true );
-			if ( false !== $key ) {
-				unset( $entry_columns[ $key ] );
-				$entry_columns = array_merge( array( 'sn' ), $entry_columns );
-			}
-
-			$key = array_search( 'id', $entry_columns, true );
-			if ( false !== $key ) {
-				unset( $entry_columns[ $key ] );
-				$entry_columns = array_merge( array( 'id' ), $entry_columns );
-			}
 			foreach ( $entry_columns as $id ) {
 				// Check to make sure the field as not been removed.
 				$status = defined( 'EFP_VERSION' ) ? true : false;
@@ -240,10 +229,21 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 		// Skip system fields
 		$skip_fields = array( 'entry_id', 'form_id', 'user_id', 'user_device', 'user_ip_address', 'viewed', 'starred', 'status' );
 
+		// Upload fields store only the hashed file URL in entry meta, so map each
+		// upload field's meta key to its original file name(s) from the full
+		// entry fields. This keeps the preview readable (e.g. "photo.png") instead
+		// of the full URL / hashed file name. See EVF-2095.
+		$upload_names = $this->get_upload_field_names( $entry );
+
 		// Find first non-empty field value
 		foreach ( $entry->meta as $key => $value ) {
 			if ( in_array( $key, $skip_fields, true ) || strpos( $key, '_' ) === 0 ) {
 				continue;
+			}
+
+			// Prefer the original file name(s) for upload fields.
+			if ( isset( $upload_names[ $key ] ) && '' !== $upload_names[ $key ] ) {
+				return $upload_names[ $key ];
 			}
 
 			// Process the value
@@ -255,6 +255,54 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 		}
 
 		return '<span class="na">&mdash;</span>';
+	}
+
+	/**
+	 * Build a map of upload field meta keys to their original file name(s).
+	 *
+	 * Entry meta only stores the public file URL (with a hashed file name), so
+	 * the original names are read from the full entry fields payload. See EVF-2095.
+	 *
+	 * @param object $entry Entry object.
+	 * @return array Map of meta key => escaped, comma-separated original file names.
+	 */
+	private function get_upload_field_names( $entry ) {
+		$names = array();
+
+		$fields = isset( $entry->fields ) ? evf_decode( $entry->fields ) : array();
+
+		if ( empty( $fields ) || ! is_array( $fields ) ) {
+			return $names;
+		}
+
+		foreach ( $fields as $field ) {
+			if ( empty( $field['meta_key'] ) || empty( $field['type'] ) ) {
+				continue;
+			}
+
+			if ( ! in_array( $field['type'], array( 'image-upload', 'file-upload' ), true ) ) {
+				continue;
+			}
+
+			if ( empty( $field['value_raw'] ) || ! is_array( $field['value_raw'] ) ) {
+				continue;
+			}
+
+			$file_names = array();
+			foreach ( $field['value_raw'] as $file ) {
+				if ( ! empty( $file['file_original'] ) ) {
+					$file_names[] = $file['file_original'];
+				} elseif ( ! empty( $file['name'] ) ) {
+					$file_names[] = $file['name'];
+				}
+			}
+
+			if ( ! empty( $file_names ) ) {
+				$names[ $field['meta_key'] ] = esc_html( implode( ', ', $file_names ) );
+			}
+		}
+
+		return $names;
 	}
 
 	/**
@@ -386,6 +434,15 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 
 			$value = (string) $value;
 
+			// The list shows a short plain-text excerpt; the full WYSIWYG markup is shown on the single entry screen.
+			if ( 'wysiwyg' === $field_type ) {
+				$text  = trim( wp_strip_all_tags( $value ) );
+				$value = esc_html( wp_html_excerpt( $text, 75 ) ) . ( mb_strlen( $text ) > 75 ? '&hellip;' : '' );
+				$value = apply_filters( 'everest_forms_html_field_value', $value, $entry->meta[ $meta_key ], $entry, 'entry-table', $meta_key );
+
+				return wp_kses_post( $value );
+			}
+
 			if ( false === strpos( $value, 'http' ) ) {
 				$lines = explode( "\n", $value );
 				$value = array_slice( $lines, 0, 4 );
@@ -396,12 +453,16 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 				} elseif ( strlen( $value ) > 75 ) {
 					$value = substr( $value, 0, 75 ) . '&hellip;';
 				}
-
-				$value = nl2br( wp_strip_all_tags( trim( $value ) ) );
 			}
+
+			// Strip tags unconditionally -- the branches below never escape their output themselves,
+			// so a value must never reach them still carrying markup, whether or not it contains 'http'.
+			// nl2br() is left to each branch below so a value isn't line-break-converted twice.
+			$value = wp_strip_all_tags( trim( $value ) );
+
 			$value = apply_filters( 'everest_forms_html_field_value', $value, $entry->meta[ $meta_key ], $entry, 'entry-table', $meta_key );
 
-			if ( in_array( $field_type, array( 'file-upload', 'image-upload', 'signature', 'wysiwyg', 'color', 'rating', 'country', 'likert', 'checkbox', 'radio', 'repeater-fields', 'payment-checkbox' ), true ) ) {
+			if ( in_array( $field_type, array( 'file-upload', 'image-upload', 'signature', 'color', 'rating', 'country', 'likert', 'checkbox', 'radio', 'repeater-fields', 'payment-checkbox' ), true ) ) {
 				return nl2br( make_clickable( $value ) );
 			}elseif( 'address' === $field_type ){
 				$allowed_tags = array(

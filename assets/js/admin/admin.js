@@ -13,7 +13,8 @@
 	}
 
 	window.evfShowToast = function (message, type, duration) {
-		type = type || 'info';
+		var allowedToastTypes = ['success', 'error', 'info', 'warning'];
+		type = allowedToastTypes.indexOf(type) !== -1 ? type : 'info';
 		duration = typeof duration === 'number' ? duration : 4000;
 
 		var $container = evfGetToastContainer();
@@ -486,7 +487,10 @@
 		})
 
 		.on( 'init_tooltips', function() {
-			$( '.tips, .help_tip, .everest-forms-help-tip, .everest-forms-help-tooltip, .everest-forms-icon' ).tooltipster( {
+			// Entry values are visitor-supplied, so their markup must never initialise a tooltip.
+			$( '.tips, .help_tip, .everest-forms-help-tip, .everest-forms-help-tooltip, .everest-forms-icon' ).filter( function() {
+				return ! $( this ).closest( '.evf-field-value, .everest-forms-entry-field' ).length;
+			} ).tooltipster( {
 				maxWidth: 200,
 				multiple: true,
 				interactive: true,

@@ -147,25 +147,83 @@ class FormHelper
 	 */
 	public static function remove_file($file_url)
 	{
-		$uploads       = wp_upload_dir();
-		$base_dir      = realpath($uploads['basedir']);
-		$path_from_url = wp_parse_url($file_url, PHP_URL_PATH);
+		$path_from_url = is_string( $file_url ) ? wp_normalize_path( (string) wp_parse_url( $file_url, PHP_URL_PATH ) ) : '';
+		$offset        = strpos( $path_from_url, '/everest_forms_uploads/' );
 
-		$uploaded_file = $uploads['basedir'] . preg_replace(
-			'/.*uploads/',
-			'/everest_forms_uploads',
-			$path_from_url
-		);
-
-		$normalized_path = wp_normalize_path($uploaded_file);
-		$resolved_path   = realpath($normalized_path);
-		// Validate path is within allowed directory
-		if ($resolved_path && strpos($resolved_path, $base_dir) === 0) {
-			if (is_file($resolved_path)) {
-				wp_delete_file($resolved_path);
-			}
+		if ( false === $offset || false !== strpos( $path_from_url, "\0" ) || in_array( '..', explode( '/', $path_from_url ), true ) ) {
+			return;
 		}
 
-		return;
+		$uploads  = wp_upload_dir();
+		$base_dir = realpath( $uploads['basedir'] . '/everest_forms_uploads' );
+
+		if ( ! $base_dir ) {
+			return;
+		}
+
+		$relative_path = substr( $path_from_url, $offset + strlen( '/everest_forms_uploads/' ) );
+		$resolved_path = realpath( $base_dir . '/' . $relative_path );
+
+		if ( ! $resolved_path || ! is_file( $resolved_path ) ) {
+			return;
+		}
+
+		$resolved_path = wp_normalize_path( $resolved_path );
+
+		if ( 0 !== strpos( $resolved_path, trailingslashit( wp_normalize_path( $base_dir ) ) ) || in_array( strtolower( wp_basename( $resolved_path ) ), array( 'index.html', 'index.php', '.htaccess', '.htpasswd' ), true ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'everest_forms_edit_entries' ) && self::is_file_in_submitted_entry( $relative_path ) ) {
+			return;
+		}
+
+		wp_delete_file( $resolved_path );
+	}
+
+	/**
+	 * Check whether a submitted (non-draft) entry still uses a file in everest_forms_uploads.
+	 *
+	 * @since 3.6.7
+	 * @param string $relative_path File path relative to everest_forms_uploads.
+	 */
+	private static function is_file_in_submitted_entry( $relative_path ) {
+		global $wpdb;
+
+		$form_id = absint( strtok( $relative_path, '-/' ) );
+
+		return (bool) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Must reflect the entries as they are right now.
+			$wpdb->prepare(
+				"SELECT 1 FROM {$wpdb->prefix}evf_entrymeta AS m INNER JOIN {$wpdb->prefix}evf_entries AS e ON e.entry_id = m.entry_id WHERE e.status <> 'draft' AND ( 0 = %d OR e.form_id = %d ) AND m.meta_value LIKE %s LIMIT 1",
+				$form_id,
+				$form_id,
+				'%' . $wpdb->esc_like( 'everest_forms_uploads/' . $relative_path ) . '%'
+			)
+		);
+	}
+
+	/**
+	 * Get the key that ties an existing file to the form field it was displayed in.
+	 *
+	 * @since 3.6.7
+	 * @param int    $form_id  Form ID.
+	 * @param string $field_id Field ID.
+	 * @param string $file_url File URL.
+	 */
+	public static function get_file_key( $form_id, $field_id, $file_url ) {
+		return wp_hash( absint( $form_id ) . '|' . $field_id . '|' . $file_url );
+	}
+
+	/**
+	 * Check that submitted existing-file data carries a valid key for the form field.
+	 *
+	 * @since 3.6.7
+	 * @param int    $form_id  Form ID.
+	 * @param string $field_id Field ID.
+	 * @param mixed  $file     Decoded file data.
+	 */
+	public static function is_valid_file_key( $form_id, $field_id, $file ) {
+		return is_array( $file ) && ! empty( $file['value'] ) && ! empty( $file['key'] ) && is_string( $file['value'] ) && is_string( $file['key'] )
+			&& hash_equals( self::get_file_key( $form_id, $field_id, $file['value'] ), $file['key'] );
 	}
 }

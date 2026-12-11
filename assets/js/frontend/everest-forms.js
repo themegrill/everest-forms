@@ -61,8 +61,51 @@ jQuery( function ( $ ) {
 				everest_forms.onSubmitErrorScroll();
 			});
 
+			$( document.body ).on( 'change', '.evf-field-address-country', this.update_address_states );
+
 			// Trigger custom event
 			$(document.body).trigger('everest_forms_loaded');
+		},
+		update_address_states: function() {
+			var $country = $( this ),
+				country  = $country.val(),
+				stateId  = this.id.replace( /-country$/, '-state' ),
+				$state   = $( document.getElementById( stateId ) );
+
+			if ( 'undefined' !== typeof evf_state_drop_down_params || ! $state.length ) {
+				return;
+			}
+
+			$state.prop( 'disabled', true );
+
+			$.post( everest_forms_params.ajax_url, { action: 'everest_forms_get_states', country: country } ).always( function( response ) {
+				var $current    = $( document.getElementById( stateId ) ),
+					placeholder = $current.attr( 'placeholder' ),
+					states      = response && true === response.success ? response.data : {},
+					$field      = $.isEmptyObject( states ) ? $( '<input type="text">' ) : $( '<select></select>' );
+
+				if ( ! $current.length || $country.val() !== country ) {
+					return;
+				}
+
+				$.each( $current[0].attributes, function( i, attr ) {
+					if ( -1 === $.inArray( attr.name, [ 'type', 'value', 'disabled' ] ) ) {
+						$field.attr( attr.name, attr.value );
+					}
+				} );
+
+				if ( $field.is( 'select' ) ) {
+					if ( placeholder ) {
+						$field.append( $( '<option class="placeholder" value="" selected disabled></option>' ).text( placeholder ) );
+					}
+
+					$.each( states, function( key, label ) {
+						$field.append( $( '<option></option>' ).val( key ).text( label ) );
+					} );
+				}
+
+				$current.replaceWith( $field );
+			} );
 		},
 		init_inputMask: function() {
 			// Only load if jQuery inputMask library exists.
@@ -123,7 +166,7 @@ jQuery( function ( $ ) {
 		if (window.location.search.includes('ct_builder=true')) {
 			return;
 		}
-			var evfDateField = $( '.evf-field-date-time' );
+			var evfDateField = $( 'form.everest-form .evf-field-date-time' );
 			if ( evfDateField.length && evfDateField.find( '.flatpickr-field' ).length ) {
 				evfDateField.find( '.flatpickr-field' ).each( function () {
 					var timeInterval = 5,
@@ -172,6 +215,8 @@ jQuery( function ( $ ) {
 						}
 					}
 				}
+
+					$( this ).removeAttr( 'data-prev-arrow data-next-arrow' );
 
 					switch( inputData.dateTime ) {
 						case 'date':
@@ -312,8 +357,22 @@ jQuery( function ( $ ) {
 					options += '<option value = "' + i + '"> ' + ( ( i< 10 ) ? '0' + i : i ) + '</option>';
 				}
 
-				$this.siblings( '#minute-select-'+id ).html( options );
-				$this.siblings( '#minute-select-'+id ).attr('value', $this.siblings( '#minute-select-'+id ).find('option:first').val());
+				// Rebuilding the options wipes the selection, so keep whatever is
+				// selected now, or the minute the server rendered for a saved value.
+				var $minute = $this.siblings( '#minute-select-' + id );
+				var keep    = $minute.val();
+
+				if ( keep === null || keep === '' || typeof keep === 'undefined' ) {
+					keep = $minute.attr( 'data-selected-minute' );
+				}
+
+				$minute.html( options );
+
+				if ( keep !== '' && typeof keep !== 'undefined' && $minute.find( 'option[value="' + keep + '"]' ).length ) {
+					$minute.val( keep );
+				} else {
+					$minute.val( $minute.find( 'option:first' ).val() );
+				}
 			}
 			$this.val( everest_forms.format_dropdown_date( $this ) );
 		},
@@ -936,11 +995,17 @@ jQuery( function ( $ ) {
 					field_new_name = field_name + '[phone_field]';
 
 				$el.attr( 'name', field_new_name );
-				$el.blur( function() {
-					if ( $el.intlTelInput( 'isValidNumber' ) ) {
-						$el.siblings( 'input[type="hidden"]' ).val( $el.intlTelInput( 'getNumber' ) );
-					}
-				} );
+
+				// Keep the hidden input, which carries the country code into the
+				// submitted data, in sync on every change. intl-tel-input only
+				// refreshes it on a real form submit, so anything that serializes
+				// the form instead would otherwise save the number without its
+				// country code.
+				var syncHiddenNumber = function() {
+					$el.siblings( 'input[type="hidden"]' ).val( $el.intlTelInput( 'getNumber' ) );
+				};
+
+				$el.on( 'blur change countrychange', syncHiddenNumber );
 			} );
 		},
 		/**
@@ -1062,9 +1127,14 @@ jQuery( function ( $ ) {
 		popUpMessage: function() {
 			var $isPopup = $('.everest-form').is('[data-message_location]');
 			var $isFormStateHidden = $('.everest-form').data('form_state_type');
+			var $formContainer = $('.everest-form').closest('.evf-container');
 
+			// The container's own background image (v1 direct background-image, or Style
+			// Customizer v2's ::before layer) isn't a child of the form and can't be hidden by
+			// hiding rows/buttons, so it needs its own class-driven CSS rule (EVF-2684).
 			if('hide' === $isFormStateHidden) {
-				$('.evf-frontend-row, .evf-submit-container ').hide();
+				$formContainer.addClass('everest-forms-form-hidden');
+				$('.evf-frontend-row, .evf-submit-container, .everest-forms-multi-part-indicator').hide();
 			}
 			if ( ! $isPopup ) {
 				return;
@@ -1084,12 +1154,12 @@ jQuery( function ( $ ) {
 						</div>
 						<img src="${ everest_forms_params.evf_checked_image_url }" alt="Checked Logo" class="everest-forms-popup-success-logo">
 						<p class="everest-forms-popup-success-text">${ everest_forms_params.i18n_evf_success_text }</p>
-						<p>${ $('<div>').text($message).html() }</p>
+						<p class="everest-forms-notice everest-forms-notice--success">${ $('<div>').text($message).html() }</p>
 					</div>
 				</div>
 			`;
 
-			$('body').append(popupHTML);
+			$formContainer.append(popupHTML);
 
 			$('.everest-forms-popup-close').on('click', function() {
 				$('.everest-forms-popup-overlay').fadeOut(200, function() {

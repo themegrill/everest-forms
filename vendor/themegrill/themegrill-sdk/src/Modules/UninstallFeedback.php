@@ -42,6 +42,18 @@ class UninstallFeedback extends AbstractModule {
 	 * @var string Endpoint url.
 	 */
 	const FEEDBACK_ENDPOINT = 'https://api.themeGrill.com/tracking/uninstall';
+	/**
+	 * Id of the catch-all "different reason" option.
+	 *
+	 * @var int Option id.
+	 */
+	const OTHER_OPTION_ID = 999;
+	/**
+	 * Minimum non-whitespace characters required for the catch-all option.
+	 *
+	 * @var int Number of characters.
+	 */
+	const MIN_OTHER_CHARS = 10;
 
 	/**
 	 * Default options for plugins.
@@ -401,10 +413,143 @@ class UninstallFeedback extends AbstractModule {
 				position: fixed;
 			}
 
+			.tgsdk-plugin-uninstall-feedback-popup .popup--header h5 {
+				padding: 15px 45px;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-popup-close {
+				position: absolute;
+				top: 50%;
+				transform: translateY(-50%);
+				<?php echo is_rtl() ? 'left: 8px;' : 'right: 8px;'; ?>
+				width: 32px;
+				height: 32px;
+				padding: 0;
+				border: 0;
+				background: transparent;
+				color: #fff;
+				font-size: 24px;
+				line-height: 1;
+				cursor: pointer;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-popup-close:hover,
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-popup-close:focus {
+				opacity: .8;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .popup--form li {
+				box-sizing: border-box;
+				min-height: 44px;
+				margin-bottom: 8px;
+				border: 1px solid #dcdcde;
+				border-radius: 4px;
+				background: #fff;
+				cursor: pointer;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .popup--form li:hover {
+				border-color: #2271b1;
+				background: #f6f7f7;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .popup--form li.is-selected {
+				border-color: #2271b1;
+				background: #f0f6fc;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .popup--form input[type="radio"] {
+			<?php echo is_rtl() ? 'margin: 0 12px 0 10px;' : 'margin: 0 10px 0 12px;'; ?>
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .popup--form li label {
+				flex: 1;
+				max-width: none;
+				margin: 0;
+				padding: 12px 12px 12px 0;
+				line-height: 1.4;
+				cursor: pointer;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .popup--form textarea {
+				box-sizing: border-box;
+				width: calc(100% - 24px);
+				margin: 0 12px 12px;
+				cursor: text;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-char-counter {
+				display: none;
+				width: calc(100% - 24px);
+				margin: -6px 12px 10px;
+				font-size: 12px;
+				color: #646970;
+			<?php echo is_rtl() ? 'text-align: left;' : 'text-align: right;'; ?>
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .popup--form input[type="radio"]:checked ~ .tgsdk-char-counter {
+				display: block;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-info-row {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: space-between;
+				width: 100%;
+				margin-bottom: 15px;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-info-row .info-disclosure-link {
+				width: auto;
+				margin: 0;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-time-note {
+				font-size: 12px;
+				color: #646970;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .buttons {
+				flex-direction: column;
+				align-items: center;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .buttons .button-primary {
+				width: 100%;
+				min-height: 40px;
+				margin: 0;
+				text-align: center;
+				font-weight: 600;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .buttons .button-primary[disabled] {
+				border-color: #dcdcde !important;
+				background: #dcdcde !important;
+				color: #646970 !important;
+				cursor: not-allowed;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-skip-link {
+				margin-top: 12px;
+				font-size: 13px;
+				color: #646970;
+				text-decoration: underline;
+				cursor: pointer;
+			}
+
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-skip-link:hover,
+			.tgsdk-plugin-uninstall-feedback-popup .tgsdk-skip-link:focus {
+				color: #1d2327;
+			}
+
 			@media (max-width: 768px) {
 				.tgsdk-plugin-uninstall-feedback-popup {
 					position: fixed;
-					max-width: 100%;
+					width: calc(100% - 20px);
+					max-width: 400px;
+					max-height: calc(100vh - 70px);
+					overflow-y: auto;
 					margin: 0 auto;
 					left: 50%;
 					top: 50px;
@@ -486,9 +631,10 @@ class UninstallFeedback extends AbstractModule {
 	/**
 	 * Render the options list.
 	 *
-	 * @param array $options the options for the feedback form.
+	 * @param array $options   The options for the feedback form.
+	 * @param bool  $is_plugin Whether the list is rendered inside the plugin popup.
 	 */
-	private function render_options_list( $options ) {
+	private function render_options_list( $options, $is_plugin = false ) {
 		$key            = $this->product->get_key();
 		$inputs_row_map = [
 			'text'     => 1,
@@ -498,8 +644,12 @@ class UninstallFeedback extends AbstractModule {
 		<ul class="popup--form">
 			<?php
 			foreach ( $options as $idx => $attributes ) {
-				$title       = Loader::$labels['uninstall']['options'][ $idx ]['title'];
-				$placeholder = array_key_exists( 'placeholder', Loader::$labels['uninstall']['options'][ $idx ] ) ? Loader::$labels['uninstall']['options'][ $idx ]['placeholder'] : '';
+				if ( empty( Loader::$labels['uninstall']['options'][ $idx ] ) || ! is_array( Loader::$labels['uninstall']['options'][ $idx ] ) ) {
+					continue;
+				}
+				$label       = Loader::$labels['uninstall']['options'][ $idx ];
+				$title       = isset( $label['title'] ) ? $label['title'] : '';
+				$placeholder = isset( $label['placeholder'] ) ? $label['placeholder'] : '';
 				?>
 				<li tgsdk-option-id="<?php echo esc_attr( $attributes['id'] ); ?>">
 					<input type="radio" name="tgsdk-deactivate-option"
@@ -511,6 +661,13 @@ class UninstallFeedback extends AbstractModule {
 					if ( array_key_exists( 'type', $attributes ) ) {
 
 						echo '<textarea width="100%" rows="' . esc_attr( $inputs_row_map[ $attributes['type'] ] ) . '" name="comments" placeholder="' . esc_attr( $placeholder ) . '"></textarea>';
+					}
+					if ( $is_plugin && self::OTHER_OPTION_ID === (int) $attributes['id'] ) {
+						printf(
+							'<div class="tgsdk-char-counter" data-template="%1$s">%2$s</div>',
+							esc_attr( Loader::$labels['uninstall']['char_counter'] ),
+							esc_html( sprintf( Loader::$labels['uninstall']['char_counter'], 0, self::MIN_OTHER_CHARS ) )
+						);
 					}
 					?>
 				</li>
@@ -534,22 +691,22 @@ class UninstallFeedback extends AbstractModule {
 			id="<?php echo esc_attr( $this->product->get_slug() . '_uninstall_feedback_popup' ); ?>">
 			<div class="popup--header">
 				<h5><?php echo wp_kses( Loader::$labels['uninstall']['heading_plugin'], array( 'span' => true ) ); ?> </h5>
+				<button type="button" class="tgsdk-popup-close" aria-label="<?php echo esc_attr( Loader::$labels['uninstall']['close'] ); ?>">&times;</button>
 			</div><!--/.popup--header-->
 			<div class="popup--body">
-				<?php $this->render_options_list( $options ); ?>
+				<?php $this->render_options_list( $options, true ); ?>
 			</div><!--/.popup--body-->
 			<div class="popup--footer">
 				<div class="actions">
+					<div class="tgsdk-info-row">
+						<?php
+						echo wp_kses_post( $info_disclosure_link );
+						?>
+						<span class="tgsdk-time-note"><?php echo esc_html( Loader::$labels['uninstall']['time_note'] ); ?></span>
+					</div>
 					<?php
-					echo wp_kses_post( $info_disclosure_link );
 					echo wp_kses_post( $this->get_disclosure_labels() );
 					echo '<div class="buttons">';
-					echo get_submit_button( //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, Function internals are escaped.
-						$button_cancel,
-						'secondary',
-						$this->product->get_key() . 'tgsdk-deactivate-no',
-						false
-					);
 					echo get_submit_button( //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, Function internals are escaped.
 						$button_submit,
 						'primary',
@@ -560,6 +717,9 @@ class UninstallFeedback extends AbstractModule {
 							'disabled'        => true,
 						)
 					);
+					?>
+					<a href="#" class="tgsdk-skip-link" id="<?php echo esc_attr( $this->product->get_key() . 'tgsdk-deactivate-no' ); ?>"><?php echo esc_html( $button_cancel ); ?></a>
+					<?php
 					echo '</div>';
 					?>
 				</div><!--/.actions-->
@@ -581,65 +741,119 @@ class UninstallFeedback extends AbstractModule {
 				$(document).ready(function () {
 					var targetElement = 'tr[data-plugin^="<?php echo esc_attr( $this->product->get_slug() ); ?>/"] span.deactivate a';
 					var redirectUrl = $(targetElement).attr('href');
+					var popupSelector = '<?php echo esc_attr( $popup_id ); ?>';
+					var submitSelector = '#<?php echo esc_attr( $key ); ?>tgsdk-deactivate-yes';
+					var skipSelector = '#<?php echo esc_attr( $key ); ?>tgsdk-deactivate-no';
+					var otherId = <?php echo absint( self::OTHER_OPTION_ID ); ?>;
+					var minChars = <?php echo absint( self::MIN_OTHER_CHARS ); ?>;
+
 					if ($('.tgsdk-feedback-overlay').length === 0) {
 						$('body').prepend('<div class="tgsdk-feedback-overlay"></div>');
 					}
-					$('<?php echo esc_attr( $popup_id ); ?> ').appendTo($(targetElement).parent());
+					$(popupSelector).appendTo($(targetElement).parent());
+					var $popup = $(popupSelector);
+
+					function closePopup() {
+						$popup.removeClass('active');
+						$('body').removeClass('tgsdk-feedback-open');
+					}
+
+					function deactivate() {
+						$('body').removeClass('tgsdk-feedback-open');
+						$popup.remove();
+						if (redirectUrl) {
+							location.href = redirectUrl;
+						}
+					}
+
+					// Deliberately under-counts what sanitize_textarea_field() keeps, so the client count never exceeds the server one:
+					// everything from the first tag-like '<' is ignored (quoted '>' makes exact tag matching unreliable) and %xx octets are removed repeatedly.
+					function stripLikeServer(value) {
+						var out = value.replace(/<(?=\S)[\s\S]*$/, '');
+						while (/%[a-f0-9]{2}/i.test(out)) {
+							out = out.replace(/%[a-f0-9]{2}/gi, '');
+						}
+						return out;
+					}
+
+					// Non-whitespace characters, counted per code point. The whitespace set must stay identical to the server one (see post_deactivate).
+					function countChars(value) {
+						return Array.from(stripLikeServer(value).replace(/[\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+/g, '')).length;
+					}
+
+					function refreshState() {
+						var $submit = $popup.find(submitSelector);
+						var $radio = $popup.find('input[type="radio"]:checked');
+						var $row = $radio.closest('li');
+
+						$popup.find('li').removeClass('is-selected');
+						if ($radio.length === 0) {
+							$submit.prop('disabled', true);
+							return;
+						}
+						$row.addClass('is-selected');
+
+						if (parseInt($row.attr('tgsdk-option-id'), 10) !== otherId) {
+							$submit.prop('disabled', false);
+							return;
+						}
+
+						var count = countChars($row.find('textarea').val() || '');
+						var $counter = $row.find('.tgsdk-char-counter');
+						$counter.text(String($counter.data('template')).replace('%1$s', count).replace('%2$s', minChars));
+						$submit.prop('disabled', count < minChars);
+					}
 
 					$(targetElement).on('click', function (e) {
 						e.preventDefault();
-						$('<?php echo esc_attr( $popup_id ); ?> ').addClass('active');
+						$popup.addClass('active');
 						$('body').addClass('tgsdk-feedback-open');
-						$('.tgsdk-feedback-overlay').on('click', function () {
-							$('<?php echo esc_attr( $popup_id ); ?> ').removeClass('active');
-							$('body').removeClass('tgsdk-feedback-open');
-						});
 					});
 
-					$('<?php echo esc_attr( $popup_id ); ?> .info-disclosure-link').on('click', function (e) {
+					$('.tgsdk-feedback-overlay').on('click', closePopup);
+
+					$popup.find('.tgsdk-popup-close').on('click', function (e) {
 						e.preventDefault();
-						$(this).parent().find('.info-disclosure-content').toggleClass('active');
+						closePopup();
 					});
 
-					$('<?php echo esc_attr( $popup_id ); ?> input[type="radio"]').on('change', function () {
-						var radio = $(this);
-						if (radio.parent().find('textarea').length > 0 &&
-							radio.parent().find('textarea').val().length === 0) {
-							$('<?php echo esc_attr( $popup_id ); ?> #<?php echo esc_attr( $key ); ?>tgsdk-deactivate-yes').attr('disabled', 'disabled');
-							radio.parent().find('textarea').on('keyup', function (e) {
-								if ($(this).val().length === 0) {
-									$('<?php echo esc_attr( $popup_id ); ?> #<?php echo esc_attr( $key ); ?>tgsdk-deactivate-yes').attr('disabled', 'disabled');
-								} else {
-									$('<?php echo esc_attr( $popup_id ); ?> #<?php echo esc_attr( $key ); ?>tgsdk-deactivate-yes').removeAttr('disabled');
-								}
-							});
-						} else {
-							$('<?php echo esc_attr( $popup_id ); ?> #<?php echo esc_attr( $key ); ?>tgsdk-deactivate-yes').removeAttr('disabled');
+					$popup.find('.info-disclosure-link').on('click', function (e) {
+						e.preventDefault();
+						$(this).closest('.actions').find('.info-disclosure-content').toggleClass('active');
+					});
+
+					// Rows are fully clickable, not only the radio and its label.
+					$popup.on('click', '.popup--form li', function (e) {
+						if ($(e.target).is('input, textarea, label')) {
+							return;
 						}
+						$(this).find('input[type="radio"]').prop('checked', true).trigger('change');
 					});
 
-					$('<?php echo esc_attr( $popup_id ); ?> #<?php echo esc_attr( $key ); ?>tgsdk-deactivate-no').on('click', function (e) {
+					// The 'input' event also covers paste, cut and drag-drop.
+					$popup.on('change', 'input[type="radio"]', refreshState);
+					$popup.on('input', 'textarea', refreshState);
+
+					$popup.find(skipSelector).on('click', function (e) {
 						e.preventDefault();
 						e.stopPropagation();
-						$(targetElement).unbind('click');
-						$('body').removeClass('tgsdk-feedback-open');
-						$('<?php echo esc_attr( $popup_id ); ?>').remove();
-						if (redirectUrl !== '') {
-							location.href = redirectUrl;
-						}
+						$(targetElement).off('click');
+						deactivate();
 					});
 
-					$('<?php echo esc_attr( $popup_id ); ?> #<?php echo esc_attr( $key ); ?>tgsdk-deactivate-yes').on('click', function (e) {
+					$popup.find(submitSelector).on('click', function (e) {
 						e.preventDefault();
 						e.stopPropagation();
-						$(targetElement).unbind('click');
-						var selectedOption = $(
-							'<?php echo esc_attr( $popup_id ); ?> input[name="tgsdk-deactivate-option"]:checked');
+						if ($(this).prop('disabled')) {
+							return;
+						}
+						$(targetElement).off('click');
+						var $row = $popup.find('input[name="tgsdk-deactivate-option"]:checked').closest('li');
 						var data = {
 							'action': '<?php echo esc_attr( $key ) . '_uninstall_feedback'; ?>',
 							'nonce': '<?php echo esc_attr( wp_create_nonce( (string) __CLASS__ ) ); ?>',
-							'id': selectedOption.parent().attr('tgsdk-option-id'),
-							'msg': selectedOption.parent().find('textarea').val(),
+							'id': $row.attr('tgsdk-option-id'),
+							'msg': $row.find('textarea').val(),
 							'type': 'plugin',
 							'key': '<?php echo esc_attr( $key ); ?>'
 						};
@@ -647,17 +861,13 @@ class UninstallFeedback extends AbstractModule {
 							type: 'POST',
 							url: ajaxurl,
 							data: data,
-							complete() {
-								$('body').removeClass('tgsdk-feedback-open');
-								$('<?php echo esc_attr( $popup_id ); ?>').remove();
-								if (redirectUrl !== '') {
-									location.href = redirectUrl;
-								}
-							},
+							// A slow or failing request must never keep the plugin active.
+							timeout: 5000,
+							complete: deactivate,
 							beforeSend() {
-								$('<?php echo esc_attr( $popup_id ); ?>').addClass('sending-feedback');
-								$('<?php echo esc_attr( $popup_id ); ?> .popup--footer').remove();
-								$('<?php echo esc_attr( $popup_id ); ?> .popup--body').html('<i class="dashicons dashicons-update-alt"></i>');
+								$popup.addClass('sending-feedback');
+								$popup.find('.popup--footer').remove();
+								$popup.find('.popup--body').html('<i class="dashicons dashicons-update-alt"></i>');
 							}
 						});
 					});
@@ -729,11 +939,23 @@ class UninstallFeedback extends AbstractModule {
 
 			return;
 		}
+
+		$id       = sanitize_key( $_POST['id'] );
+		$comment  = isset( $_POST['msg'] ) ? sanitize_textarea_field( wp_unslash( $_POST['msg'] ) ) : '';
+		$is_theme = isset( $_POST['type'] ) && 'theme' === $_POST['type'];
+
+		// The theme drawer keeps its own rules; for plugins the catch-all needs a real answer. Keep the whitespace set and the stripping in sync with countChars() in the popup JS.
+		if ( ! $is_theme && self::OTHER_OPTION_ID === (int) $id && mb_strlen( (string) preg_replace( '/[\x{0009}-\x{000D}\x{0020}\x{0085}\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+/u', '', $comment ) ) < self::MIN_OTHER_CHARS ) {
+			wp_send_json_error();
+
+			return;
+		}
+
 		$this->call_api(
 			array(
 				'type'    => 'deactivate',
-				'id'      => sanitize_key( $_POST['id'] ),
-				'comment' => isset( $_POST['msg'] ) ? sanitize_textarea_field( $_POST['msg'] ) : '',
+				'id'      => $id,
+				'comment' => $comment,
 			)
 		);
 		wp_send_json( [] );

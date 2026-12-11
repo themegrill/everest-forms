@@ -23,6 +23,10 @@ const webpackConfig = {
 			'./src/dashboard/header-standalone.js',
 		),
 		builderAI: resolve(process.cwd(), './src/builder-ai/index.tsx'),
+		styleCustomizerV2: resolve(
+			process.cwd(),
+			'./src/style-customizer-v2/index.tsx',
+		),
 	},
 	output: {
 		path: resolve(process.cwd(), 'dist'),
@@ -48,7 +52,18 @@ const webpackConfig = {
 			},
 			{
 				test: /.scss$/,
-				use: ['style-loader', 'css-loader', 'sass-loader'],
+				use: [
+					'style-loader',
+					'css-loader',
+					{
+						loader: 'sass-loader',
+						options: {
+							sassOptions: {
+								charset: false,
+							},
+						},
+					},
+				],
 			},
 			{
 				test: /\.(png|svg|jpg|jpeg|gif|webp)$/i,

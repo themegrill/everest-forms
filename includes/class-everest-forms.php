@@ -23,7 +23,7 @@ final class EverestForms {
 	 *
 	 * @var string
 	 */
-	public $version = '3.5.2';
+	public $version = '3.6.7';
 
 	/**
 	 * The single instance of the class.
@@ -187,6 +187,7 @@ final class EverestForms {
 		add_action( 'switch_blog', array( $this, 'wpdb_table_fix' ), 0 );
 		add_filter( 'everest_forms_entry_bulk_actions', array( $this, 'everest_forms_entry_bulk_actions' ) );
 		add_action( 'init', array( $this, 'evf_register_inactive_post_status' ) );
+		add_action( 'init', array( $this, 'maybe_load_integrations_for_oauth' ), 5 );
 	}
 
 	/**
@@ -328,13 +329,17 @@ final class EverestForms {
 		/**
 		 * Abilities API + MCP integration.
 		 */
-		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities-registry.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-field-schemas.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-form-builder.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities-handlers.php';
-		include_once EVF_ABSPATH . 'includes/abilities/class-evf-mcp-server.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-style-abilities.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-ai-activity.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-ai-access.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-ai-connect.php';
 		EVF_Abilities::init();
+		EVF_AI_Access::init();
+		EVF_AI_Connect::init();
 
 		/**
 		 * Preview Confirmation Class
@@ -433,7 +438,34 @@ final class EverestForms {
 		do_action( 'everest_forms_init' );
 	}
 
+	/**
+	 * Load integrations early when the request is an OAuth callback.
+	 *
+	 * Integrations are otherwise lazily loaded on `current_screen`, and only on
+	 * Everest Forms admin screens. Providers register their callback handlers in
+	 * their constructors on hooks that fire before that (`template_redirect` for
+	 * Google Drive/Sheets/Calendar, `admin_init` for OneDrive), so without this
+	 * the access code returned by the provider is never picked up.
+	 *
+	 * @since 3.5.4
+	 */
+	public function maybe_load_integrations_for_oauth() {
+		if ( $this->integrations ) {
+			return;
+		}
 
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		// Google redirects back to home_url() with ?code=...&scope=..., OneDrive to admin_url( '?evf_onedrive_auth=1' ).
+		$is_google_callback   = ! empty( $_GET['code'] ) && ! empty( $_GET['scope'] );
+		$is_onedrive_callback = isset( $_GET['evf_onedrive_auth'] );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( ! $is_google_callback && ! $is_onedrive_callback ) {
+			return;
+		}
+
+		$this->integrations = new EVF_Integrations();
+	}
 
 	/**
 	 * Setup objects.

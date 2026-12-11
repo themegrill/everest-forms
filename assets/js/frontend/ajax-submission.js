@@ -392,14 +392,20 @@ jQuery( function( $ ) {
 								return;
 							}
 
-							var formContainer = formTuple.closest( '.everest-forms' );
+							var formContainer = formTuple.closest( '.evf-container' );
 
 							formTuple.trigger( 'reset' );
 							formContainer.find( '.everest-forms-notice' ).remove();
 
-							// If the form state is hidden, scope the hide to this submitted form only.
-							if ( 'hide' === form_state_type && 'hide' !== message_location ) {
-								formTuple.find( '.evf-frontend-row, .evf-submit-container' ).hide();
+							// If the form state is hidden, scope the hide to this submitted form only. The
+							// container's own background image (a v1 direct background-image, or v2's
+							// ::before layer) isn't a child of the form and can't be hidden by hiding rows,
+							// so it needs its own class-driven CSS rule (everest-forms.scss).
+							if ( 'hide' === form_state_type ) {
+								formContainer.addClass( 'everest-forms-form-hidden' );
+								if ( 'hide' !== message_location ) {
+									formTuple.find( '.evf-frontend-row, .evf-submit-container, .everest-forms-multi-part-indicator' ).hide();
+								}
 							}
 
 							if ( 'hide' === message_location ) {
@@ -433,12 +439,12 @@ jQuery( function( $ ) {
 											</div>
 											<img src="${ everest_forms_ajax_submission_params.evf_checked_image_url }" alt="Checked Logo" class="everest-forms-popup-success-logo">
 											<p class="everest-forms-popup-success-text">${ everest_forms_ajax_submission_params.i18n_evf_success_text }</p>
-											<p>${ xhr.data.message }</p>
+											<p class="everest-forms-notice everest-forms-notice--success">${ xhr.data.message }</p>
 										</div>
 									</div>
 								`;
 
-								$('body').append(popupHTML);
+								formContainer.append(popupHTML);
 
 								$('.everest-forms-popup-close').on('click', function() {
 									$('.everest-forms-popup-overlay').fadeOut(200, function() {
@@ -512,21 +518,23 @@ jQuery( function( $ ) {
 												tbl_header.children().find( '#' + id ).show();
 											}
 										});
-									} else if ($('#'+fld_container_id).hasClass('evf-field-address')) { //When field type is address
+									} else if ( err_msg && 'object' === typeof err_msg ) {
 										fid       = 'evf-' + form_id + '-field_' + fld_id;
-										err_field = $( '[id^="' + fid + '"]' );
+										err_field = $();
+										lbl       = false;
 
-										err_field.each( function ( index, element ) {
-											var fieldId =  String( $( element ).attr( 'id' ) );
+										$.each( err_msg, function( key, msg ) {
+											var sub_field = $( '#' + fid + ( 'primary' === key || 'address1' === key ? '' : '-' + key ) ),
+												sub_error = '<label id="' + sub_field.attr( 'id' ) + '-error" class="evf-error" for="' + sub_field.attr( 'id' ) + '">' + msg + '</label>';
 
-											if ( fieldId.includes( '-container' ) || fieldId.includes( '-address2' ) ) {
-												err_field.splice( index, 1 );
-											} else  {
-												if ( 'undefined' !== typeof $( element ).val() ) {
-													err_field.splice( index, 1 );
-												};
+											if ( sub_field.parents( 'span.input-wrapper' ).length ) {
+												sub_field.parents( 'span.input-wrapper' ).after( sub_error );
+											} else {
+												sub_field.after( sub_error );
 											}
-										});
+
+											err_field = err_field.add( sub_field );
+										} );
 									} else {
 										fid       = 'evf-' + form_id + '-field_' + fld_id;
 										err_field = $( '#' + fid );
