@@ -846,7 +846,7 @@ class EVF_Shortcode_Form {
 			}
 		}
 		$errors   = isset( evf()->task->errors[ $form_id ][ $field_id ] ) ? evf()->task->errors[ $form_id ][ $field_id ] : '';
-		$defaults   = ! in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) && isset($_POST['everest_forms']['form_fields'][$field_id]) && (! is_array($_POST['everest_forms']['form_fields'][$field_id]) && ! empty($_POST['everest_forms']['form_fields'][$field_id])) ? $_POST['everest_forms']['form_fields'][$field_id] : ''; // @codingStandardsIgnoreLine
+		$defaults   = ! in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) && isset($_POST['everest_forms']['form_fields'][$field_id]) && (! is_array($_POST['everest_forms']['form_fields'][$field_id]) && ! empty($_POST['everest_forms']['form_fields'][$field_id])) ? str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), wp_unslash( $_POST['everest_forms']['form_fields'][$field_id] ) ) : ''; // @codingStandardsIgnoreLine
 
 		/**
 		 *  Count the number of smart tags in the default value which contain form fields smart tag.
@@ -1142,16 +1142,17 @@ class EVF_Shortcode_Form {
 			$message_display_location = isset( $form_data['settings']['message_display_location_of_reset'] ) ? $form_data['settings']['message_display_location_of_reset'] : 'top';
 		}
 		// If conditional logic match then getting messag and position.
-		if ( ! empty( $_REQUEST['evf_popup_message'] ) ) {
-			$message = sanitize_text_field( $_REQUEST['evf_popup_message'] );
+		$success_state = evf()->task->success_state;
+		if ( ! empty( $success_state['message'] ) ) {
+			$message = sanitize_text_field( $success_state['message'] );
 		}
-		if ( ! empty( $_REQUEST['evf_message_display_location'] ) ) {
-			$message_display_location = sanitize_text_field( $_REQUEST['evf_message_display_location'] );
+		if ( ! empty( $success_state['message_display_location'] ) ) {
+			$message_display_location = sanitize_text_field( $success_state['message_display_location'] );
 		}
 
 		$form_state_type = '';
-		if ( ! empty( $_REQUEST['evf_form_state_type'] ) ) {
-			$form_state_type = sanitize_text_field( $_REQUEST['evf_form_state_type'] );
+		if ( ! empty( $success_state['form_state_type'] ) ) {
+			$form_state_type = sanitize_text_field( $success_state['form_state_type'] );
 		}
 
 		$success = apply_filters( 'everest_forms_success', false, $form_id );
@@ -1307,7 +1308,7 @@ class EVF_Shortcode_Form {
 				do_action( 'everest_forms_frontend_output_success', $form_data );
 			} elseif ( $success && ! empty( $form_data ) && 'popup' === $message_display_location ) {
 				$form_atts['data']['message_location'] = $message_display_location;
-				$form_atts['data']['message']          = esc_html( $message );
+				$form_atts['data']['message']          = str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_html( $message ) );
 			}
 			// Adding the form state type. hide or reset
 			$form_atts['data']['form_state_type'] = $form_state_type;

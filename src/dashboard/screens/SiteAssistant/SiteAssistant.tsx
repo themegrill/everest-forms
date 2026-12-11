@@ -69,6 +69,7 @@ interface SiteAssistantData {
 	is_smtp_active?: boolean;
 	is_smart_smtp_installed?: boolean;
 	is_smart_smtp_active?: boolean;
+	ai_enabled?: boolean;
 }
 
 interface ApiResponse {
@@ -179,7 +180,58 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 		window.open(`${settingsURL}&tab=recaptcha`, '_blank');
 	};
 
+	const aiSettingsURL = `${
+		window._EVF_DASHBOARD_?.settingsURL ||
+		`${window.location.origin}/wp-admin/admin.php?page=evf-settings`
+	}&tab=ai_integration`;
+
+	const handleOpenAiSettings = () => {
+		window.open(aiSettingsURL, '_blank');
+	};
+
 	const { data: siteData, isLoading, error } = siteAssistantQuery;
+
+	const [aiRedirecting, setAiRedirecting] = useState(false);
+
+	const aiStepMutation = useMutation({
+		mutationFn: async (action: 'enable' | 'skip') => {
+			const response = await apiFetch({
+				path: `${restURL}everest-forms/v1/site-assistant/${'enable' === action ? 'enable-ai' : 'skip-setup'}`,
+				method: 'POST',
+				headers: {
+					'X-WP-Nonce': evfRestApiNonce,
+				},
+				data: 'enable' === action ? {} : { step: 'ai_integration' },
+			});
+			return { action, response: response as ApiResponse };
+		},
+		onSuccess: ({ action, response }) => {
+			if ('enable' === action) {
+				setAiRedirecting(true);
+				window.location.href = `${aiSettingsURL}#ai-tab=1`;
+				return;
+			}
+			queryClient.setQueryData(['siteAssistant'], response);
+			toast({
+				title: __('Success', 'everest-forms'),
+				description: __('AI Abilities step skipped.', 'everest-forms'),
+				status: 'success',
+				duration: 4000,
+				isClosable: true,
+			});
+		},
+		onError: (error: any) => {
+			toast({
+				title: __('Error', 'everest-forms'),
+				description:
+					error?.message ||
+					__('Could not update the AI Abilities step.', 'everest-forms'),
+				status: 'error',
+				duration: 3000,
+				isClosable: true,
+			});
+		},
+	});
 
 	const skipSpamProtectionMutation = useMutation({
 		mutationFn: async () => {
@@ -1136,8 +1188,145 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 		</Stack>
 	);
 
+	const renderAiIntegrationContent = () => (
+		<Stack
+			p="6"
+			gap="5"
+			bgColor="white"
+			borderRadius="base"
+			border="1px"
+			borderColor="gray.100"
+			overflow="hidden"
+			width="100%"
+			minWidth="0"
+		>
+			<HStack
+				justify={'space-between'}
+				cursor="pointer"
+				onClick={() => toggleOpen('aiIntegration')}
+			>
+				<HStack alignItems="center">
+					<Heading as="h3" fontSize="19px" fontWeight="600" color="grey.500">
+						{__('Manage Forms with AI', 'everest-forms')}
+					</Heading>
+				</HStack>
+				<IconButton
+					aria-label={'aiIntegration'}
+					icon={
+						<Icon
+							as={open?.aiIntegration ? BiChevronUp : BiChevronDown}
+							fontSize="2xl"
+							fill={open?.aiIntegration ? 'primary.500' : 'black'}
+						/>
+					}
+					cursor={'pointer'}
+					fontSize={'xl'}
+					size="sm"
+					boxShadow="none"
+					borderRadius="base"
+					variant={open?.aiIntegration ? 'solid' : 'link'}
+					border="none"
+					bg={open?.aiIntegration ? 'gray.100' : 'transparent'}
+					_hover={{
+						bg: open?.aiIntegration ? 'gray.100' : 'inherit',
+					}}
+					pointerEvents="none"
+				/>
+			</HStack>
+			<Collapse in={open?.aiIntegration}>
+				<Stack gap={5}>
+					<Divider color={'gray.200'} />
+					<Text
+						fontSize="14px"
+						fontWeight="400"
+						color="grey.350"
+						lineHeight="19.3px"
+					>
+						{__(
+							'Connect Claude, Codex or Cursor to build forms, read entries and check analytics just by asking. You choose what they can do.',
+							'everest-forms',
+						)}
+					</Text>
+					<Flex
+						bg="#f9fafc"
+						p="4"
+						borderRadius="md"
+						justify="space-between"
+						align="center"
+						gap="4"
+					>
+						<Box>
+							<Text fontSize={'15px'} fontWeight="bold" mb={1}>
+								{__('AI Abilities', 'everest-forms')}
+							</Text>
+							<Text fontSize="14px" color="grey.600">
+								{__(
+									'Let AI apps connect to this site through MCP. They can only read until you allow changes.',
+									'everest-forms',
+								)}
+							</Text>
+						</Box>
+						<Button
+							width={'fit-content'}
+							flexShrink={0}
+							colorScheme="primary"
+							fontSize="13px"
+							fontWeight="500"
+							onClick={() => aiStepMutation.mutate('enable')}
+							isLoading={
+								aiRedirecting ||
+								(aiStepMutation.isLoading && 'enable' === aiStepMutation.variables)
+							}
+							loadingText={__('Enabling...', 'everest-forms')}
+						>
+							{__('Enable AI Abilities', 'everest-forms')}
+						</Button>
+					</Flex>
+					<HStack justifyContent="space-between" alignItems={'flex-end'}>
+						<Text color="grey.600" fontSize="14px">
+							{__('Choose what AI apps can do and connect one in ', 'everest-forms')}
+							<Link
+								color="primary.500"
+								textDecoration="underline"
+								onClick={handleOpenAiSettings}
+								cursor="pointer"
+							>
+								{__('AI Abilities settings', 'everest-forms')}
+							</Link>
+							.
+						</Text>
+						<Link
+							fontSize="13px"
+							fontWeight="400"
+							color="grey.150"
+							letterSpacing="0.2px"
+							onClick={() => aiStepMutation.mutate('skip')}
+							cursor="pointer"
+							width="fit-content"
+							flexShrink={0}
+							opacity={aiStepMutation.isLoading ? 0.6 : 1}
+							pointerEvents={aiStepMutation.isLoading ? 'none' : 'auto'}
+							textDecor={'underline'}
+						>
+							{aiStepMutation.isLoading && 'skip' === aiStepMutation.variables
+								? __('Skipping...', 'everest-forms')
+								: __('Skip Setup', 'everest-forms')}
+						</Link>
+					</HStack>
+				</Stack>
+			</Collapse>
+		</Stack>
+	);
+
 	const stepsConfig: StepConfig[] = useMemo(() => {
-		const steps: StepConfig[] = [];
+		const steps: StepConfig[] = [
+			{
+				id: 'aiIntegration',
+				title: __('Manage Forms with AI', 'everest-forms'),
+				isCompleted: (data) =>
+					!!data?.ai_enabled || !!data?.skipped_steps?.includes('ai_integration'),
+			},
+		];
 
 		if (!siteData?.data?.has_forms) {
 			steps.push({
@@ -1211,6 +1400,7 @@ const SiteAssistant: React.FC<Props> = ({ siteAssistantQuery }) => {
 							{step.id === 'createForm' && renderCreateFormContent()}
 							{step.id === 'sendTestEmail' && renderSendTestEmailContent()}
 							{step.id === 'spamProtection' && renderSpamProtectionContent()}
+							{step.id === 'aiIntegration' && renderAiIntegrationContent()}
 						</React.Fragment>
 					))}
 				</Stack>

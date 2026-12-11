@@ -105,7 +105,13 @@ class EVF_Field_Schemas {
 			'email'       => array( 'extra_keys' => array( 'confirmation' ) ),
 			'url'         => array(),
 			'number'      => array( 'extra_keys' => array( 'min_value', 'max_value', 'step' ) ),
-			'phone'       => array( 'extra_keys' => array( 'format' ) ),
+			'phone'       => array(
+				'extra_keys' => array( 'phone_format', 'input_mask' ),
+				'defaults'   => array(
+					'phone_format' => 'smart',
+					'input_mask'   => '',
+				),
+			),
 			'first-name'  => array( 'extra_keys' => array( 'sublabels' ) ),
 			'last-name'   => array( 'extra_keys' => array( 'sublabels' ) ),
 			'select'      => array( 'extra_keys' => array( 'choices', 'multiple_choices' ), 'requires_choices' => true ),
@@ -118,8 +124,14 @@ class EVF_Field_Schemas {
 			'title'       => array( 'extra_keys' => array( 'subtitle' ) ),
 			'address'     => array( 'extra_keys' => array( 'address_scheme' ) ),
 			'country'     => array( 'extra_keys' => array( 'choices' ) ),
-			'file-upload' => array( 'extra_keys' => array( 'extensions', 'max_size', 'multiple_upload' ) ),
-			'image-upload'=> array( 'extra_keys' => array( 'extensions', 'max_size', 'multiple_upload' ) ),
+			'file-upload' => array(
+				'extra_keys' => array( 'extensions', 'max_size', 'max_file_number' ),
+				'defaults'   => array( 'max_file_number' => '1' ),
+			),
+			'image-upload'=> array(
+				'extra_keys' => array( 'extensions', 'max_size', 'max_file_number' ),
+				'defaults'   => array( 'max_file_number' => '1' ),
+			),
 			'rating'      => array( 'extra_keys' => array( 'rating_scale', 'rating_icon' ) ),
 			'range-slider'=> array( 'extra_keys' => array( 'min_value', 'max_value', 'step' ) ),
 			'signature'   => array(),
@@ -128,6 +140,27 @@ class EVF_Field_Schemas {
 			'yes-no'      => array(),
 			'password'    => array( 'extra_keys' => array( 'confirmation' ) ),
 			'wysiwyg'     => array(),
+			'payment-single'   => array(
+				'extra_keys' => array( 'item_price', 'item_type' ),
+				'defaults'   => array(
+					'item_price' => '',
+					'item_type'  => 'single',
+				),
+			),
+			'payment-multiple' => array( 'extra_keys' => array( 'choices' ) ),
+			'payment-checkbox' => array( 'extra_keys' => array( 'choices' ) ),
+			'lookup'           => array(
+				'extra_keys' => array( 'lookup_format' ),
+				'defaults'   => array( 'lookup_format' => 'dropdown' ),
+			),
+			'repeater-fields'  => array(
+				'defaults' => array(
+					'repeater_field_hide'           => '0',
+					'repeater_repeat_limit'         => '',
+					'repeater_button_add_new_label' => 'Add',
+					'repeater_button_remove_label'  => 'Remove',
+				),
+			),
 		);
 	}
 
@@ -149,6 +182,7 @@ class EVF_Field_Schemas {
 			'type'             => $type,
 			'accepted_keys'    => array_values( array_unique( array_merge( self::COMMON_KEYS, $extra_keys ) ) ),
 			'requires_choices' => ! empty( $entry['requires_choices'] ),
+			'defaults'         => isset( $entry['defaults'] ) ? (array) $entry['defaults'] : array(),
 			'addon'            => self::addon_for( $type ),
 		);
 	}

@@ -171,6 +171,176 @@ test('a reflected WYSIWYG value cannot run a shortcode on a block-embedded form 
 });
 
 /**
+ * @area    security
+ * @tier    fresh
+ * @guards  everest-forms-pro#1325
+ * @source  Patchstack VDP 0c73d06c — success message read from the request
+ * @why     A valid submission could carry its own success message, display
+ *          location and form state as POST or query-string parameters, and the
+ *          block's output was then re-scanned by do_shortcode(). Guards that the
+ *          request cannot set them; does not assert the message's wording,
+ *          styling or position.
+ */
+test('a submitted success message cannot run a shortcode on a block-embedded form @fresh @security', async ({
+  page,
+  browser,
+  form,
+}) => {
+  const nonce = await restNonce(page);
+  const host = await publishBlockHost(page, nonce, form.id);
+
+  const visitor = await browser.newContext();
+  try {
+    const vp = await visitor.newPage();
+    await vp.goto(host.link, { waitUntil: 'domcontentloaded' });
+    await expect(vp.locator('form.everest-form'), 'The hosted page shows no form.').toBeAttached({
+      timeout: 30_000,
+    });
+
+    await vp.evaluate((marker) => {
+      const form = document.querySelector('form.everest-form') as HTMLFormElement;
+      form.querySelectorAll<HTMLInputElement>('[name^="everest_forms[form_fields]"]').forEach((el) => {
+        if (el.disabled || ['hidden', 'submit', 'button', 'file'].includes(el.type)) return;
+        if (el.type === 'checkbox' || el.type === 'radio') el.checked = true;
+        else if (el.tagName === 'SELECT') (el as unknown as HTMLSelectElement).selectedIndex = (el as unknown as HTMLSelectElement).options.length - 1;
+        else if (el.type === 'email') el.value = 'qa@example.com';
+        else if (el.type === 'url') el.value = 'https://example.com';
+        else if (el.type === 'number') el.value = '1';
+        else if (el.type === 'tel') el.value = '+15555550100';
+        else el.value = 'QA visitor';
+      });
+      const extra: Record<string, string> = {
+        evf_popup_message: `[audio src=${marker}]`,
+        evf_message_display_location: 'top',
+        evf_form_state_type: 'reset',
+      };
+      const action = new URL(form.action || location.href);
+      Object.entries(extra).forEach(([name, value]) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+        action.searchParams.set(name, value);
+      });
+      form.action = action.toString();
+      form.noValidate = true;
+      (window as unknown as { jQuery?: (el: Element) => { off: (e: string) => void } }).jQuery?.(form).off('submit');
+    }, MARKER);
+    const [response] = await Promise.all([
+      vp.waitForNavigation(),
+      vp.evaluate(() => HTMLFormElement.prototype.submit.call(document.querySelector('form.everest-form'))),
+    ]);
+    const html = (await response?.text()) ?? '';
+
+    expect(
+      html.includes('everest-forms-notice--success'),
+      'The submission did not succeed, so the success-message path was never reached and the guard proves nothing.',
+    ).toBe(true);
+    expect(
+      html.includes('wp-audio-shortcode'),
+      'A success message sent with the submission ran the core [audio] shortcode. ' +
+        'This is the unauthenticated shortcode execution this guard exists for.',
+    ).toBe(false);
+    expect(
+      html.includes(MARKER),
+      'The success message shown to the visitor was taken from the submitted request instead of the form settings.',
+    ).toBe(false);
+
+    const stateUrl = new URL(host.link);
+    stateUrl.searchParams.set('evf_form_state_type', 'evfqastate');
+    const stateHtml = await (await vp.request.get(stateUrl.toString())).text();
+    expect(
+      stateHtml.includes(`data-formid="${form.id}"`),
+      'The hosted page did not render the form, so the form state check proves nothing.',
+    ).toBe(true);
+    expect(
+      stateHtml.includes('data-form_state_type="evfqastate"'),
+      'The form state was taken from the request URL.',
+    ).toBe(false);
+  } finally {
+    await visitor.close();
+    await deletePage(page, nonce, host.id);
+  }
+});
+
+/**
+ * @area    security
+ * @tier    fresh
+ * @guards  everest-forms-pro#1325
+ * @source  Patchstack VDP 0c73d06c — reflected input values keep shortcode brackets
+ * @why     A failed submission re-renders text and email inputs with the posted
+ *          value in their value attribute, inside the block's output that
+ *          do_shortcode() scans. Guards that the brackets are entity-encoded
+ *          there; does not assert which field types the template contains.
+ */
+test('a reflected text or email value keeps its brackets encoded on a block-embedded form @fresh @security', async ({
+  page,
+  browser,
+  form,
+}) => {
+  const nonce = await restNonce(page);
+  const host = await publishBlockHost(page, nonce, form.id);
+
+  const visitor = await browser.newContext();
+  try {
+    const vp = await visitor.newPage();
+    await vp.goto(host.link, { waitUntil: 'domcontentloaded' });
+    const names = await vp
+      .locator('form.everest-form input[type="text"][name^="everest_forms[form_fields]"], form.everest-form input[type="email"][name^="everest_forms[form_fields]"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('name') as string));
+    expect(
+      names.length,
+      'The hosted form has no text or email input, so this guard would pass without testing anything.',
+    ).toBeGreaterThan(0);
+
+    const posted: Record<string, string> = { 'everest_forms[id]': form.id };
+    names.forEach((name) => (posted[name] = `[audio src=${MARKER}]`));
+    const html = await (await vp.request.post(host.link, { form: posted })).text();
+
+    expect(
+      html.includes(`value="[audio src=${MARKER}]"`),
+      'A posted value was re-rendered into an input value attribute with its shortcode brackets intact.',
+    ).toBe(false);
+    expect(
+      html.includes(`value="&#91;audio src=${MARKER}&#93;"`),
+      'The form did not reflect the posted value at all, so the guard proves nothing.',
+    ).toBe(true);
+    expect(html.includes('wp-audio-shortcode'), 'A reflected input value ran the core [audio] shortcode.').toBe(false);
+  } finally {
+    await visitor.close();
+    await deletePage(page, nonce, host.id);
+  }
+});
+
+/**
+ * Publish a page that shows the form through the plugin's own block.
+ */
+async function publishBlockHost(page: Page, nonce: string, formId: string): Promise<{ id: number; link: string }> {
+  const res = await page.request.post('/wp-json/wp/v2/pages', {
+    headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' },
+    data: {
+      title: `QA block form host ${formId}`,
+      status: 'publish',
+      content: `<!-- wp:everest-forms/form-selector {"formId":"${formId}"} /-->`,
+    },
+  });
+  expect(res.status(), 'Could not publish a block page to host the form, so the block render path is unreachable.').toBe(201);
+  return res.json();
+}
+
+/**
+ * Delete a host page; never fail a run over cleanup.
+ */
+async function deletePage(page: Page, nonce: string, id: number): Promise<void> {
+  await page.request
+    .delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: { 'X-WP-Nonce': nonce } })
+    .catch(() => {
+      /* Never fail a run over cleanup. */
+    });
+}
+
+/**
  * Add a WYSIWYG field to the fixture's form through the builder, and save.
  * Returns the id the builder assigned, since the front-end input is named after it.
  */

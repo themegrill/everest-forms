@@ -329,13 +329,17 @@ final class EverestForms {
 		/**
 		 * Abilities API + MCP integration.
 		 */
-		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities-registry.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-field-schemas.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-form-builder.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities-handlers.php';
-		include_once EVF_ABSPATH . 'includes/abilities/class-evf-mcp-server.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-style-abilities.php';
 		include_once EVF_ABSPATH . 'includes/abilities/class-evf-abilities.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-ai-activity.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-ai-access.php';
+		include_once EVF_ABSPATH . 'includes/abilities/class-evf-ai-connect.php';
 		EVF_Abilities::init();
+		EVF_AI_Access::init();
+		EVF_AI_Connect::init();
 
 		/**
 		 * Preview Confirmation Class

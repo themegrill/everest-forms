@@ -205,7 +205,7 @@ class EVF_Field_Checkbox extends EVF_Form_Fields {
 				'id'        => "evf-{$form_id}-field_{$field_id}_{$key}",
 				'image'     => isset( $choice['image'] ) ? $choice['image'] : '',
 				'required'  => ! empty( $field['required'] ) ? 'required' : '',
-				'default'   => isset( $choice['default'] ),
+				'default'   => ! empty( $choice['default'] ),
 			);
 
 			// Rule for choice limit validator.

@@ -1,6 +1,6 @@
 # Everest Forms — E2E suite
 
-Playwright, Chromium only. Twenty `@fresh` tests. Half cover the basics —
+Playwright, Chromium only. Thirty `@fresh` tests. Half cover the basics —
 activation, settings persistence, form creation — and half are regression
 guards for specific changes shipped between **3.4.8 and 3.6.0**, each traced to
 its changelog entry in the spec's `@source`. This is still a **starting** suite
@@ -10,6 +10,7 @@ its changelog entry in the spec's `@source`. This is still a **starting** suite
 
 | Release | Change | Spec |
 |---|---|---|
+| 3.6.8 | AI Abilities: settings reach the MCP endpoint, delete-form trashes, outside recipients need a yes, Pro abilities locked in free | `rest-api/ai-abilities` |
 | 3.6.4 | Stored XSS from a WYSIWYG field value opened on the entry screen | `security/wysiwyg-entry-stored-xss` |
 | 3.6.4 | Reflected XSS from a crafted settings notice link | `security/settings-error-reflected-xss` |
 | 3.6.1 | Query params in external redirect URLs were HTML-encoded | `submission/external-redirect-query-params` |

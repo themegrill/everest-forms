@@ -111,7 +111,6 @@ class EVF_AJAX {
 			'integration_disconnect'          => false,
 			'rated'                           => false,
 			'review_dismiss'                  => false,
-			'survey_dismiss'                  => false,
 			'allow_usage_dismiss'             => false,
 			'php_notice_dismiss'              => false,
 			'email_failed_notice_dismiss'     => false,
@@ -143,6 +142,7 @@ class EVF_AJAX {
 			'update_tags_in_bulk'             => false,
 			'save_clean_talk_settings'        => true,
 			'get_form_update_nonce'           => true,
+			'get_states'                      => true,
 		);
 
 		foreach ( $ajax_events as $ajax_event => $nopriv ) {
@@ -617,6 +617,16 @@ class EVF_AJAX {
 			$data['form_fields'] = array_merge( array_intersect_key( array_flip( $structure ), $data['form_fields'] ), $data['form_fields'] );
 		}
 
+		$stored_form = evf()->form->get( absint( $data['id'] ), array( 'content_only' => true ) );
+
+		if ( empty( $stored_form['is_new_form'] ) && ! empty( $stored_form['payments'] ) && is_array( $stored_form['payments'] ) ) {
+			foreach ( $stored_form['payments'] as $gateway => $gateway_settings ) {
+				if ( ! isset( $data['payments'][ $gateway ] ) ) {
+					$data['payments'][ $gateway ] = wp_slash( $gateway_settings );
+				}
+			}
+		}
+
 		$form_id = evf()->form->update( $data['id'], $data );
 
 		/**
@@ -1087,21 +1097,6 @@ class EVF_AJAX {
 		$review['time']      = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
 		$review['dismissed'] = true;
 		update_option( 'everest_forms_review', $review );
-		wp_die();
-	}
-
-	/**
-	 * Triggered when clicking the survey notice button.
-	 */
-	public static function survey_dismiss() {
-		check_ajax_referer( 'everest_forms_survey_dismiss', 'security' );
-
-		if ( ! current_user_can( 'manage_everest_forms' ) ) {
-			wp_die( -1 );
-		}
-		$survey              = get_option( 'everest_forms_survey', array() );
-		$survey['dismissed'] = true;
-		update_option( 'everest_forms_survey', $survey );
 		wp_die();
 	}
 
@@ -2380,6 +2375,18 @@ class EVF_AJAX {
 		}
 
 		wp_send_json_success( wp_create_nonce( 'everest-forms_process_submit' ) );
+	}
+
+	/**
+	 * Get the states of a country for the address field.
+	 *
+	 * @since 3.6.8
+	 */
+	public static function get_states() {
+		$country = isset( $_POST['country'] ) ? sanitize_text_field( wp_unslash( $_POST['country'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$states  = evf_get_states();
+
+		wp_send_json_success( ! empty( $states[ $country ] ) ? $states[ $country ] : array() );
 	}
 }
 
