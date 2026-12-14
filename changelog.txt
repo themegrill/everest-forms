@@ -6,10 +6,7 @@
 * Tweak 	  - Updated ThemeGrill SDK to 1.0.7.
 * Tweak 	  - Removed the survey admin notice, whose Start Survey button opened an error page.
 * Tweak 	  - Removed unused legacy deactivation popup files now provided by the ThemeGrill SDK.
-* Fix 		  - Improved security of form output handling.
-* Fix 		  - Improved security of form notices.
-* Fix 		  - Improved security of entry search.
-* Fix 		  - Improved sanitization of submitted form fields.
+* Fix 		  - Improved security.
 * Fix 		  - Remove uploaded files from the Media Library when their form entry is deleted or when entries aren't stored.
 * Fix 		  - CSV export now uses the saved Likert answer labels instead of column IDs after the field's answer style is changed.
 * Fix 		  - Likert answers submitted using Checkbox or Dropdown styles were being saved as empty; responses are now correctly preserved.
