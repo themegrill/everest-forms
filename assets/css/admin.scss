@@ -14827,3 +14827,27 @@ button#show-settings-link {
 		}
 	}
 }
+
+// Sidebar field drag helper. It is attached to the body (outside the sidebar scroll
+// container), so it needs its own styles rather than the sidebar-scoped ones.
+.evf-registered-item.evf-field-drag-helper {
+	margin: 0;
+	padding: 12px 8px;
+	background: #fff;
+	border: 1px solid #cdd0d8;
+	border-radius: 2px;
+	color: #6c7680;
+	font-size: 12px;
+	text-align: center;
+	cursor: move;
+	pointer-events: none;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+
+	.evf-icon {
+		display: block;
+		margin-bottom: 6px;
+		padding: 0;
+		font-size: 24px;
+		text-align: center;
+	}
+}

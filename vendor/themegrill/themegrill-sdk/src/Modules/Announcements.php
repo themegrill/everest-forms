@@ -31,11 +31,38 @@ class Announcements extends AbstractModule {
 	const SNOOZE_DAYS = 2;
 
 	/**
+	 * Sale events the SDK knows about.
+	 */
+	const EVENTS = array( 'black_friday', 'holiday' );
+
+	/**
+	 * Freemius slugs of ThemeGrill paid products, mapped to the parent theme they need, if any.
+	 */
+	const FREEMIUS_SLUGS = array(
+		'zakra-pro'           => 'zakra',
+		'colormag'            => '',
+		'blockart-blocks-pro' => '',
+		'magazine-blocks-pro' => '',
+	);
+
+	/**
+	 * Unlicensed products named first in the notice, by install count. Others follow in any order.
+	 */
+	const UNLICENSED_PRIORITY = array( 'user-registration', 'everest-forms-pro', 'colormag', 'zakra-pro' );
+
+	/**
 	 * Mark if the notice was already loaded.
 	 *
 	 * @var boolean
 	 */
 	private static $notice_loaded = false;
+
+	/**
+	 * Cached license state of the site's ThemeGrill pro products.
+	 *
+	 * @var array|null
+	 */
+	private static $license_state = null;
 
 	/**
 	 * The product to be used.
@@ -85,11 +112,22 @@ class Announcements extends AbstractModule {
 	 * @return void
 	 */
 	public function load_announcements() {
-		if ( ! $this->is_black_friday_sale( $this->get_current_date() ) ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		if ( '' === $this->get_active_event( $this->get_current_date() ) ) {
+			return;
+		}
+
+		$license_state = $this->get_license_state();
+		if ( 'active' === $license_state['status'] ) {
 			return;
 		}
 
 		add_action( 'admin_notices', array( $this, 'black_friday_notice_render' ) );
+		add_action( 'wp_ajax_themegrill_sdk_dismiss_event_notice', array( $this, 'disable_notification_ajax' ) );
+		// Close links rendered by SDK 1.0.6 and older use this action.
 		add_action( 'wp_ajax_themegrill_sdk_dismiss_black_friday_notice', array( $this, 'disable_notification_ajax' ) );
 		add_action(
 			'themegrill_internal_page',
@@ -118,21 +156,221 @@ class Announcements extends AbstractModule {
 	 * Check if the announcement can be shown.
 	 *
 	 * @param DateTime $current_date The announcement to check.
-	 * @param int      $user_id The user id to show the notice.
+	 * @param int      $user_id      The user id to show the notice.
+	 * @param string   $event        Sale event slug.
 	 *
 	 * @return bool
 	 */
-	public function can_show_notice( $current_date, $user_id ) {
-		$current_year                  = $current_date->format( 'Y' );
-		$user_notice_dismiss_timestamp = get_user_meta( $user_id, 'themegrill_sdk_dismissed_notice_black_friday', true );
+	public function can_show_notice( $current_date, $user_id, $event = 'black_friday' ) {
+		$dates = $this->get_event_dates( $event, $current_date );
 
-		if ( ! empty( $user_notice_dismiss_timestamp ) && wp_date( 'Y', $user_notice_dismiss_timestamp ) === $current_year ) {
+		// Unknown event: never show, rather than fall back to another event's dismissal state.
+		if ( empty( $dates ) ) {
 			return false;
 		}
 
-		$user_notice_snooze_timestamp = (int) get_user_meta( $user_id, 'themegrill_sdk_snoozed_notice_black_friday', true );
+		$user_notice_dismiss_timestamp = (int) get_user_meta( $user_id, 'themegrill_sdk_dismissed_notice_' . $event, true );
+
+		// Compare with the sale start, as the holiday sale spans two years.
+		if ( $user_notice_dismiss_timestamp >= $dates['start']->getTimestamp() ) {
+			return false;
+		}
+
+		$user_notice_snooze_timestamp = (int) get_user_meta( $user_id, 'themegrill_sdk_snoozed_notice_' . $event, true );
 
 		return ( $current_date->getTimestamp() - $user_notice_snooze_timestamp ) >= self::SNOOZE_DAYS * DAY_IN_SECONDS;
+	}
+
+	/**
+	 * Get the sale event running on the given date.
+	 *
+	 * @since 1.0.7
+	 *
+	 * @param DateTime $current_date The date to check.
+	 * @return string Event slug, empty when no sale is running.
+	 */
+	public function get_active_event( $current_date ) {
+		foreach ( self::EVENTS as $event ) {
+			$dates = $this->get_event_dates( $event, $current_date );
+
+			if ( ! empty( $dates ) && $dates['start'] <= $current_date && $current_date <= $dates['end'] ) {
+				return $event;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Get the start and end dates of a sale event.
+	 *
+	 * The holiday sale runs from December 14 to January 6, so in January it belongs to the previous year.
+	 *
+	 * @since 1.0.7
+	 *
+	 * @param string   $event        Sale event slug.
+	 * @param DateTime $current_date The date used to pick the year.
+	 * @return DateTime[] Array with start and end keys, empty for an unknown event.
+	 */
+	public function get_event_dates( $event, $current_date ) {
+		switch ( $event ) {
+			case 'black_friday':
+				$start = $this->get_start_date( $current_date );
+
+				return array(
+					'start' => $start,
+					'end'   => $this->get_end_date( $start ),
+				);
+
+			case 'holiday':
+				$year = (int) $current_date->format( 'Y' );
+				if ( '01' === $current_date->format( 'm' ) ) {
+					--$year;
+				}
+
+				return array(
+					'start' => new DateTime( "{$year}-12-14 00:00:00" ),
+					'end'   => new DateTime( ( $year + 1 ) . '-01-06 23:59:59' ),
+				);
+		}
+
+		// Every event in EVENTS needs a case above, an unknown one must not borrow another event's dates.
+		return array();
+	}
+
+	/**
+	 * Get the license state of the ThemeGrill pro products on the site.
+	 *
+	 * Status is active when any pro product has a valid license, inactive when a pro product has none, otherwise none.
+	 *
+	 * @since 1.0.7
+	 *
+	 * @return array Array with status and the name of an unlicensed product.
+	 */
+	public function get_license_state() {
+		if ( null !== self::$license_state ) {
+			return self::$license_state;
+		}
+
+		$unlicensed = array();
+
+		foreach ( Loader::get_products() as $product ) {
+			if ( $this->is_sdk_license_active( $product ) ) {
+				self::$license_state = array(
+					'status'  => 'active',
+					'product' => '',
+				);
+
+				return self::$license_state;
+			}
+
+			$id = basename( $product->get_file(), '.php' );
+
+			// User Registration Pro has no Requires License header, it flags itself with a constant.
+			if ( $product->requires_license() || ( 'user-registration' === $id && defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE ) ) {
+				$unlicensed[ $id ] = preg_replace( '/\s*\(\s*Pro\s*\)/i', ' Pro', $product->get_name() );
+			}
+		}
+
+		if ( class_exists( '\Freemius' ) && method_exists( '\Freemius', '_get_all_instances' ) ) {
+			foreach ( \Freemius::_get_all_instances() as $freemius ) {
+				$slug = $freemius->get_slug();
+
+				if ( ! isset( self::FREEMIUS_SLUGS[ $slug ] ) || ! $freemius->is_premium() ) {
+					continue;
+				}
+
+				if ( '' !== self::FREEMIUS_SLUGS[ $slug ] && get_template() !== self::FREEMIUS_SLUGS[ $slug ] ) {
+					continue;
+				}
+
+				if ( $freemius->can_use_premium_code() ) {
+					self::$license_state = array(
+						'status'  => 'active',
+						'product' => '',
+					);
+
+					return self::$license_state;
+				}
+
+				$unlicensed[ $slug ] = $freemius->get_plugin_title();
+			}
+		}
+
+		$product = '';
+		foreach ( self::UNLICENSED_PRIORITY as $id ) {
+			if ( isset( $unlicensed[ $id ] ) ) {
+				$product = $unlicensed[ $id ];
+				break;
+			}
+		}
+
+		if ( '' === $product && ! empty( $unlicensed ) ) {
+			$product = reset( $unlicensed );
+		}
+
+		// A network-wide license may not be visible from a subsite, so never tell multisite users they lack one.
+		if ( '' === $product || is_multisite() ) {
+			self::$license_state = array(
+				'status'  => 'none',
+				'product' => '',
+			);
+
+			return self::$license_state;
+		}
+
+		self::$license_state = array(
+			'status'  => 'inactive',
+			'product' => $product,
+		);
+
+		return self::$license_state;
+	}
+
+	/**
+	 * Check if an SDK registered product has a valid license.
+	 *
+	 * Covers the SDK licenser and the EDD updaters used by Everest Forms Pro and User Registration Pro.
+	 *
+	 * @since 1.0.7
+	 *
+	 * @param Product $product Product data.
+	 * @return bool
+	 */
+	private function is_sdk_license_active( $product ) {
+		if ( 'valid' === $this->get_site_or_network_option( $product->get_key() . '_license_status' ) ) {
+			return true;
+		}
+
+		$edd_data = $this->get_site_or_network_option( basename( $product->get_file(), '.php' ) . '_license_active' );
+
+		if ( ! is_object( $edd_data ) || ! isset( $edd_data->license ) || 'valid' !== $edd_data->license ) {
+			return false;
+		}
+
+		if ( empty( $edd_data->expires ) || 'lifetime' === $edd_data->expires ) {
+			return true;
+		}
+
+		return strtotime( $edd_data->expires ) > $this->get_current_date()->getTimestamp();
+	}
+
+	/**
+	 * Get an option from the site, falling back to the network on multisite.
+	 *
+	 * @since 1.0.7
+	 *
+	 * @param string $name Option name.
+	 * @return mixed Option value, empty string when missing.
+	 */
+	private function get_site_or_network_option( $name ) {
+		$value = get_option( $name, '' );
+
+		if ( '' === $value && is_multisite() ) {
+			$value = get_site_option( $name, '' );
+		}
+
+		return $value;
 	}
 
 	/**
@@ -182,37 +420,61 @@ class Announcements extends AbstractModule {
 	/**
 	 * Get the notice data.
 	 *
-	 * @return array The notice data.
+	 * @param string $event Sale event slug.
+	 * @return array The notice data, empty for an unknown event.
 	 */
-	public function get_notice_data() {
-		$time_left_label = $this->get_remaining_time_for_event( $this->get_end_date( $this->get_start_date( $this->get_current_date() ) ) );
-		$time_left_label = sprintf( Loader::$labels['announcements']['time_left'], $time_left_label );
+	public function get_notice_data( $event = 'black_friday' ) {
+		$labels          = Loader::$labels['announcements'];
+		$dates           = $this->get_event_dates( $event, $this->get_current_date() );
+		$time_left_label = $labels['one_time_offer'];
 
 		$utm_location = 'globalnotice';
 		if ( ! empty( $this->product ) ) {
 			$utm_location = $this->product->get_friendly_name();
 		}
 
-		$sale_title = Loader::$labels['announcements']['black_friday'];
-		$sale_url   = apply_filters( 'themegrill_sdk_announcements_sale_url', '' );
-		$sale_url   = tgsdk_utmify(
-			apply_filters( 'themegrill_sdk_black_friday_url', 'https://themegrill.com/blackfriday/' ),
-			apply_filters( 'themegrill_sdk_black_friday_campaign_name', 'bfcm' . $this->get_current_date()->format( 'y' ) ),
-			$utm_location
-		);
+		switch ( $event ) {
+			case 'holiday':
+				$sale_title   = $labels['holiday'];
+				$sale_message = $labels['holiday_message'];
+				$sale_url     = tgsdk_utmify( 'https://themegrill.com/holiday-sale/', 'holiday' . $dates['start']->format( 'y' ), $utm_location );
+				break;
 
-		$sale_message = sprintf( Loader::$labels['announcements']['max_savings'], '45%' );
+			case 'black_friday':
+				$sale_title   = $labels['black_friday'];
+				$sale_message = sprintf( $labels['max_savings'], '45%' );
+				$sale_url     = tgsdk_utmify(
+					apply_filters( 'themegrill_sdk_black_friday_url', 'https://themegrill.com/blackfriday/' ),
+					apply_filters( 'themegrill_sdk_black_friday_campaign_name', 'bfcm' . $this->get_current_date()->format( 'y' ) ),
+					$utm_location
+				);
+				break;
+
+			default:
+				// Unknown event: no notice, rather than Black Friday content.
+				return array();
+		}
+
+		$license_state = $this->get_license_state();
+		$link_label    = $labels['notice_link_label'];
+
+		if ( 'inactive' === $license_state['status'] ) {
+			$sale_message = sprintf( $labels['unlicensed_message'], $sale_title );
+			$sale_title   = sprintf( $labels['unlicensed_title'], $license_state['product'] );
+			$link_label   = $labels['unlicensed_link_label'];
+		}
 
 		return array(
-			'title'     => $sale_title,
-			'sale_url'  => $sale_url,
-			'message'   => $sale_message,
-			'time_left' => $time_left_label,
+			'title'      => $sale_title,
+			'sale_url'   => add_query_arg( 'utm_term', 'inactive' === $license_state['status'] ? 'unlicensed' : 'free', $sale_url ),
+			'message'    => $sale_message,
+			'time_left'  => $time_left_label,
+			'link_label' => $link_label,
 		);
 	}
 
 	/**
-	 * Render the Black Friday notice.
+	 * Render the notice of the running sale event.
 	 *
 	 * @return void
 	 */
@@ -224,7 +486,27 @@ class Announcements extends AbstractModule {
 		}
 		self::$notice_loaded = true;
 
-		$all_configs = apply_filters( 'themegrill_sdk_blackfriday_data', array( 'default' => $this->get_notice_data() ) );
+		$event = $this->get_active_event( $this->get_current_date() );
+
+		// No sale running, e.g. it ended between admin_init and admin_notices. Never fall back to another event.
+		if ( '' === $event ) {
+			return;
+		}
+
+		$all_configs = array( 'default' => $this->get_notice_data( $event ) );
+
+		if ( 'holiday' === $event ) {
+			/**
+			 * Filters the Christmas and New Year sale notice data, keyed by product slug. Return an empty array to hide it.
+			 *
+			 * @since 1.0.7
+			 *
+			 * @param array $all_configs Notice data, keyed by product slug.
+			 */
+			$all_configs = apply_filters( 'themegrill_sdk_holiday_data', $all_configs );
+		} elseif ( 'black_friday' === $event ) {
+			$all_configs = apply_filters( 'themegrill_sdk_blackfriday_data', $all_configs );
+		}
 
 		if ( empty( $all_configs ) ) {
 			return;
@@ -241,18 +523,10 @@ class Announcements extends AbstractModule {
 		}
 
 		$current_user_id = get_current_user_id();
-		$can_dismiss     = true;
+		// wp.org requires site-wide notices to be dismissible, so only an explicit false disables it.
+		$can_dismiss = ! isset( $data['dismiss'] ) || false !== $data['dismiss'];
 
-		if ( ! empty( $data['dismiss'] ) ) {
-			$can_dismiss = $data['dismiss'];
-		} else {
-			// Disable by default if we are on a product page.
-			if ( 0 < did_action( 'themegrill_internal_page' ) ) {
-				$can_dismiss = false;
-			}
-		}
-
-		if ( $can_dismiss && ! $this->can_show_notice( $this->get_current_date(), $current_user_id ) ) {
+		if ( $can_dismiss && ! $this->can_show_notice( $this->get_current_date(), $current_user_id, $event ) ) {
 			return;
 		}
 
@@ -260,10 +534,14 @@ class Announcements extends AbstractModule {
 		$hide_other_notices = ! empty( $data['hide_other_notices'] ) ? $data['hide_other_notices'] : ! $can_dismiss;
 		$dismiss_notice_url = wp_nonce_url(
 			add_query_arg(
-				array( 'action' => 'themegrill_sdk_dismiss_black_friday_notice' ),
+				array(
+					'action' => 'themegrill_sdk_dismiss_event_notice',
+					'event'  => $event,
+				),
 				admin_url( 'admin-ajax.php' )
 			),
-			'dismiss_themegrill_event_notice'
+			// Tie the nonce to the event, so a close link can only dismiss the notice it belongs to.
+			'dismiss_themegrill_event_notice_' . $event
 		);
 		$dont_show_again_url = add_query_arg( 'permanent', '1', $dismiss_notice_url );
 
@@ -285,15 +563,15 @@ class Announcements extends AbstractModule {
 			}
 			.themegrill-sale-container {
 				display: flex;
-				align-items: center;
-				padding: 0.5rem 0;
-				gap: 0.5rem;
-				padding-right: 10px;
+				align-items: flex-start;
+				gap: 12px;
+				padding: 12px 10px 12px 0;
 			}
 			.themegrill-sale-content {
 				display: flex;
 				flex-direction: column;
-				gap: 0.2rem;
+				flex-grow: 1;
+				gap: 4px;
 			}
 			.themegrill-sale a {
 				text-decoration: none;
@@ -306,16 +584,13 @@ class Announcements extends AbstractModule {
 				color: white;
 				font-weight: 700;
 			}
-			.themegrill-sale p a.themegrill-sale-dont-show {
-				margin-left: 6px;
-				padding: 0;
-				background: none;
+			.themegrill-sale a.themegrill-sale-dont-show {
 				color: #787c82;
-				font-weight: 400;
+				font-size: 12px;
 				text-decoration: underline;
 			}
 			.themegrill-sale-dismiss {
-				padding-top: 5px;
+				margin-left: auto;
 			}
 			.themegrill-sale-dismiss span {
 				color: #787c82;
@@ -326,9 +601,8 @@ class Announcements extends AbstractModule {
 			}
 			.themegrill-sale-logo {
 				display: flex;
-				justify-content: center;
-				align-items: center;
-				margin-left: 5px;
+				flex-shrink: 0;
+				margin-left: 10px;
 			}
 			.themegrill-sale-time-left {
 				margin-left: 5px;
@@ -345,9 +619,10 @@ class Announcements extends AbstractModule {
 				align-items: center;
 			}
 			.themegrill-sale-action {
-				flex-grow: 1;
 				display: flex;
-				justify-content: flex-end;
+				align-items: center;
+				gap: 12px;
+				margin-top: 6px;
 			}
 			<?php if ( $hide_other_notices ) : ?>
 				.notice:not(.themegrill-sale) {
@@ -355,7 +630,7 @@ class Announcements extends AbstractModule {
 				}
 			<?php endif; ?>
 		</style>
-		<div class="themegrill-sale notice notice-info" data-event-slug="black_friday">
+		<div class="themegrill-sale notice notice-info" data-event-slug="<?php echo esc_attr( $event ); ?>">
 			<div class="themegrill-sale-container">
 				<div class="themegrill-sale-logo">
 					<img
@@ -374,21 +649,21 @@ class Announcements extends AbstractModule {
 					</h4>
 					<p>
 						<?php echo wp_kses_post( $data['message'] ); ?>
+					</p>
+					<div class="themegrill-sale-action">
+						<a
+							href="<?php echo esc_url( $sale_url ); ?>"
+							target="_blank"
+							class="button button-primary themegrill-sale-button"
+						>
+						<?php echo esc_html( ! empty( $data['link_label'] ) ? $data['link_label'] : Loader::$labels['announcements']['notice_link_label'] ); ?>
+						</a>
 						<?php if ( $can_dismiss ) : ?>
 						<a href="<?php echo esc_url( $dont_show_again_url ); ?>" class="themegrill-sale-dont-show">
 							<?php echo esc_html( Loader::$labels['announcements']['dont_show_again'] ); ?>
 						</a>
 						<?php endif; ?>
-					</p>
-				</div>
-				<div class="themegrill-sale-action">
-					<a
-						href="<?php echo esc_url( $sale_url ); ?>"
-						target="_blank"
-						class="button button-primary themegrill-sale-button"
-					>
-					<?php echo esc_html( Loader::$labels['announcements']['notice_link_label'] ); ?>
-					</a>
+					</div>
 				</div>
 				<?php if ( $can_dismiss ) : ?>
 				<a href="<?php echo esc_url( $dismiss_notice_url ); ?>" class="themegrill-sale-dismiss">
@@ -422,11 +697,23 @@ class Announcements extends AbstractModule {
 	 * @return void
 	 */
 	public function disable_notification_ajax() {
-		check_ajax_referer( 'dismiss_themegrill_event_notice' );
+		// The nonce is checked below, its action depends on the event.
+		$event = isset( $_GET['event'] ) ? sanitize_key( wp_unslash( $_GET['event'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		if ( '' === $event ) {
+			// Close links rendered by SDK 1.0.6 and older carry no event and were only ever for Black Friday.
+			check_ajax_referer( 'dismiss_themegrill_event_notice' );
+			$event = 'black_friday';
+		} elseif ( in_array( $event, self::EVENTS, true ) ) {
+			check_ajax_referer( 'dismiss_themegrill_event_notice_' . $event );
+		} else {
+			// Unknown event: dismiss nothing, rather than another event's notice.
+			wp_die( '', '', array( 'response' => 400 ) );
+		}
 
 		$meta_key = ( isset( $_GET['permanent'] ) && '1' === sanitize_key( wp_unslash( $_GET['permanent'] ) ) )
-			? 'themegrill_sdk_dismissed_notice_black_friday'
-			: 'themegrill_sdk_snoozed_notice_black_friday';
+			? 'themegrill_sdk_dismissed_notice_' . $event
+			: 'themegrill_sdk_snoozed_notice_' . $event;
 
 		update_user_meta( get_current_user_id(), $meta_key, $this->get_current_date()->getTimestamp() );
 

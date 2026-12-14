@@ -372,11 +372,11 @@ class EVF_Template_Loader {
 			$pro_features = array(
 				esc_html__( 'Style Customizer', 'everest-forms' ),
 				esc_html__( 'Custom Captcha', 'everest-forms' ),
-				esc_html__( 'Multi Part Forms', 'everest-forms' ),
+				esc_html__( 'Multi-Part Forms', 'everest-forms' ),
 				esc_html__( 'PDF Form Submission', 'everest-forms' ),
 				esc_html__( 'Email Templates', 'everest-forms' ),
-				esc_html__( 'Survey, Polls and Quiz', 'everest-forms' ),
-				esc_html__( 'Paypal Standard', 'everest-forms' ),
+				esc_html__( 'Survey, Polls and Quizzes', 'everest-forms' ),
+				esc_html__( 'PayPal Standard', 'everest-forms' ),
 				esc_html__( 'Repeater Fields', 'everest-forms' ),
 			);
 		}

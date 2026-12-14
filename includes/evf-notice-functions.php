@@ -141,7 +141,7 @@ function evf_print_notices( $form_data = array() ) {
 	foreach ( $notice_types as $notice_type ) {
 		if ( evf_notice_count( $notice_type ) > 0 ) {
 			foreach ( $all_notices[ $notice_type ] as $key => $message ) {
-				$all_notices[ $notice_type ][ $key ] = evf_string_translation( $form_id, 'notice_message_' . $notice_type, $message );
+				$all_notices[ $notice_type ][ $key ] = str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), (string) evf_string_translation( $form_id, 'notice_message_' . $notice_type, $message ) );
 			}
 			evf_get_template(
 				"notices/{$notice_type}.php",
@@ -171,7 +171,7 @@ function evf_print_notice( $message, $notice_type = 'success' ) {
 	evf_get_template(
 		"notices/{$notice_type}.php",
 		array(
-			'messages' => array( apply_filters( 'everest_forms_add_' . $notice_type, $message ) ),
+			'messages' => array( str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), (string) apply_filters( 'everest_forms_add_' . $notice_type, $message ) ) ),
 		)
 	);
 }

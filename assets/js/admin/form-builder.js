@@ -5376,6 +5376,28 @@
 				}
 			}
 		},
+		/**
+		 * Drag helper for sidebar field buttons.
+		 *
+		 * The helper is attached to the body, not the sidebar: the sidebar is a fixed-height
+		 * scroll container, so a helper inside it is clipped at the sidebar edge and gets
+		 * stuck there instead of following the cursor onto the canvas.
+		 *
+		 * @return {jQuery} Helper element.
+		 */
+		getFieldDragHelper: function () {
+			var $item = $(this);
+
+			return $item
+				.clone()
+				.addClass('evf-field-drag-helper')
+				.css({
+					width: $item.outerWidth(),
+					boxSizing: 'border-box',
+					zIndex: 100050,
+				})
+				.appendTo(document.body);
+		},
 		bindFields: function () {
 			$('.evf-admin-field-wrapper')
 				.sortable({
@@ -5494,15 +5516,7 @@
 					start: function () {
 						$(this).addClass('field-dragged');
 					},
-					helper: function () {
-						return $(this)
-							.clone()
-							.insertAfter(
-								$(this)
-									.closest('.everest-forms-tab-content')
-									.siblings('.everest-forms-fields-tab'),
-							);
-					},
+					helper: EVFPanelBuilder.getFieldDragHelper,
 					stop: function () {
 						$(this).removeClass('field-dragged');
 					},
@@ -7386,15 +7400,7 @@
 						start: function () {
 							$(this).addClass('field-dragged');
 						},
-						helper: function () {
-							return $(this)
-								.clone()
-								.insertAfter(
-									$(this)
-										.closest('.everest-forms-tab-content')
-										.siblings('.everest-forms-fields-tab'),
-								);
-						},
+						helper: EVFPanelBuilder.getFieldDragHelper,
 						stop: function () {
 							$(this).removeClass('field-dragged');
 						},

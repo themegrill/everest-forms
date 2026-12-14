@@ -444,8 +444,6 @@ class EVF_Form_Handler {
 
 			// Set new form ID.
 			$new_form_data['id'] = absint( $new_form_id );
-			// Duplicates are new posts; treat like template creation until the builder saves once.
-			$new_form_data['is_new_form'] = true;
 
 			// Update new duplicate form.
 			$new_form_id = $this->update( $new_form_id, $new_form_data );

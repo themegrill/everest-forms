@@ -20,7 +20,6 @@ import {
 	Spinner,
 	Switch,
 	Text,
-	Tooltip,
 	useDisclosure,
 	VStack,
 } from '@chakra-ui/react';
@@ -360,31 +359,14 @@ const AddonCard = ({ addon, showToast, onModuleToggle }) => {
 						</Badge>
 					</HStack>
 
-					<Tooltip
-						label={
-							addon.excerpt || __('No description available.', 'everest-forms')
-						}
-						placement="bottom"
-						hasArrow
-						bg="white"
-						color="gray.800"
-						fontSize="sm"
-						fontWeight="400"
-						borderRadius="md"
-						px="3"
-						py="2"
+					<Text
+						fontSize={{ base: '12px', sm: '13px' }}
+						color="gray.600"
+						lineHeight="1.5"
 					>
-						<Text
-							fontSize={{ base: '12px', sm: '13px' }}
-							color="gray.600"
-							lineHeight="1.5"
-							noOfLines={2}
-							cursor="help"
-						>
-							{addon.excerpt ||
-								__('No description available.', 'everest-forms')}
-						</Text>
-					</Tooltip>
+						{addon.excerpt ||
+							__('No description available.', 'everest-forms')}
+					</Text>
 				</VStack>
 			</HStack>
 

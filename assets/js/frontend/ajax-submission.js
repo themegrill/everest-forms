@@ -518,21 +518,23 @@ jQuery( function( $ ) {
 												tbl_header.children().find( '#' + id ).show();
 											}
 										});
-									} else if ($('#'+fld_container_id).hasClass('evf-field-address')) { //When field type is address
+									} else if ( err_msg && 'object' === typeof err_msg ) {
 										fid       = 'evf-' + form_id + '-field_' + fld_id;
-										err_field = $( '[id^="' + fid + '"]' );
+										err_field = $();
+										lbl       = false;
 
-										err_field.each( function ( index, element ) {
-											var fieldId =  String( $( element ).attr( 'id' ) );
+										$.each( err_msg, function( key, msg ) {
+											var sub_field = $( '#' + fid + ( 'primary' === key || 'address1' === key ? '' : '-' + key ) ),
+												sub_error = '<label id="' + sub_field.attr( 'id' ) + '-error" class="evf-error" for="' + sub_field.attr( 'id' ) + '">' + msg + '</label>';
 
-											if ( fieldId.includes( '-container' ) || fieldId.includes( '-address2' ) ) {
-												err_field.splice( index, 1 );
-											} else  {
-												if ( 'undefined' !== typeof $( element ).val() ) {
-													err_field.splice( index, 1 );
-												};
+											if ( sub_field.parents( 'span.input-wrapper' ).length ) {
+												sub_field.parents( 'span.input-wrapper' ).after( sub_error );
+											} else {
+												sub_field.after( sub_error );
 											}
-										});
+
+											err_field = err_field.add( sub_field );
+										} );
 									} else {
 										fid       = 'evf-' + form_id + '-field_' + fld_id;
 										err_field = $( '#' + fid );

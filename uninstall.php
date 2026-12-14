@@ -15,6 +15,32 @@ global $wpdb;
 wp_clear_scheduled_hook( 'everest_forms_cleanup_logs' );
 wp_clear_scheduled_hook( 'everest_forms_cleanup_sessions' );
 
+$evf_ai_users = get_users(
+	array(
+		'role'   => 'everest_forms_ai',
+		'fields' => 'ID',
+	)
+);
+$evf_reassign = get_current_user_id() ? get_current_user_id() : (int) current(
+	get_users(
+		array(
+			'role'   => 'administrator',
+			'number' => 1,
+			'fields' => 'ID',
+		)
+	)
+);
+
+if ( $evf_ai_users && $evf_reassign ) {
+	require_once ABSPATH . 'wp-admin/includes/user.php';
+
+	foreach ( $evf_ai_users as $evf_ai_user ) {
+		wp_delete_user( (int) $evf_ai_user, $evf_reassign );
+	}
+}
+
+remove_role( 'everest_forms_ai' );
+
 /*
  * Only remove ALL  data if EVF_REMOVE_ALL_DATA constant is set to true in user's
  * wp-config.php. This is to prevent data loss when deleting the plugin from the backend

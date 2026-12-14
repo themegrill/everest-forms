@@ -19,7 +19,6 @@ class EVF_Admin_Entries {
 	public function __construct() {
 		add_action( 'admin_init', array( $this, 'actions' ) );
 		add_filter( 'heartbeat_received', array( $this, 'check_new_entries' ), 10, 3 );
-		add_action( 'everest_forms_after_delete_entries', array( $this, 'evf_delete_booked_slot' ), 10, 2 );
 	}
 
 	/**
@@ -383,19 +382,7 @@ class EVF_Admin_Entries {
 	 * @return bool
 	 */
 	public static function remove_entry( $entry_id, $form_id = 0 ) {
-		global $wpdb;
-
-		do_action( 'everest_forms_before_delete_entries', $entry_id );
-
-		$delete = $wpdb->delete( $wpdb->prefix . 'evf_entries', array( 'entry_id' => $entry_id ), array( '%d' ) );
-
-		if ( apply_filters( 'everest_forms_delete_entrymeta', true ) ) {
-			$wpdb->delete( $wpdb->prefix . 'evf_entrymeta', array( 'entry_id' => $entry_id ), array( '%d' ) );
-		}
-
-		do_action( 'everest_forms_after_delete_entries', $form_id, $entry_id );
-
-		return $delete;
+		return evf_delete_entry( $entry_id, $form_id );
 	}
 
 	/**
@@ -631,24 +618,7 @@ class EVF_Admin_Entries {
 	 * @param int $entry_id Entry ID.
 	 */
 	public function evf_delete_booked_slot( $form_id, $entry_id ) {
-		$form_data    = get_post( $form_id );
-		$form_content = json_decode( $form_data->post_content, true );
-		$form_fields  = $form_content['form_fields'];
-		foreach ( $form_fields as $field_name => $field ) {
-			if ( 'date-time' === $field['type'] && isset( $field['slot_booking_advanced'] ) && evf_string_to_bool( $field['slot_booking_advanced'] ) ) {
-				$booked_slot = evf_maybe_unserialize( get_option( 'evf_booked_slot', '' ) );
-				if ( ! empty( $booked_slot ) && array_key_exists( $form_id, $booked_slot ) ) {
-					$form_booked_slot = $booked_slot[ $form_id ];
-					if ( array_key_exists( $entry_id, $form_booked_slot ) ) {
-						unset( $form_booked_slot[ $entry_id ] );
-						$booked_slot[ $form_id ] = $form_booked_slot;
-
-						$booked_slot = maybe_serialize( $booked_slot );
-						update_option( 'evf_booked_slot', $booked_slot );
-					}
-				}
-			}
-		}
+		evf_release_booked_slot( $form_id, $entry_id );
 	}
 }
 

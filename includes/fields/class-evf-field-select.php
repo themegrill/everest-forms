@@ -133,7 +133,7 @@ class EVF_Field_Select extends EVF_Form_Fields {
 				'data'      => array(),
 				'id'        => "evf-{$form_id}-field_{$field_id}_{$key}",
 				'required'  => ! empty( $field['required'] ) ? 'required' : '',
-				'default'   => isset( $choice['default'] ),
+				'default'   => ! empty( $choice['default'] ),
 			);
 		}
 

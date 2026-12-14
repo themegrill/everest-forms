@@ -67,57 +67,6 @@ div.everest-forms-message {
 		}
 	}
 
-	&.evf-survey-notice {
-		padding: 16px;
-		display: flex;
-		align-items: center;
-
-		.everest-forms-logo {
-			height: 120px;
-			width: 120px;
-			border-radius: 4px;
-			margin-right: 20px;
-			flex: 0 0 120px;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			background: $everestforms;
-
-			svg {
-				height: 80px;
-				width: 80px;
-				fill: $color-white;
-			}
-		}
-
-		.everest-forms-message--content {
-			h3 {
-				margin: 0;
-				font-size: 20px;
-				line-height: 1.5;
-			}
-
-			p {
-				margin-top: 4px;
-				padding: 0;
-
-				&.submit {
-					margin-top: 9px;
-					margin-bottom: 0;
-
-					.button {
-						margin-right: 5px;
-					}
-
-					.evf-button-link {
-						padding: 0 2px 0;
-						box-shadow: none;
-					}
-				}
-			}
-		}
-	}
-
 	&.evf-allow-usage-notice {
 		padding: 16px;
 		display: flex;
@@ -217,5 +166,23 @@ div.everest-forms-message {
 		padding: 2px;
 		font-size: 18px;
 		border-radius: 50%;
+	}
+
+	&.evf-ai-moved-notice {
+		padding-right: 38px;
+
+		.everest-forms-message__action {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px;
+			margin: 14px 0 16px;
+			padding: 0;
+
+			.button-secondary {
+				color: $everestforms;
+				border-color: $everestforms;
+			}
+		}
 	}
 }

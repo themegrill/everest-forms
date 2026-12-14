@@ -67,6 +67,14 @@ class EVF_Form_Task {
 	public $evf_notice_print = false;
 
 	/**
+	 * Success message, display location and form state set for a same-page submission.
+	 *
+	 * @since 3.6.7
+	 * @var array
+	 */
+	public $success_state = array();
+
+	/**
 	 * Primary class constructor.
 	 *
 	 * @since 1.0.0
@@ -87,6 +95,8 @@ class EVF_Form_Task {
 		 */
 		add_action( 'before_delete_post', array( $this, 'delete_entry_files_before_form_delete' ), 10, 1 );
 		add_action( 'everest_forms_before_delete_entries', array( $this, 'delete_entry_files' ), 10, 1 );
+		add_action( 'everest_forms_after_delete_entries', 'evf_release_booked_slot', 10, 2 );
+		add_action( 'deleted_post', 'evf_delete_form_entries', 10, 2 );
 	}
 
 	/**
@@ -1019,8 +1029,8 @@ class EVF_Form_Task {
 				evf_add_notice( $message, 'success' );
 			}
 
-			$form_state_type                 = isset( $this->form_data['settings']['form_state_type'] ) ? $this->form_data['settings']['form_state_type'] : 'hide';
-			$_REQUEST['evf_form_state_type'] = sanitize_text_field( $form_state_type );
+			$form_state_type                        = isset( $this->form_data['settings']['form_state_type'] ) ? $this->form_data['settings']['form_state_type'] : 'hide';
+			$this->success_state['form_state_type'] = sanitize_text_field( $form_state_type );
 
 		} elseif ( ! empty( $submission_redirection_process ) && 'same' == $submission_redirection_process['redirect_to'] ) {
 			$form_state_type = $submission_redirection_process['settings']['form_state_type'];
@@ -1035,9 +1045,11 @@ class EVF_Form_Task {
 				evf_add_notice( $message, 'success' );
 			}
 			// Setting message to reflect back after page refresh.
-			$_REQUEST['evf_message_display_location'] = sanitize_text_field( $message_display_location );
-			$_REQUEST['evf_form_state_type']          = sanitize_text_field( $form_state_type );
-			$_REQUEST['evf_popup_message']            = wp_kses_post( $message );
+			$this->success_state = array(
+				'message_display_location' => sanitize_text_field( $message_display_location ),
+				'form_state_type'          => sanitize_text_field( $form_state_type ),
+				'message'                  => wp_kses_post( $message ),
+			);
 		}
 		$logger->info(
 			'Everest Forms After success Message.',
@@ -2308,6 +2320,21 @@ class EVF_Form_Task {
 					);
 
 					$this->safe_delete_file( $uploaded_file, $form_folder );
+				}
+			}
+		}
+
+		$entry_fields = ! empty( $get_entry->fields ) ? evf_decode( $get_entry->fields ) : array();
+		foreach ( (array) $entry_fields as $entry_field ) {
+			$meta_key = isset( $entry_field['meta_key'] ) ? $entry_field['meta_key'] : '';
+			if ( ! isset( $field_types[ $meta_key ] ) || ! in_array( $field_types[ $meta_key ], array( 'file-upload', 'image-upload' ), true ) || empty( $entry_field['value_raw'] ) || ! is_array( $entry_field['value_raw'] ) ) {
+				continue;
+			}
+
+			foreach ( $entry_field['value_raw'] as $file ) {
+				$attachment_id = isset( $file['attachment_id'] ) ? absint( $file['attachment_id'] ) : 0;
+				if ( $attachment_id && isset( $file['value'] ) && 'attachment' === get_post_type( $attachment_id ) && wp_get_attachment_url( $attachment_id ) === $file['value'] && ! evf_is_attachment_in_use( $attachment_id ) ) {
+					wp_delete_attachment( $attachment_id, true );
 				}
 			}
 		}

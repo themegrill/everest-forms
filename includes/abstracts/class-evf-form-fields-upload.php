@@ -38,6 +38,13 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	protected $request_files = array();
 
 	/**
+	 * Media Library attachment IDs created during this request.
+	 *
+	 * @var array
+	 */
+	protected $request_attachments = array();
+
+	/**
 	 * Temporary files given their plain name for Everest Forms Pro older than 1.9.24, keyed by plain path.
 	 *
 	 * @var array
@@ -164,7 +171,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 						evf_max_upload()
 					),
 				),
-				'max_timeout'     => apply_filters( 'evf_fileupload_max_timeout', absint( 30000 ) ),
+				'max_timeout'     => apply_filters( 'evf_fileupload_max_timeout', 0 ),
 				'loading_message' => esc_html__( 'Do not submit the form until the upload process is finished', 'everest-forms' ),
 			)
 		);
@@ -436,7 +443,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		}
 
 		// Validate extension against all allowed values.
-		if ( ! in_array( $ext, $this->get_extensions(), true ) ) {
+		if ( ! in_array( $ext, $this->get_extensions( $this->get_field_ext_type() ), true ) ) {
 			$errors[] = esc_html__( 'File type is not allowed.', 'everest-forms' );
 		}
 
@@ -485,7 +492,26 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 			$extensions = array_diff( explode( '|', implode( '|', array_keys( $mime_types ) ) ), $this->blacklist );
 		}
 
+		if ( '' !== $ext_type ) {
+			$extensions = array_intersect( $extensions, $ext_types[ $ext_type ] );
+
+			if ( empty( $extensions ) ) {
+				$extensions = array_diff( $ext_types[ $ext_type ], $this->blacklist );
+			}
+		}
+
 		return $extensions;
+	}
+
+	/**
+	 * Get the extension type the current field is limited to.
+	 *
+	 * @since 3.6.8
+	 *
+	 * @return string
+	 */
+	protected function get_field_ext_type() {
+		return isset( $this->field_data['type'] ) && 'image-upload' === $this->field_data['type'] ? 'image' : '';
 	}
 
 	/**
@@ -1458,7 +1484,12 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 				$type            = empty( $wp_filetype['type'] ) ? '' : $wp_filetype['type'];
 				$proper_filename = empty( $wp_filetype['proper_filename'] ) ? '' : $wp_filetype['proper_filename'];
 
-				if ( $proper_filename || ! $ext || ! $type ) {
+				if (
+					$proper_filename ||
+					! $ext ||
+					! $type ||
+					! in_array( strtolower( $ext ), $this->get_extensions( $this->get_field_ext_type() ), true )
+				) {
 					evf()->task->errors[ $form_data['id'] ][ $field_id ] = esc_html__( 'File type is not allowed.', 'everest-forms' );
 					update_option( 'evf_validation_error', 'yes' );
 					wp_die( 'File type is not allowed' );
@@ -1473,6 +1504,10 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 					$file['path'] = $file['tmp_path'];
 
 					$file = $this->generate_file_attachment( $file );
+
+					if ( ! empty( $file['attachment_id'] ) ) {
+						$this->request_attachments[] = absint( $file['attachment_id'] );
+					}
 				} elseif (
 					! isset( $file['external'] )
 					&& file_exists( $file['tmp_path'] )
@@ -1759,6 +1794,21 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	}
 
 	/**
+	 * Delete Media Library attachments uploaded in this request that nothing else uses.
+	 *
+	 * @since x.x.x
+	 */
+	public function delete_request_attachments() {
+		foreach ( $this->request_attachments as $attachment_id ) {
+			if ( ! evf_is_attachment_in_use( $attachment_id ) ) {
+				wp_delete_attachment( $attachment_id, true );
+			}
+		}
+
+		$this->request_attachments = array();
+	}
+
+	/**
 	 * Remove CSV file attachment after email sent.
 	 *
 	 * @param string  $attachment    Attachment enable parameter.
@@ -1774,6 +1824,10 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 			// File URLs in the entry can come from the request (old_files), so only delete what this request uploaded.
 			foreach ( $this->request_files as $file_path ) {
 				wp_delete_file( $file_path );
+			}
+
+			if ( ! empty( $this->request_attachments ) ) {
+				add_action( 'shutdown', array( $this, 'delete_request_attachments' ) );
 			}
 
 			$this->request_files = array();
