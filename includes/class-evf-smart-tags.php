@@ -305,7 +305,7 @@ class EVF_Smart_Tags {
 					case 'display_name':
 						if ( is_user_logged_in() ) {
 							$user = wp_get_current_user();
-							$name = sanitize_text_field( $user->display_name );
+							$name = preg_replace( '/[\[\]]/', '', sanitize_text_field( $user->display_name ) );
 						} else {
 							$name = '';
 						}
@@ -315,7 +315,7 @@ class EVF_Smart_Tags {
 					case 'first_name':
 						if ( is_user_logged_in() ) {
 							$user = wp_get_current_user();
-							$name = sanitize_text_field( $user->user_firstname );
+							$name = preg_replace( '/[\[\]]/', '', sanitize_text_field( $user->user_firstname ) );
 						} else {
 							$name = '';
 						}
@@ -325,7 +325,7 @@ class EVF_Smart_Tags {
 					case 'last_name':
 						if ( is_user_logged_in() ) {
 							$user = wp_get_current_user();
-							$name = sanitize_text_field( $user->user_lastname );
+							$name = preg_replace( '/[\[\]]/', '', sanitize_text_field( $user->user_lastname ) );
 						} else {
 							$name = '';
 						}
@@ -421,14 +421,14 @@ class EVF_Smart_Tags {
 						break;
 					case 'author_name':
 						$author  = get_the_author_meta( 'display_name' );
-						$content = str_replace( '{' . $other_tag . '}', sanitize_text_field( $author ), $content );
+						$content = str_replace( '{' . $other_tag . '}', preg_replace( '/[\[\]]/', '', sanitize_text_field( $author ) ), $content );
 						break;
 					case 'user_meta':
 						preg_match_all( '/key\=(.*?)$/', $tag, $meta );
 						if ( is_array( $meta ) && ! empty( $meta[1][0] ) && ! is_protected_meta( $meta[1][0], 'user' ) ) {
 							$key     = $meta[1][0];
 							$value   = get_user_meta( get_current_user_id(), $key, true );
-							$content = str_replace( '{' . $tag . '}', wp_kses_post( $value ), $content );
+							$content = str_replace( '{' . $tag . '}', preg_replace( '/[\[\]]/', '', wp_kses_post( $value ) ), $content );
 						} else {
 							$content = str_replace( '{' . $tag . '}', '', $content );
 						}
