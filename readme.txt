@@ -2,9 +2,9 @@
 Contributors: wpeverest, everestforms
 Tags: form builder, contact form, ai form builder, payment form, survey
 Requires at least: 5.5
-Tested up to: 7.1.5
+Tested up to: 7.2
 Requires PHP: 7.2
-Stable tag: 3.6.7
+Stable tag: 3.7.0
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -340,6 +340,30 @@ Report them through the Patchstack Vulnerability Disclosure Program.
 
 == Changelog ==
 
+= 3.7.0 - 14-12-2026 =
+
+* Feature - AI Abilities settings with Connect MCP, and new AI abilities for form health, reports, email notifications and form styling.
+* Tweak - AI apps now connect through the official MCP Adapter plugin. Sites that connected an AI app to the old Everest Forms MCP address need to install it.
+* Tweak - Updated ThemeGrill SDK to 1.0.7.
+* Tweak - Removed the survey admin notice, whose Start Survey button opened an error page.
+* Tweak - Removed unused legacy deactivation popup files now provided by the ThemeGrill SDK.
+* Fix - Improved security of form output handling.
+* Fix - Improved security of form notices.
+* Fix - Improved security of entry search.
+* Fix - Improved sanitization of submitted form fields.
+* Fix - Remove uploaded files from the Media Library when their form entry is deleted or when entries aren't stored.
+* Fix - CSV export now uses the saved Likert answer labels instead of column IDs after the field's answer style is changed.
+* Fix - Likert answers submitted using Checkbox or Dropdown styles were being saved as empty; responses are now correctly preserved.
+* Fix - Large file uploads no longer stall due to a fixed 30-second client timeout.
+* Fix - Rich Text field no longer shows HTML tags or saves them as literal text after a server-side validation error.
+* Fix - Image Upload field no longer accepts PDFs or other non-image files.
+* Fix - State dropdown now updates to match the selected country in the Address field without Pro.
+* Fix - Edit Entry no longer erases WYSIWYG field content when the field's meta key matched its ID.
+* Fix - Fixed an issue where duplicating older payment forms removed their payment field and Payments tab.
+* Fix - Addon descriptions on the Features screen now display correctly without being truncated or duplicated.
+* Fix - Prevented payment settings from being deleted when saving a form if a payment gateway's API keys were missing.
+* Fix - Dragging a field from the form builder sidebar no longer leaves the preview stuck in the sidebar.
+
 = 3.6.7 - 02-12-2026 =
 
 * Fix - Improved security of form-migrator notice handling.
@@ -356,24 +380,10 @@ Report them through the Patchstack Vulnerability Disclosure Program.
 
 * Tweak - Updated ThemeGrill SDK to version 1.0.6.
 
-= 3.6.5 - 19-11-2026 =
-
-* Fix - Improved security of file deletion when deleting form entries.
-* Fix - Improved security of coupon data handling on form submission.
-* Fix - Improved security of the addon install and activation REST endpoints.
-* Fix - Improved security of WYSIWYG field content stored and shown in form entries.
-
-= 3.6.4 - 05-11-2026 =
-
-* Enhance - Improved handling of signature files in email notification attachments.
-* Fix - Improved security of form data exposed in the block editor and email preview.
-* Fix - Improved security of form editing permissions and custom CSS/JS output.
-* Fix - Custom JavaScript containing double quotes did not run on the form page.
-
 [See changelog for all versions](https://everestforms.net/changelog/).
 
 == Upgrade Notice ==
 
-= 3.6.7 =
+= 3.7.0 =
 
-Security and stability update that improves file upload, form rendering and remote request handling, and fixes CSV export crashes. Updating is recommended for all sites.
+Adds AI Abilities settings and includes security and stability fixes. If you connected an AI app to the old Everest Forms MCP address, install the MCP Adapter plugin and reconnect. Updating is recommended for all sites.

@@ -1,5 +1,28 @@
 == Changelog ==
 
+= 3.7.0       - 14-12-2026
+* Feature 	  - AI Abilities settings with Connect MCP, and new AI abilities for form health, reports, email notifications and form styling.
+* Tweak 	  - AI apps now connect through the official MCP Adapter plugin. Sites that connected an AI app to the old Everest Forms MCP address need to install it.
+* Tweak 	  - Updated ThemeGrill SDK to 1.0.7.
+* Tweak 	  - Removed the survey admin notice, whose Start Survey button opened an error page.
+* Tweak 	  - Removed unused legacy deactivation popup files now provided by the ThemeGrill SDK.
+* Fix 		  - Improved security of form output handling.
+* Fix 		  - Improved security of form notices.
+* Fix 		  - Improved security of entry search.
+* Fix 		  - Improved sanitization of submitted form fields.
+* Fix 		  - Remove uploaded files from the Media Library when their form entry is deleted or when entries aren't stored.
+* Fix 		  - CSV export now uses the saved Likert answer labels instead of column IDs after the field's answer style is changed.
+* Fix 		  - Likert answers submitted using Checkbox or Dropdown styles were being saved as empty; responses are now correctly preserved.
+* Fix 		  - Large file uploads no longer stall due to a fixed 30-second client timeout.
+* Fix 		  - Rich Text field no longer shows HTML tags or saves them as literal text after a server-side validation error.
+* Fix 		  - Image Upload field no longer accepts PDFs or other non-image files.
+* Fix 		  - State dropdown now updates to match the selected country in the Address field without Pro.
+* Fix 		  - Edit Entry no longer erases WYSIWYG field content when the field's meta key matched its ID.
+* Fix 		  - Fixed an issue where duplicating older payment forms removed their payment field and Payments tab.
+* Fix 		  - Addon descriptions on the Features screen now display correctly without being truncated or duplicated.
+* Fix 		  - Prevented payment settings from being deleted when saving a form if a payment gateway's API keys were missing.
+* Fix 		  - Dragging a field from the form builder sidebar no longer leaves the preview stuck in the sidebar.
+
 = 3.6.7       - 02-12-2026
 * Fix 		  - Improved security of form-migrator notice handling.
 * Fix 		  - Improved security of form rendering.
