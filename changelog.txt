@@ -2,7 +2,7 @@
 
 = 3.7.0       - 14-12-2026
 * Feature 	  - AI Abilities settings with Connect MCP, and new AI abilities for form health, reports, email notifications and form styling.
-* Tweak 	  - AI apps now connect through the official MCP Adapter plugin. Sites that connected an AI app to the old Everest Forms MCP address need to install it.
+* Tweak 	  - AI apps now connect through the official MCP Adapter plugin.
 * Tweak 	  - Updated ThemeGrill SDK to 1.0.7.
 * Tweak 	  - Removed the survey admin notice, whose Start Survey button opened an error page.
 * Tweak 	  - Removed unused legacy deactivation popup files now provided by the ThemeGrill SDK.

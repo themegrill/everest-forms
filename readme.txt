@@ -43,7 +43,7 @@ Connect an AI assistant to Everest Forms and run your forms by chatting. Ask it 
 * **Create and edit forms:** describe a form to your assistant and have it built, or ask it to add, change or reorder fields on an existing form.
 * **Manage entries:** ask the assistant to find, review or summarize form submissions.
 * **Read analytics:** ask how your forms are performing without opening the dashboard.
-* **Free and built in:** connect through the built-in MCP endpoint or the official MCP Adapter plugin. Connecting requires an administrator account and an Application Password.
+* **Free and built in:** connect through the official MCP Adapter plugin. Connecting requires an administrator account and an Application Password.
 
 = The free WordPress form builder: what you get =
 
@@ -260,7 +260,7 @@ Yes. The AI Form Builder is included in the free Everest Forms plugin. You do no
 
 = Can AI assistants manage my forms? =
 
-Yes. Everest Forms is MCP ready, so an MCP-compatible assistant such as Claude, ChatGPT or Cursor can create and edit forms, manage entries and read analytics for you. Connect it through the built-in MCP endpoint or the official MCP Adapter plugin. This is included in the free plugin.
+Yes. Everest Forms is MCP ready, so an MCP-compatible assistant such as Claude, ChatGPT or Cursor can create and edit forms, manage entries and read analytics for you. Connect it through the official MCP Adapter plugin. This is included in the free plugin.
 
 = Is it safe to connect an AI assistant? =
 
@@ -343,7 +343,7 @@ Report them through the Patchstack Vulnerability Disclosure Program.
 = 3.7.0 - 14-12-2026 =
 
 * Feature - AI Abilities settings with Connect MCP, and new AI abilities for form health, reports, email notifications and form styling.
-* Tweak - AI apps now connect through the official MCP Adapter plugin. Sites that connected an AI app to the old Everest Forms MCP address need to install it.
+* Tweak - AI apps now connect through the official MCP Adapter plugin.
 * Tweak - Updated ThemeGrill SDK to 1.0.7.
 * Tweak - Removed the survey admin notice, whose Start Survey button opened an error page.
 * Tweak - Removed unused legacy deactivation popup files now provided by the ThemeGrill SDK.
