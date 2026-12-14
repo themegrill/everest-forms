@@ -191,6 +191,22 @@ function evf_search_entries( $args ) {
 	if ( ! empty( $args['search'] ) ) {
 		$like    = '%' . $wpdb->esc_like( $args['search'] ) . '%';
 		$query[] = $wpdb->prepare( 'AND meta_value LIKE %s', $like );
+
+		foreach ( ! empty( $args['form_id'] ) ? array( $args['form_id'] ) : (array) $allowed_form_ids as $search_form_id ) {
+			$search_form = evf()->form->get( absint( $search_form_id ), array( 'content_only' => true ) );
+			$hidden_keys = array();
+
+			foreach ( isset( $search_form['form_fields'] ) ? (array) $search_form['form_fields'] : array() as $field ) {
+				if ( isset( $field['type'], $field['meta-key'] ) && 'password' === $field['type'] ) {
+					$hidden_keys[] = $field['meta-key'];
+				}
+			}
+
+			if ( $hidden_keys ) {
+				$placeholders = implode( ',', array_fill( 0, count( $hidden_keys ), '%s' ) );
+				$query[]      = $wpdb->prepare( "AND NOT ( form_id = %d AND meta_key IN ( {$placeholders} ) )", array_merge( array( absint( $search_form_id ) ), $hidden_keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+		}
 	}
 
 	if ( ! empty( $args['form_id'] ) ) {
