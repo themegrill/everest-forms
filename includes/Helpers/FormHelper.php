@@ -203,6 +203,31 @@ class FormHelper
 	}
 
 	/**
+	 * Check whether an entry other than the given one uses a file.
+	 *
+	 * @since 3.7.1
+	 * @param string $file      File URL, or the end of its path.
+	 * @param int    $entry_id  Entry to leave out.
+	 * @param array  $meta_keys Meta keys that hold files.
+	 */
+	public static function is_file_in_other_entry( $file, $entry_id, $meta_keys ) {
+		global $wpdb;
+
+		if ( empty( $meta_keys ) ) {
+			return false;
+		}
+
+		$placeholders = implode( ', ', array_fill( 0, count( $meta_keys ), '%s' ) );
+
+		return (bool) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+				"SELECT 1 FROM {$wpdb->prefix}evf_entrymeta WHERE meta_key IN ( $placeholders ) AND entry_id <> %d AND meta_value LIKE %s LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				array_merge( $meta_keys, array( $entry_id, '%' . $wpdb->esc_like( $file ) . '%' ) )
+			)
+		);
+	}
+
+	/**
 	 * Get the key that ties an existing file to the form field it was displayed in.
 	 *
 	 * @since 3.6.7

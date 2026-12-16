@@ -214,6 +214,30 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A signature that another entry still uses is kept.
+	 */
+	public function test_signature_used_by_another_entry_is_kept() {
+		global $wpdb;
+
+		$shared = $this->make_file(
+			$this->uploads_dir . '/everest_forms_uploads/' . $this->form_id . '/signature/signature_shared.png'
+		);
+
+		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$wpdb->prefix . 'evf_entrymeta',
+			array(
+				'entry_id'   => 999999,
+				'meta_key'   => 'signature_1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value' => $shared, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			)
+		);
+
+		$this->delete_entry_with_meta( array( 'signature_1' => $shared ) );
+
+		$this->assertFileExists( $shared );
+	}
+
+	/**
 	 * A genuinely uploaded file in this form's own folder is still removed.
 	 */
 	public function test_uploaded_file_is_deleted() {
