@@ -2293,6 +2293,8 @@ class EVF_Form_Task {
 		$form_post     = get_post( $form_id );
 		$form_folder   = $form_post ? $everest_forms_dir . '/' . absint( $form_id ) . '-' . wp_hash( $form_id . $form_post->post_date ) : false;
 		$signature_dir = $everest_forms_dir . '/' . absint( $form_id ) . '/signature';
+		$uploads_root  = wp_normalize_path( (string) realpath( $everest_forms_dir ) );
+		$own_folder    = '#^' . preg_quote( $uploads_root, '#' ) . '/' . absint( $form_id ) . '-[0-9a-f]{32}/#';
 
 		foreach ( $get_entry->meta as $meta_key => $meta_value ) {
 			if ( empty( $meta_value ) ) {
@@ -2319,7 +2321,10 @@ class EVF_Form_Task {
 						$path_from_url
 					);
 
-					$this->safe_delete_file( $uploaded_file, $form_folder );
+					$resolved_file = wp_normalize_path( (string) realpath( $uploaded_file ) );
+					$allowed_dir   = preg_match( $own_folder, $resolved_file, $matches ) ? $matches[0] : $form_folder;
+
+					$this->safe_delete_file( $uploaded_file, $allowed_dir );
 				}
 			}
 		}

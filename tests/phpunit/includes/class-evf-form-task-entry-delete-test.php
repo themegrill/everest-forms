@@ -226,6 +226,24 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A file in an older upload folder of the same form is removed, one in another form's is not.
+	 */
+	public function test_uploaded_file_in_older_form_folder_is_deleted() {
+		$root_dir = $this->uploads_dir . '/everest_forms_uploads/';
+		$root_url = wp_get_upload_dir()['baseurl'] . '/everest_forms_uploads/';
+		$older    = $this->form_id . '-' . md5( 'older' ) . '/report.pdf';
+		$other    = $this->form_id . '2-' . md5( 'older' ) . '/report.pdf';
+
+		$this->make_file( $root_dir . $older );
+		$this->make_file( $root_dir . $other );
+
+		$this->delete_entry_with_meta( array( 'file_upload' => $root_url . $older . "\n" . $root_url . $other ) );
+
+		$this->assertFileNotExists( $root_dir . $older );
+		$this->assertFileExists( $root_dir . $other );
+	}
+
+	/**
 	 * A file stored under another form's upload folder must not be deleted,
 	 * even though it is inside everest_forms_uploads.
 	 */
