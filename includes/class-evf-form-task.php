@@ -1682,7 +1682,7 @@ class EVF_Form_Task {
 		if ( ! isset( $_POST['everest_forms'] ) || in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return $properties;
 		}
-		$data = ! empty( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$data = isset( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) && '' !== $_POST['everest_forms']['form_fields'][ $field['id'] ] ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		if ( 'checkbox' === $field['type'] ) {
 			foreach ( $field['choices'] as $key => $option_value ) {
