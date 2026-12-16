@@ -1684,21 +1684,17 @@ class EVF_Form_Task {
 		}
 		$data = ! empty( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
-		if ( 'checkbox' === $field['type'] ) {
+		if ( in_array( $field['type'], array( 'checkbox', 'radio', 'select' ), true ) ) {
+			$posted   = array_filter( (array) $data, 'is_string' );
+			$selected = array();
 			foreach ( $field['choices'] as $key => $option_value ) {
-				$selected = ! empty( $option_value['default'] ) ? $option_value['default'] : '';
-				foreach ( $data  as $value ) {
-					if ( $value === $option_value['label'] ) {
-						$selected                                = 1;
-						$properties['inputs'][ $key ]['default'] = $selected;
-					}
+				if ( isset( $properties['inputs'][ $key ]['attr']['value'] ) ) {
+					$selected[ $key ] = in_array( (string) $properties['inputs'][ $key ]['attr']['value'], $posted, true );
 				}
 			}
-		} elseif ( 'radio' === $field['type'] || 'select' === $field['type'] ) {
-			foreach ( $field['choices'] as $key => $option_value ) {
-				if ( $data === $option_value['label'] ) { // phpcs:ignore WordPress.Security.NonceVerification
-					$selected                                = 1;
-					$properties['inputs'][ $key ]['default'] = $selected;
+			if ( in_array( true, $selected, true ) ) {
+				foreach ( $selected as $key => $is_selected ) {
+					$properties['inputs'][ $key ]['default'] = $is_selected;
 				}
 			}
 		} elseif ( 'likert' === $field['type'] ) {
