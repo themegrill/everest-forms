@@ -313,12 +313,6 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		$name         = sanitize_file_name( wp_unslash( $_FILES['file']['name'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
 		$extension    = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
 		$errors       = $this->ajax_validate( $error, $extension, $path, $name );
-		if ( isset( $this->field_data['custom_file_name'] ) && ! empty( $this->field_data['custom_file_name'] ) ) {
-			$custom_file_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data );
-			$name_of_file     = sanitize_file_name( $custom_file_name ) . '_' . uniqid( '', true ) . '.' . $extension;
-		} else {
-			$name_of_file = sanitize_file_name( wp_unslash( $_FILES['file']['name'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
-		}
 
 		if ( count( $errors ) ) {
 			wp_send_json_error( implode( ',', $errors ), 400 );
@@ -338,7 +332,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		wp_send_json_success(
 			array(
 				'file' => $tmp_name,
-				'name' => $name_of_file,
+				'name' => $name,
 			)
 		);
 	}
@@ -1625,11 +1619,17 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		// Data for no media case.
 		$file_ext = pathinfo( $file['name'], PATHINFO_EXTENSION );
 
+		$file_base = '';
+
 		if ( ! empty( $this->field_data['custom_file_name'] ) ) {
 			$processed_custom_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data, evf()->task->form_fields );
 			$file_base             = sanitize_file_name( $processed_custom_name );
-		} else {
+		}
+
+		if ( '' === $file_base ) {
 			$file_base = wp_basename( $file['name'], ".$file_ext" );
+		} else {
+			$file['name'] = $file_base . '.' . $file_ext;
 		}
 
 		$file['file_name_new'] = apply_filters(
