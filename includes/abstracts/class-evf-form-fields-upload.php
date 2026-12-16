@@ -1546,7 +1546,9 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 				}
 
 				unset( $decoded['key'] );
-				$decoded['value']     = esc_url_raw( $decoded['value'] );
+				$decoded['value']         = esc_url_raw( $decoded['value'] );
+				$decoded['attachment_id'] = attachment_url_to_postid( $decoded['value'] );
+
 				$validated_old_data[] = $decoded;
 			}
 
