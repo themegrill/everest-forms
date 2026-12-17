@@ -1615,7 +1615,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		foreach ( $this->form_data['form_fields'] as $field_id => $field ) {
 			if (
 				! isset( $entry[ $field_id ] )
-				|| false === strpos( $this->field_data['custom_file_name'], '_' . $field_id . '"}' )
+				|| ! preg_match( '/["_]' . preg_quote( $field_id, '/' ) . '"}/', $this->field_data['custom_file_name'] )
 				|| in_array( $field['type'], array( 'file-upload', 'image-upload', 'repeater-fields', 'signature' ), true )
 				|| ( isset( $field['repeater-fields'] ) && 'yes' === $field['repeater-fields'] )
 			) {
