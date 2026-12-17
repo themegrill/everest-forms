@@ -271,7 +271,7 @@ class EVF_Emails {
 			$message = $this->process_tag( $message, false, true );
 			$message = str_replace( '{all_fields}', $this->everest_forms_html_field_value( false ), $message );
 
-			return apply_filters( 'everest_forms_email_message', $message, $this );
+			return apply_filters( 'everest_forms_email_message', evf_decode_string( $message ), $this );
 		}
 
 		ob_start();
@@ -441,6 +441,12 @@ class EVF_Emails {
 	 * @return string
 	 */
 	public function process_tag( $string = '', $sanitize = true, $linebreaks = false ) {
+		if ( ! $sanitize && $this->html ) {
+			$string = empty( $this->form_data ) ? $string : evf_decode_string( $string );
+
+			return apply_filters( 'everest_forms_process_smart_tags', $string, $this->form_data, $this->fields, $this->entry_id );
+		}
+
 		$tag = apply_filters( 'everest_forms_process_smart_tags', $string, $this->form_data, $this->fields, $this->entry_id );
 		$tag = evf_decode_string( $tag );
 
@@ -576,7 +582,7 @@ class EVF_Emails {
 						}
 						$field_val = implode( ', ', $field_html );
 					} else {
-						$field_val = esc_html( $field_label );
+						$field_val = $empty_message === $field_label ? $field_label : esc_html( $field_label );
 					}
 				}
 
@@ -594,7 +600,7 @@ class EVF_Emails {
 				}
 
 				$field_item  = str_replace( '{field_name}', $field_name, $field_item );
-				$field_value = apply_filters( 'everest_forms_html_field_value', evf_decode_string( $field_val ), $field['value'], $this->form_data, 'email-html', $field );
+				$field_value = apply_filters( 'everest_forms_html_field_value', $field_val, $field['value'], $this->form_data, 'email-html', $field );
 				$field_item  = str_replace( '{field_value}', $field_value, $field_item );
 
 				$message .= wpautop( $field_item );
