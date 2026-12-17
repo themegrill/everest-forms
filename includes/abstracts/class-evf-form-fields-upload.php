@@ -1608,21 +1608,31 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	 * @return array
 	 */
 	private function get_file_name_fields() {
-		$fields = (array) evf()->task->form_fields;
-		$entry  = isset( $this->form_data['entry']['form_fields'] ) ? (array) $this->form_data['entry']['form_fields'] : array();
+		$task   = evf()->task;
+		$stored = $task->form_fields;
+		$entry  = isset( $this->form_data['entry']['form_fields'] ) ? $this->form_data['entry']['form_fields'] : array();
 
 		foreach ( $this->form_data['form_fields'] as $field_id => $field ) {
-			if ( isset( $fields[ $field_id ] ) || in_array( $field['type'], array( 'repeater-fields', 'signature' ), true ) ) {
+			if (
+				! isset( $entry[ $field_id ] )
+				|| false === strpos( $this->field_data['custom_file_name'], '_' . $field_id . '"}' )
+				|| in_array( $field['type'], array( 'file-upload', 'image-upload', 'repeater-fields', 'signature' ), true )
+				|| ( isset( $field['repeater-fields'] ) && 'yes' === $field['repeater-fields'] )
+			) {
 				continue;
 			}
 
-			$value = isset( $entry[ $field_id ] ) ? array_filter( (array) $entry[ $field_id ], 'is_scalar' ) : array();
-
-			$fields[ $field_id ] = array(
-				'type'  => $field['type'],
-				'value' => implode( ',', $value ),
-			);
+			$meta_key = isset( $field['meta-key'] ) ? $field['meta-key'] : '';
+			do_action( "everest_forms_process_format_{$field['type']}", $field_id, $entry[ $field_id ], $this->form_data, $meta_key );
 		}
+
+		$fields            = (array) $task->form_fields;
+		$task->form_fields = $stored;
+
+		$fields[ $this->field_id ] = array(
+			'type'  => $this->type,
+			'value' => '',
+		);
 
 		return $fields;
 	}
