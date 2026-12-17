@@ -1679,7 +1679,7 @@ class EVF_Form_Task {
 	 */
 	public function load_previous_field_value( $properties, $field, $form_data ) {
 
-		if ( ! isset( $_POST['everest_forms'] ) || in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! isset( $form_data['id'] ) || ! evf_is_submitted_form( $form_data['id'] ) || in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) ) {
 			return $properties;
 		}
 		$data = ! empty( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
