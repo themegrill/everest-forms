@@ -933,7 +933,17 @@ class EVF_Shortcode_Form {
 			$form_data
 		);
 
-		return apply_filters( 'everest_forms_field_properties', $properties, $field, $form_data );
+		$properties = apply_filters( 'everest_forms_field_properties', $properties, $field, $form_data );
+
+		if ( ! empty( $properties['inputs'] ) && is_array( $properties['inputs'] ) ) {
+			foreach ( $properties['inputs'] as $key => $input ) {
+				if ( isset( $input['attr']['value'] ) && is_string( $input['attr']['value'] ) ) {
+					$properties['inputs'][ $key ]['attr']['value'] = evf_encode_shortcode_brackets( $input['attr']['value'] );
+				}
+			}
+		}
+
+		return $properties;
 	}
 
 	/**
