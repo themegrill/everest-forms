@@ -1601,6 +1601,33 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	}
 
 	/**
+	 * Get the field values for the custom file name, including fields placed after the upload field.
+	 *
+	 * @since 3.7.1
+	 *
+	 * @return array
+	 */
+	private function get_file_name_fields() {
+		$fields = (array) evf()->task->form_fields;
+		$entry  = isset( $this->form_data['entry']['form_fields'] ) ? (array) $this->form_data['entry']['form_fields'] : array();
+
+		foreach ( $this->form_data['form_fields'] as $field_id => $field ) {
+			if ( isset( $fields[ $field_id ] ) || in_array( $field['type'], array( 'repeater-fields', 'signature' ), true ) ) {
+				continue;
+			}
+
+			$value = isset( $entry[ $field_id ] ) ? array_filter( (array) $entry[ $field_id ], 'is_scalar' ) : array();
+
+			$fields[ $field_id ] = array(
+				'type'  => $field['type'],
+				'value' => implode( ',', $value ),
+			);
+		}
+
+		return $fields;
+	}
+
+	/**
 	 * Add additional information to the files array for each file.
 	 *
 	 * @since 1.3.0
@@ -1622,8 +1649,12 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		$file_base = '';
 
 		if ( ! empty( $this->field_data['custom_file_name'] ) ) {
-			$processed_custom_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data, evf()->task->form_fields );
+			$processed_custom_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data, $this->get_file_name_fields() );
 			$file_base             = sanitize_file_name( $processed_custom_name );
+
+			if ( strlen( $file_base ) > 200 ) {
+				$file_base = mb_substr( $file_base, 0, 50, 'UTF-8' );
+			}
 		}
 
 		if ( '' === $file_base ) {
