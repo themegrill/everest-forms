@@ -1856,38 +1856,30 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	 * @param int $entry_id Entry ID for which file should be attached.
 	 */
 	public function attach_entry_files( $entry_id ) {
-		$entry_files = array();
-		if ( $entry_id ) {
-			$get_entry = evf_get_entry( $entry_id, 'meta' );
+		$get_entry = $entry_id ? evf_get_entry( $entry_id, 'meta' ) : null;
+		$fields    = ! empty( $get_entry->fields ) ? evf_decode( $get_entry->fields ) : array();
+
+		if ( empty( $fields ) || ! is_array( $fields ) ) {
+			return array();
 		}
 
-		if ( ! empty( $get_entry->meta ) ) {
-			foreach ( $get_entry->meta as $meta_key => $meta_value ) {
-				if ( empty( $meta_value ) ) {
-					continue;
+		$entry_files = $this->attach_entry_files_upload( $fields );
+
+		foreach ( $fields as $field ) {
+			if ( ! isset( $field['type'] ) ) {
+				continue;
+			}
+
+			if ( 'repeater-fields' === $field['type'] && ! empty( $field['value_raw'] ) && is_array( $field['value_raw'] ) ) {
+				foreach ( $field['value_raw'] as $row ) {
+					$entry_files = array_merge( $entry_files, $this->attach_entry_files_upload( $row ) );
 				}
-
-				if ( preg_match( '/signature_/', $meta_key ) ) {
-					$resolved = $this->resolve_uploads_file_path( $meta_value, 'everest_forms_uploads/' . absint( $get_entry->form_id ) . '/signature' );
-
-					if ( false !== $resolved && ! in_array( $resolved, $entry_files, true ) ) {
-						$entry_files[] = $resolved;
-					}
-				} else {
-					$files = explode( "\n", $meta_value );
-
-					foreach ( $files as $file ) {
-						$resolved = $this->resolve_uploads_file_from_url( $file );
-
-						if ( false !== $resolved && ! in_array( $resolved, $entry_files, true ) ) {
-							$entry_files[] = $resolved;
-						}
-					}
-				}
+			} elseif ( 'signature' === $field['type'] && isset( $field['value'] ) ) {
+				$entry_files[] = $this->resolve_uploads_file_path( $field['value'], 'everest_forms_uploads/' . absint( $get_entry->form_id ) . '/signature' );
 			}
 		}
 
-		return $entry_files;
+		return array_values( array_unique( array_filter( $entry_files ) ) );
 	}
 
 	/**
@@ -1904,7 +1896,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 					continue;
 				}
 
-				if ( isset( $meta_value['type'] ) && ( ( 'file-upload' === $meta_value['type'] && ! empty( $meta_value['value_raw'] ) ) || ( 'image-upload' === $meta_value['type'] && isset( $meta_value['value_raw'] ) ) ) ) {
+				if ( isset( $meta_value['type'] ) && in_array( $meta_value['type'], array( 'file-upload', 'image-upload' ), true ) && ! empty( $meta_value['value_raw'] ) && is_array( $meta_value['value_raw'] ) ) {
 					foreach ( $meta_value['value_raw'] as $file_data ) {
 						$file_url = isset( $file_data['value'] ) && is_string( $file_data['value'] ) ? $file_data['value'] : '';
 						$resolved = $this->resolve_uploads_file_from_url( $file_url );
