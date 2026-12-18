@@ -116,10 +116,10 @@ class EVF_Form_Fields_Upload_Attachment_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Store an entry whose fields hold the given meta, and return its ID.
+	 * Store an entry with the given fields, and return its ID.
 	 *
 	 * @param int   $form_id Form ID.
-	 * @param array $meta    Meta key to value map.
+	 * @param array $meta    Meta key to field data map.
 	 * @return int
 	 */
 	protected function create_entry( $form_id, $meta ) {
@@ -127,11 +127,8 @@ class EVF_Form_Fields_Upload_Attachment_Test extends WP_UnitTestCase {
 
 		$fields = array();
 
-		foreach ( $meta as $meta_key => $value ) {
-			$fields[] = array(
-				'meta_key' => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'value'    => $value,
-			);
+		foreach ( $meta as $meta_key => $field ) {
+			$fields[] = array_merge( array( 'meta_key' => $meta_key ), $field ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 		}
 
 		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
@@ -231,21 +228,95 @@ class EVF_Form_Fields_Upload_Attachment_Test extends WP_UnitTestCase {
 		$upload     = $this->make_file( $form_dir . '/upload.png' );
 		$other_form = $this->make_file( $this->uploads_dir . '/everest_forms_uploads/987655/signature/signature_2.png' );
 		$other_file = $this->make_file( $this->uploads_dir . '/evf-attach-test-other.png' );
+		$upload_url = wp_get_upload_dir()['baseurl'] . '/everest_forms_uploads/987654/upload.png';
 		$entry_id   = $this->create_entry(
 			987654,
 			array(
-				'signature_valid'      => $signature,
-				'signature_upload'     => $upload,
-				'signature_other_form' => $other_form,
-				'signature_uploads'    => $other_file,
-				'signature_outside'    => $this->outside_file,
-				'signature_traversal'  => $form_dir . '/signature/../../../../../../../../../../..' . $this->outside_file,
-				'signature_php'        => __FILE__,
-				'file_upload_1'        => wp_get_upload_dir()['baseurl'] . '/everest_forms_uploads/987654/upload.png',
+				'signature_valid'      => $this->signature_field( $signature ),
+				'signature_upload'     => $this->signature_field( $upload ),
+				'signature_other_form' => $this->signature_field( $other_form ),
+				'signature_uploads'    => $this->signature_field( $other_file ),
+				'signature_outside'    => $this->signature_field( $this->outside_file ),
+				'signature_traversal'  => $this->signature_field( $form_dir . '/signature/../../../../../../../../../../..' . $this->outside_file ),
+				'signature_php'        => $this->signature_field( __FILE__ ),
+				'file_upload_1'        => array(
+					'type'      => 'file-upload',
+					'value'     => $upload_url,
+					'value_raw' => array( array( 'value' => $upload_url ) ),
+				),
 			)
 		);
 
-		$this->assertSame( array( $signature, $upload ), $this->field->attach_entry_files( $entry_id ) );
+		$this->assertSame( array( $upload, $signature ), $this->field->attach_entry_files( $entry_id ) );
+	}
+
+	/**
+	 * Build a signature field holding the given value.
+	 *
+	 * @param string $value Stored signature value.
+	 * @return array
+	 */
+	protected function signature_field( $value ) {
+		return array(
+			'type'  => 'signature',
+			'value' => $value,
+		);
+	}
+
+	/**
+	 * Upload URLs typed into other fields, or under a signature-like meta key, are not attached.
+	 */
+	public function test_attach_entry_files_ignores_urls_in_other_fields() {
+		$other_entry = $this->make_file( $this->uploads_dir . '/everest_forms_uploads/987655/other.pdf' );
+		$other_url   = wp_get_upload_dir()['baseurl'] . '/everest_forms_uploads/987655/other.pdf';
+		$signature   = $this->make_file( $this->uploads_dir . '/everest_forms_uploads/987654/signature/signature_3.png' );
+		$entry_id    = $this->create_entry(
+			987654,
+			array(
+				'text_1'      => array(
+					'type'  => 'text',
+					'value' => "hello\n" . $other_url,
+				),
+				'textarea_1'  => array(
+					'type'  => 'textarea',
+					'value' => $other_url,
+				),
+				'signature_1' => array(
+					'type'  => 'text',
+					'value' => $signature,
+				),
+			)
+		);
+
+		$this->assertFileExists( $other_entry );
+		$this->assertSame( array(), $this->field->attach_entry_files( $entry_id ) );
+	}
+
+	/**
+	 * Files uploaded through a File Upload field inside a repeater row are attached.
+	 */
+	public function test_attach_entry_files_attaches_repeater_uploads() {
+		$upload     = $this->make_file( $this->uploads_dir . '/everest_forms_uploads/987654/repeater.png' );
+		$upload_url = wp_get_upload_dir()['baseurl'] . '/everest_forms_uploads/987654/repeater.png';
+		$entry_id   = $this->create_entry(
+			987654,
+			array(
+				'repeater_1' => array(
+					'type'      => 'repeater-fields',
+					'value'     => "Upload\n" . $upload_url,
+					'value_raw' => array(
+						array(
+							'upload' => array(
+								'type'      => 'file-upload',
+								'value_raw' => array( array( 'value' => $upload_url ) ),
+							),
+						),
+					),
+				),
+			)
+		);
+
+		$this->assertSame( array( $upload ), $this->field->attach_entry_files( $entry_id ) );
 	}
 
 	/**
