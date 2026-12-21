@@ -129,6 +129,7 @@ const PluginStatus: React.FC<PluginStatusProps> = ({
     setInstallInProgress(true);
 
     let finalMessage = "";
+    let hasError = false;
     for (const plugin of requiredPlugins) {
       if (pluginStatuses[plugin.key] === 'active') continue;
       try {
@@ -143,14 +144,16 @@ const PluginStatus: React.FC<PluginStatusProps> = ({
 
         if (response.success) {
           setPluginStatuses(prev => ({ ...prev, [plugin.key]: 'active' }));
-          finalMessage = response.message || __("Plugin activated successfully.", "everest-forms");
+          if (!hasError) finalMessage = response.message || __("Plugin activated successfully.", "everest-forms");
         } else {
           setPluginStatuses(prev => ({ ...prev, [plugin.key]: 'error' }));
+          hasError = true;
           finalMessage = response.message || sprintf(__("Failed to activate: %s.", "everest-forms"), plugin.value);
         }
-      } catch {
+      } catch (error) {
         setPluginStatuses(prev => ({ ...prev, [plugin.key]: 'error' }));
-        finalMessage = sprintf(__("Unable to activate %s.", "everest-forms"), plugin.value);
+        hasError = true;
+        finalMessage = (error as { message?: string })?.message || sprintf(__("Unable to activate %s.", "everest-forms"), plugin.value);
       }
     }
 
@@ -159,9 +162,9 @@ const PluginStatus: React.FC<PluginStatusProps> = ({
     setButtonState('continue');
 
     toast({
-      title: __("Success", "everest-forms"),
+      title: hasError ? __("Error", "everest-forms") : __("Success", "everest-forms"),
       description: finalMessage,
-      status: "success", position: "bottom-right", duration: 5000, isClosable: true, variant: "subtle",
+      status: hasError ? "error" : "success", position: "bottom-right", duration: 5000, isClosable: true, variant: "subtle",
     });
   };
 
