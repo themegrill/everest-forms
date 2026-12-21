@@ -5472,9 +5472,7 @@ function evf_get_one_time_draggable_fields()
 {
 	return apply_filters(
 		'everest_forms_one_time_draggable_form_fields',
-		array(
-			'file-upload',
-		)
+		defined( 'EFP_PLUGIN_FILE' ) ? array() : array( 'file-upload' )
 	);
 }
 
