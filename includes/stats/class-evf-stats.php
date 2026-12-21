@@ -73,7 +73,7 @@ if ( ! class_exists( 'EVF_Stats' ) ) {
 		 * @return boolean
 		 */
 		public function is_premium() {
-			return ( false === evf_get_license_plan() ) ? false : true;
+			return defined( 'EFP_VERSION' ) && false !== evf_get_license_plan();
 		}
 
 		/**
