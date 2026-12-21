@@ -1114,9 +1114,7 @@ class EVF_AJAX {
 
 		update_option( 'everest_forms_allow_usage_notice_shown', true );
 
-		if ( 'true' === $allow_usage_tracking ) {
-			update_option( 'everest_forms_allow_usage_tracking', 'yes' );
-		}
+		update_option( 'everest_forms_allow_usage_tracking', 'true' === $allow_usage_tracking ? 'yes' : 'no' );
 
 		wp_die();
 	}

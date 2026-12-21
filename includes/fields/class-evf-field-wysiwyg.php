@@ -143,7 +143,7 @@ class EVF_Field_Wysiwyg extends EVF_Form_Fields {
 		 */
 	public function field_display( $field, $field_atts, $form_data ) {
 		$value  = '';
-		$posted = isset( $_POST['everest_forms']['id'], $_POST['everest_forms']['form_fields'][ $field['id'] ], $form_data['id'] ) && absint( $_POST['everest_forms']['id'] ) === absint( $form_data['id'] ) ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$posted = isset( $_POST['everest_forms']['form_fields'][ $field['id'] ], $form_data['id'] ) && evf_is_submitted_form( $form_data['id'] ) ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		if ( is_string( $posted ) ) {
 			$value = evf_sanitize_wysiwyg( $posted );
@@ -203,7 +203,7 @@ class EVF_Field_Wysiwyg extends EVF_Form_Fields {
 			'textarea_name' => $primary['attr']['name'],
 		);
 		$encode_content = static function ( $content ) {
-			return str_replace( array( '[', ']', '"', "'" ), array( '&#91;', '&#93;', '&quot;', '&#039;' ), $content );
+			return str_replace( array( '"', "'" ), array( '&quot;', '&#039;' ), evf_encode_shortcode_brackets( $content ) );
 		};
 		add_filter( 'the_editor_content', $encode_content, 99 );
 		ob_start();
