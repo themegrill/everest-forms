@@ -42,6 +42,7 @@ jQuery( function ( $ ) {
 
 			// Initial setup
 			everstFormsInitializations();
+			this.addSpamToken();
 
 			// Reinitialize functions on Elementor popup show.
 			$(document).on('elementor/popup/show', everstFormsInitializations);
@@ -1075,6 +1076,30 @@ jQuery( function ( $ ) {
 			return $( '<div class="iti__flag-box"><div class="iti__flag iti__' + country.id.toLowerCase() + '"></div></div><span class="iti__country-name">' + country.text + '</span>' );
 		},
 
+		addSpamToken: function() {
+			var add = function( form ) {
+				var token = form.getAttribute( 'data-spam_token' );
+
+				if ( token && ! form.querySelector( 'input[name="evf_spam_token"]' ) ) {
+					$( '<input type="hidden" name="evf_spam_token">' ).val( token ).appendTo( form );
+				}
+			};
+
+			$( 'form.everest-form' ).each( function() {
+				add( this );
+			} );
+
+			[ 'focusin', 'click', 'submit' ].forEach( function( type ) {
+				document.addEventListener( type, function( e ) {
+					var form = e.target && e.target.closest ? e.target.closest( 'form.everest-form' ) : null;
+
+					if ( form ) {
+						add( form );
+					}
+				}, true );
+			} );
+		},
+
 		FormSubmissionWaitingTime: function() {
 			$(document).ready(function() {
 				var ajax_submission = $('.everest-form').data('ajax_submission');
@@ -1083,7 +1108,7 @@ jQuery( function ( $ ) {
 					return '';
 				}
 
-				$('#evf_submission_start_time').val(Date.now());
+				$('input[name="evf_submission_start_time"]').val(Date.now());
 
 				var startTimer = function() {
 					var display = $('#evf_submission_duration');

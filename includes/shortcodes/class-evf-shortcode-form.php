@@ -480,7 +480,7 @@ class EVF_Shortcode_Form {
 		$names = array( 'Name', 'Phone', 'Comment', 'Message', 'Email', 'Website' );
 
 		// Output the honeypot container.
-		if ( isset( $form_data['settings']['honeypot'] ) && '1' === $form_data['settings']['honeypot'] ) {
+		if ( ! isset( $form_data['settings']['honeypot'] ) || '1' === $form_data['settings']['honeypot'] ) {
 			echo '<div class="evf-honeypot-container evf-field-hp">';
 
 			echo '<label for="evf-' . esc_attr( $form_data['id'] ) . '-field-hp" class="evf-field-label">' . esc_attr( $names[ array_rand( $names ) ] ) . '</label>';
@@ -1244,6 +1244,7 @@ class EVF_Shortcode_Form {
 				'formid'                 => absint( $form_id ),
 				'ajax_submission'        => $ajax_form_submission,
 				'keyboard_friendly_form' => $kff_enabled,
+				'spam_token'             => evf_get_spam_token( $form_id ),
 			),
 			'atts'  => array(
 				'method'  => 'post',

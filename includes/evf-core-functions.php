@@ -5812,3 +5812,15 @@ if ( ! function_exists( 'evf_get_upload_tmp_file_path' ) ) {
 	}
 }
 
+/**
+ * Anti-spam token a form must send back, added by the frontend script.
+ *
+ * @since x.x.x
+ *
+ * @param int $form_id Form ID.
+ * @return string
+ */
+function evf_get_spam_token( $form_id ) {
+	return substr( wp_hash( 'everest_forms_spam_token_' . absint( $form_id ) ), 0, 20 );
+}
+

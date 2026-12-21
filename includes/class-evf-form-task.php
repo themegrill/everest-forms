@@ -186,6 +186,15 @@ class EVF_Form_Task {
 					);
 					return $this->errors;
 				}
+
+				if ( ! evf_is_amp() && apply_filters( 'everest_forms_spam_token_check', true, $form_id ) && ! $this->is_valid_spam_token( $form_id ) ) {
+					$this->errors[ $form_id ]['header'] = esc_html__( 'We were unable to process your form, please try again.', 'everest-forms' );
+					$logger->notice(
+						sprintf( 'Spam token missing or invalid for Form ID %d.', $form_id ),
+						array( 'source' => 'spam-token' )
+					);
+					return $this->errors;
+				}
 			}
 
 			// Validate form is real and active (published).
@@ -526,7 +535,7 @@ class EVF_Form_Task {
 			}
 
 			// Early honeypot validation - before actual processing.
-			if ( isset( $this->form_data['settings']['honeypot'] ) && '1' === $this->form_data['settings']['honeypot'] && ! empty( $entry['hp'] ) ) {
+			if ( ( ! isset( $this->form_data['settings']['honeypot'] ) || '1' === $this->form_data['settings']['honeypot'] ) && ! empty( $entry['hp'] ) ) {
 				$honeypot = esc_html__( 'Everest Forms honeypot field triggered.', 'everest-forms' );
 			}
 
@@ -2088,7 +2097,7 @@ class EVF_Form_Task {
 			$waiting_time = absint( $submission_time ) - absint( $evf_submission_start_time );
 			$form_id      = ! empty( $form_data['id'] ) ? $form_data['id'] : 0;
 
-			if ( absint( $submission_time ) - absint( $evf_submission_start_time ) <= absint( $submission_duration ) * 1000 ) {
+			if ( ! preg_match( '/^\d+$/', $evf_submission_start_time ) || absint( $submission_time ) - absint( $evf_submission_start_time ) <= absint( $submission_duration ) * 1000 ) {
 				/**
 				 * Filter to modify the waiting time message content.
 				 *
@@ -2110,6 +2119,31 @@ class EVF_Form_Task {
 
 			return $errors;
 		}
+	}
+
+	/**
+	 * Whether the posted anti-spam token matches the form.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $form_id Form ID.
+	 * @return bool
+	 */
+	private function is_valid_spam_token( $form_id ) {
+		$token = isset( $_POST['evf_spam_token'] ) ? sanitize_text_field( wp_unslash( $_POST['evf_spam_token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		if ( '' !== $token ) {
+			return hash_equals( evf_get_spam_token( $form_id ), $token );
+		}
+
+		$since = (int) get_option( 'everest_forms_spam_token_since', 0 );
+
+		if ( ! $since ) {
+			$since = time();
+			update_option( 'everest_forms_spam_token_since', $since, false );
+		}
+
+		return time() - $since < WEEK_IN_SECONDS;
 	}
 
 	/**
