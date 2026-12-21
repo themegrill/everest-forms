@@ -313,12 +313,6 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		$name         = sanitize_file_name( wp_unslash( $_FILES['file']['name'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
 		$extension    = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
 		$errors       = $this->ajax_validate( $error, $extension, $path, $name );
-		if ( isset( $this->field_data['custom_file_name'] ) && ! empty( $this->field_data['custom_file_name'] ) ) {
-			$custom_file_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data );
-			$name_of_file     = sanitize_file_name( $custom_file_name ) . '_' . uniqid( '', true ) . '.' . $extension;
-		} else {
-			$name_of_file = sanitize_file_name( wp_unslash( $_FILES['file']['name'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
-		}
 
 		if ( count( $errors ) ) {
 			wp_send_json_error( implode( ',', $errors ), 400 );
@@ -338,7 +332,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		wp_send_json_success(
 			array(
 				'file' => $tmp_name,
-				'name' => $name_of_file,
+				'name' => $name,
 			)
 		);
 	}
@@ -1607,6 +1601,43 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	}
 
 	/**
+	 * Get the field values for the custom file name, including fields placed after the upload field.
+	 *
+	 * @since 3.7.1
+	 *
+	 * @return array
+	 */
+	private function get_file_name_fields() {
+		$task   = evf()->task;
+		$stored = $task->form_fields;
+		$entry  = isset( $this->form_data['entry']['form_fields'] ) ? $this->form_data['entry']['form_fields'] : array();
+
+		foreach ( $this->form_data['form_fields'] as $field_id => $field ) {
+			if (
+				! isset( $entry[ $field_id ] )
+				|| ! preg_match( '/["_]' . preg_quote( $field_id, '/' ) . '"}/', $this->field_data['custom_file_name'] )
+				|| in_array( $field['type'], array( 'file-upload', 'image-upload', 'repeater-fields', 'signature' ), true )
+				|| ( isset( $field['repeater-fields'] ) && 'yes' === $field['repeater-fields'] )
+			) {
+				continue;
+			}
+
+			$meta_key = isset( $field['meta-key'] ) ? $field['meta-key'] : '';
+			do_action( "everest_forms_process_format_{$field['type']}", $field_id, $entry[ $field_id ], $this->form_data, $meta_key );
+		}
+
+		$fields            = (array) $task->form_fields;
+		$task->form_fields = $stored;
+
+		$fields[ $this->field_id ] = array(
+			'type'  => $this->type,
+			'value' => '',
+		);
+
+		return $fields;
+	}
+
+	/**
 	 * Add additional information to the files array for each file.
 	 *
 	 * @since 1.3.0
@@ -1625,11 +1656,21 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		// Data for no media case.
 		$file_ext = pathinfo( $file['name'], PATHINFO_EXTENSION );
 
+		$file_base = '';
+
 		if ( ! empty( $this->field_data['custom_file_name'] ) ) {
-			$processed_custom_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data, evf()->task->form_fields );
+			$processed_custom_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data, $this->get_file_name_fields() );
 			$file_base             = sanitize_file_name( $processed_custom_name );
-		} else {
+
+			if ( strlen( $file_base ) > 200 ) {
+				$file_base = mb_substr( $file_base, 0, 50, 'UTF-8' );
+			}
+		}
+
+		if ( '' === $file_base ) {
 			$file_base = wp_basename( $file['name'], ".$file_ext" );
+		} else {
+			$file['name'] = $file_base . '.' . $file_ext;
 		}
 
 		$file['file_name_new'] = apply_filters(
