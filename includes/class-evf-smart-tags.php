@@ -225,6 +225,8 @@ class EVF_Smart_Tags {
 		 * server-side data back through any notification/confirmation that embeds
 		 * that field. See https://github.com/themegrill/everest-forms/pull/1667.
 		 */
+		$html_field = is_array( $fields ) && isset( $fields['type'] ) && 'html' === $fields['type'];
+
 		// Other Smart tags.
 		preg_match_all( '/\{(.+?)\}/', $content, $other_tags );
 		if ( ! empty( $other_tags[1] ) ) {
@@ -305,7 +307,7 @@ class EVF_Smart_Tags {
 					case 'display_name':
 						if ( is_user_logged_in() ) {
 							$user = wp_get_current_user();
-							$name = sanitize_text_field( $user->display_name );
+							$name = $this->strip_shortcode_syntax( sanitize_text_field( $user->display_name ), $html_field );
 						} else {
 							$name = '';
 						}
@@ -315,7 +317,7 @@ class EVF_Smart_Tags {
 					case 'first_name':
 						if ( is_user_logged_in() ) {
 							$user = wp_get_current_user();
-							$name = sanitize_text_field( $user->user_firstname );
+							$name = $this->strip_shortcode_syntax( sanitize_text_field( $user->user_firstname ), $html_field );
 						} else {
 							$name = '';
 						}
@@ -325,7 +327,7 @@ class EVF_Smart_Tags {
 					case 'last_name':
 						if ( is_user_logged_in() ) {
 							$user = wp_get_current_user();
-							$name = sanitize_text_field( $user->user_lastname );
+							$name = $this->strip_shortcode_syntax( sanitize_text_field( $user->user_lastname ), $html_field );
 						} else {
 							$name = '';
 						}
@@ -334,7 +336,7 @@ class EVF_Smart_Tags {
 
 					case 'referrer_url':
 						$referer = ! empty( $_SERVER['HTTP_REFERER'] ) ? $_SERVER['HTTP_REFERER'] : ''; //@codingStandardsIgnoreLine
-						$referer = preg_replace( '/[\[\]]/', '', $referer );
+						$referer = $this->strip_shortcode_syntax( $referer, $html_field );
 						$content = str_replace( '{' . $other_tag . '}', sanitize_text_field( $referer ), $content );
 						break;
 
@@ -421,14 +423,14 @@ class EVF_Smart_Tags {
 						break;
 					case 'author_name':
 						$author  = get_the_author_meta( 'display_name' );
-						$content = str_replace( '{' . $other_tag . '}', sanitize_text_field( $author ), $content );
+						$content = str_replace( '{' . $other_tag . '}', $this->strip_shortcode_syntax( sanitize_text_field( $author ), $html_field ), $content );
 						break;
 					case 'user_meta':
 						preg_match_all( '/key\=(.*?)$/', $tag, $meta );
 						if ( is_array( $meta ) && ! empty( $meta[1][0] ) && ! is_protected_meta( $meta[1][0], 'user' ) ) {
 							$key     = $meta[1][0];
 							$value   = get_user_meta( get_current_user_id(), $key, true );
-							$content = str_replace( '{' . $tag . '}', wp_kses_post( $value ), $content );
+							$content = str_replace( '{' . $tag . '}', $this->strip_shortcode_syntax( wp_kses_post( $value ), $html_field ), $content );
 						} else {
 							$content = str_replace( '{' . $tag . '}', '', $content );
 						}
@@ -443,7 +445,7 @@ class EVF_Smart_Tags {
 						break;
 					case 'user_agent':
 						$user_agent = evf_get_user_agent();
-						$user_agent = preg_replace( '/[\[\]]/', '', $user_agent );
+						$user_agent = $this->strip_shortcode_syntax( $user_agent, $html_field );
 						$content    = str_replace( '{' . $other_tag . '}', $user_agent, $content );
 						break;
 
@@ -592,5 +594,18 @@ class EVF_Smart_Tags {
 		}
 
 		return $content;
+	}
+
+	/**
+	 * Remove shortcode syntax from a user-controlled smart tag value.
+	 *
+	 * @param string $value      Smart tag value.
+	 * @param bool   $html_field Whether the value is for the HTML field, which runs shortcodes.
+	 * @return string
+	 */
+	private function strip_shortcode_syntax( $value, $html_field ) {
+		$value = preg_replace( '/[\[\]]/', '', $value );
+
+		return $html_field ? str_replace( array( '"', "'" ), array( '&quot;', '&#039;' ), $value ) : $value;
 	}
 }
