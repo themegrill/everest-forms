@@ -33,12 +33,14 @@ if ( ! class_exists( 'EVF_Stats' ) ) {
 
 			$this->migrate_sdk_consent();
 
-			add_filter(
-				'pre_option_everest_forms_logger_flag',
-				function () {
-					return 'yes' === get_option( 'everest_forms_allow_usage_tracking' ) ? 'yes' : 'no';
-				}
-			);
+			foreach ( array( 'everest_forms', 'everest_forms_pro' ) as $product_key ) {
+				add_filter(
+					"pre_option_{$product_key}_logger_flag",
+					function () {
+						return 'yes' === get_option( 'everest_forms_allow_usage_tracking' ) ? 'yes' : 'no';
+					}
+				);
+			}
 		}
 
 		/**
