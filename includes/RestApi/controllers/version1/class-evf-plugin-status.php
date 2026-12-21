@@ -183,10 +183,24 @@ class Everest_Forms_Plugin_Status {
 		}
 
 		if ( count( $failed_modules ) > 0 ) {
+			$messages = array();
+
+			foreach ( $failed_modules as $failed_module ) {
+				if ( ! is_array( $failed_module ) ) {
+					$messages[] = $failed_module;
+				} elseif ( '' !== $failed_module['message'] ) {
+					/* translators: 1: Addon name, 2: Reason the activation failed. */
+					$messages[] = sprintf( __( '%1$s activation failed: %2$s', 'everest-forms' ), $failed_module['name'], $failed_module['message'] );
+				} else {
+					/* translators: %1$s: Addon name. */
+					$messages[] = sprintf( __( '%1$s activation failed. Please try again later.', 'everest-forms' ), $failed_module['name'] );
+				}
+			}
+
 			return new \WP_REST_Response(
 				array(
 					'success' => false,
-					'message' => sprintf( __( '%1$s activation failed. Please try again later.', 'everest-forms' ), implode( ', ', $failed_modules ) ),
+					'message' => implode( ' ', $messages ),
 				),
 				400
 			);
@@ -233,8 +247,8 @@ class Everest_Forms_Plugin_Status {
 
 			if ( isset( $status['success'] ) && ! $status['success'] ) {
 				$failed_addons[] = array(
-					'name'    => $name,
-					'message' => $status['message'],
+					'name'    => '' !== $name ? $name : $slug,
+					'message' => isset( $status['errorMessage'] ) ? wp_strip_all_tags( (string) $status['errorMessage'] ) : '',
 				);
 			}
 		}

@@ -1679,26 +1679,22 @@ class EVF_Form_Task {
 	 */
 	public function load_previous_field_value( $properties, $field, $form_data ) {
 
-		if ( ! isset( $_POST['everest_forms'] ) || in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! isset( $form_data['id'] ) || ! evf_is_submitted_form( $form_data['id'] ) || in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) ) {
 			return $properties;
 		}
-		$data = ! empty( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$data = isset( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) && '' !== $_POST['everest_forms']['form_fields'][ $field['id'] ] ? wp_unslash( $_POST['everest_forms']['form_fields'][ $field['id'] ] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
-		if ( 'checkbox' === $field['type'] ) {
+		if ( in_array( $field['type'], array( 'checkbox', 'radio', 'select' ), true ) ) {
+			$posted   = array_filter( (array) $data, 'is_string' );
+			$selected = array();
 			foreach ( $field['choices'] as $key => $option_value ) {
-				$selected = ! empty( $option_value['default'] ) ? $option_value['default'] : '';
-				foreach ( $data  as $value ) {
-					if ( $value === $option_value['label'] ) {
-						$selected                                = 1;
-						$properties['inputs'][ $key ]['default'] = $selected;
-					}
+				if ( isset( $properties['inputs'][ $key ]['attr']['value'] ) ) {
+					$selected[ $key ] = in_array( (string) $properties['inputs'][ $key ]['attr']['value'], $posted, true );
 				}
 			}
-		} elseif ( 'radio' === $field['type'] || 'select' === $field['type'] ) {
-			foreach ( $field['choices'] as $key => $option_value ) {
-				if ( $data === $option_value['label'] ) { // phpcs:ignore WordPress.Security.NonceVerification
-					$selected                                = 1;
-					$properties['inputs'][ $key ]['default'] = $selected;
+			if ( in_array( true, $selected, true ) ) {
+				foreach ( $selected as $key => $is_selected ) {
+					$properties['inputs'][ $key ]['default'] = $is_selected;
 				}
 			}
 		} elseif ( 'likert' === $field['type'] ) {
@@ -2297,6 +2293,8 @@ class EVF_Form_Task {
 		$form_post     = get_post( $form_id );
 		$form_folder   = $form_post ? $everest_forms_dir . '/' . absint( $form_id ) . '-' . wp_hash( $form_id . $form_post->post_date ) : false;
 		$signature_dir = $everest_forms_dir . '/' . absint( $form_id ) . '/signature';
+		$uploads_root  = wp_normalize_path( (string) realpath( $everest_forms_dir ) );
+		$own_folder    = '#^' . preg_quote( $uploads_root, '#' ) . '/' . absint( $form_id ) . '-[0-9a-f]{32}/#';
 
 		foreach ( $get_entry->meta as $meta_key => $meta_value ) {
 			if ( empty( $meta_value ) ) {
@@ -2323,7 +2321,10 @@ class EVF_Form_Task {
 						$path_from_url
 					);
 
-					$this->safe_delete_file( $uploaded_file, $form_folder, $entry_id, $form_id, $file_keys, ! $is_draft );
+					$resolved_file = wp_normalize_path( (string) realpath( $uploaded_file ) );
+					$allowed_dir   = preg_match( $own_folder, $resolved_file, $matches ) ? $matches[0] : $form_folder;
+
+					$this->safe_delete_file( $uploaded_file, $allowed_dir, $entry_id, $form_id, $file_keys, ! $is_draft );
 				}
 			}
 		}

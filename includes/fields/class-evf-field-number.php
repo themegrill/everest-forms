@@ -335,7 +335,7 @@ class EVF_Field_Number extends EVF_Form_Fields {
 			if ( is_array( $field_submit ) ) {
 				$value = ! empty( $field_submit['primary'] ) ? $field_submit['primary'] : '';
 			} else {
-				$value = ! empty( $field_submit ) ? $field_submit : '';
+				$value = ! empty( $field_submit ) || '0' === $field_submit ? $field_submit : '';
 			}
 			if ( ! preg_match( '/' . $regex_value . '/', $value ) ) {
 				evf()->task->errors[ $form_data['id'] ][ $field_id ] = $regex_message;
