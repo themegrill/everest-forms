@@ -27,26 +27,38 @@ if ( ! class_exists( 'EVF_Stats' ) ) {
 			}
 			add_filter( 'everest_forms_logger_data', array( $this, 'provide_tracking_data' ) );
 
+			if ( has_filter( 'pre_option_everest_forms_logger_flag' ) ) {
+				return;
+			}
+
+			$this->migrate_sdk_consent();
+
 			add_filter(
-				'pre_option_everest_forms_sdk_enable_logger',
-				function ( $enabled ) {
+				'pre_option_everest_forms_logger_flag',
+				function () {
 					return 'yes' === get_option( 'everest_forms_allow_usage_tracking' ) ? 'yes' : 'no';
 				}
 			);
+		}
 
-			add_action(
-				'update_option_everest_forms_sdk_enable_logger',
-				function ( $old_value, $value ) {
-					if ( 'yes' === $value ) {
-						update_option( 'everest_forms_allow_usage_tracking', 'yes' );
-					} elseif ( 'no' === $value ) {
-						update_option( 'everest_forms_allow_usage_tracking', 'no' );
-					}
-				},
-				10,
-				2
-			);
-			add_action( 'update_option_everest_forms_allow_usage_tracking', array( $this, 'run_on_save' ), 10, 3 );
+		/**
+		 * Move a consent answer given in the ThemeGrill SDK notice to the usage tracking setting.
+		 *
+		 * @since x.x.x
+		 */
+		private function migrate_sdk_consent() {
+			$sdk_consent = get_option( 'everest_forms_logger_flag' );
+
+			if ( false === $sdk_consent ) {
+				return;
+			}
+
+			if ( false === get_option( 'everest_forms_allow_usage_tracking' ) && in_array( $sdk_consent, array( 'yes', 'no' ), true ) ) {
+				update_option( 'everest_forms_allow_usage_tracking', $sdk_consent );
+				update_option( 'everest_forms_allow_usage_notice_shown', true );
+			}
+
+			delete_option( 'everest_forms_logger_flag' );
 		}
 
 		/**
@@ -219,21 +231,6 @@ if ( ! class_exists( 'EVF_Stats' ) ) {
 			if ( wp_doing_cron() ) {
 				add_action( 'everest_forms_biweekly_scheduled_events', array( $this, 'process' ) );
 			}
-		}
-
-		/**
-		 * Run the process once when user gives consent.
-		 *
-		 * @since 3.4.2 Update logger flag option on settings save.
-		 *
-		 * @param mixed  $old_value The old value of the option.
-		 * @param mixed  $value The new value of the option.
-		 * @param string $option The name of the option.
-		 * @return mixed The new value of the option.
-		 */
-		public function run_on_save( $old_value, $value, $option ) {
-			update_option( 'everest_forms_logger_flag', $value );
-			return $value;
 		}
 
 		/**
