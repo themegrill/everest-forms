@@ -1021,7 +1021,7 @@ jQuery( function ( $ ) {
 				var countryCode = ( resp && resp.country ) ? resp.country : '';
 
 				if ( ! countryCode ) {
-					var lang = everest_forms_pro.getFirstBrowserLanguage();
+					var lang = everest_forms.getFirstBrowserLanguage();
 					countryCode = lang.indexOf( '-' ) > -1 ? lang.split( '-' ).pop() : '';
 				}
 
