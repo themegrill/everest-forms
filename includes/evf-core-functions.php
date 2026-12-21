@@ -1740,7 +1740,6 @@ function evf_decode_string($string)
 
 	return wp_kses_decode_entities(html_entity_decode($string, ENT_QUOTES));
 }
-add_filter('everest_forms_email_message', 'evf_decode_string');
 
 /**
  * Get Countries.
