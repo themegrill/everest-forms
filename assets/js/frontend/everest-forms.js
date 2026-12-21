@@ -40,9 +40,10 @@ jQuery( function ( $ ) {
 				this.popUpMessage();
 			};
 
+			this.addSpamToken();
+
 			// Initial setup
 			everstFormsInitializations();
-			this.addSpamToken();
 
 			// Reinitialize functions on Elementor popup show.
 			$(document).on('elementor/popup/show', everstFormsInitializations);
@@ -1078,7 +1079,12 @@ jQuery( function ( $ ) {
 
 		addSpamToken: function() {
 			var add = function( form ) {
-				var token = form.getAttribute( 'data-spam_token' );
+				var token = form.getAttribute( 'data-spam_token' ),
+					start = form.querySelector( 'input[name="evf_submission_start_time"]' );
+
+				if ( start && ! start.value ) {
+					start.value = Date.now();
+				}
 
 				if ( token && ! form.querySelector( 'input[name="evf_spam_token"]' ) ) {
 					$( '<input type="hidden" name="evf_spam_token">' ).val( token ).appendTo( form );

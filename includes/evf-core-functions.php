@@ -5821,6 +5821,13 @@ if ( ! function_exists( 'evf_get_upload_tmp_file_path' ) ) {
  * @return string
  */
 function evf_get_spam_token( $form_id ) {
-	return substr( wp_hash( 'everest_forms_spam_token_' . absint( $form_id ) ), 0, 20 );
+	$secret = get_option( 'everest_forms_spam_token_secret' );
+
+	if ( ! $secret ) {
+		$secret = wp_generate_password( 32, false );
+		add_option( 'everest_forms_spam_token_secret', $secret );
+	}
+
+	return substr( hash_hmac( 'sha256', 'everest_forms_spam_token_' . absint( $form_id ), $secret ), 0, 20 );
 }
 
