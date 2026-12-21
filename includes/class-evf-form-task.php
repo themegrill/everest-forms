@@ -2246,7 +2246,7 @@ class EVF_Form_Task {
 		$entries = evf_get_entries_ids( $form_id );
 		if ( ! empty( $entries ) ) {
 			foreach ( $entries as $entry_id ) {
-				$this->delete_entry_files( $entry_id );
+				$this->delete_entry_files( $entry_id, true );
 			}
 		}
 	}
@@ -2254,9 +2254,10 @@ class EVF_Form_Task {
 	/**
 	 * Delete Attachment after removing Entry.
 	 *
-	 * @param int $entry_id Entry ID for which file should be removed.
+	 * @param int  $entry_id     Entry ID for which file should be removed.
+	 * @param bool $form_deleted Whether the form and all its entries are being deleted.
 	 */
-	public function delete_entry_files( $entry_id ) {
+	public function delete_entry_files( $entry_id, $form_deleted = false ) {
 		$get_entry = evf_get_entry( $entry_id, 'meta' );
 		if ( empty( $get_entry->meta ) ) {
 			return;
@@ -2274,6 +2275,9 @@ class EVF_Form_Task {
 				$field_types[ $field_config['meta-key'] ] = $field_config['type'];
 			}
 		}
+
+		$file_keys = $form_deleted ? array() : array_keys( array_intersect( $field_types, array( 'signature', 'file-upload', 'image-upload' ) ) );
+		$is_draft  = 'draft' === $get_entry->status;
 
 		$uploads           = wp_upload_dir();
 		$base_dir          = realpath( $uploads['basedir'] );
@@ -2302,7 +2306,7 @@ class EVF_Form_Task {
 			// Only a field actually configured as a signature holds a stored file path; the
 			// meta key alone is not trusted, because a text field value is attacker-controlled.
 			if ( 'signature' === $field_type ) {
-				$this->safe_delete_file( $meta_value, $signature_dir );
+				$this->safe_delete_file( $meta_value, $signature_dir, $entry_id, $form_id, $file_keys, ! $is_draft );
 			} elseif ( $form_folder && ( 'file-upload' === $field_type || 'image-upload' === $field_type ) ) {
 				$files = explode( "\n", $meta_value );
 				foreach ( $files as $file ) {
@@ -2320,7 +2324,7 @@ class EVF_Form_Task {
 					$resolved_file = wp_normalize_path( (string) realpath( $uploaded_file ) );
 					$allowed_dir   = preg_match( $own_folder, $resolved_file, $matches ) ? $matches[0] : $form_folder;
 
-					$this->safe_delete_file( $uploaded_file, $allowed_dir );
+					$this->safe_delete_file( $uploaded_file, $allowed_dir, $entry_id, $form_id, $file_keys, ! $is_draft );
 				}
 			}
 		}
@@ -2334,7 +2338,7 @@ class EVF_Form_Task {
 
 			foreach ( $entry_field['value_raw'] as $file ) {
 				$attachment_id = isset( $file['attachment_id'] ) ? absint( $file['attachment_id'] ) : 0;
-				if ( $attachment_id && isset( $file['value'] ) && 'attachment' === get_post_type( $attachment_id ) && wp_get_attachment_url( $attachment_id ) === $file['value'] && ! evf_is_attachment_in_use( $attachment_id ) ) {
+				if ( $attachment_id && isset( $file['value'] ) && 'attachment' === get_post_type( $attachment_id ) && wp_get_attachment_url( $attachment_id ) === $file['value'] && ! evf_is_attachment_in_use( $attachment_id ) && ! FormHelper::is_file_in_other_entry( $file['value'], $entry_id, $form_id, $file_keys, ! $is_draft ) ) {
 					wp_delete_attachment( $attachment_id, true );
 				}
 			}
@@ -2379,8 +2383,12 @@ class EVF_Form_Task {
 	 *
 	 * @param string $path        File path to delete.
 	 * @param string $allowed_dir Directory the file must be inside of.
+	 * @param int    $entry_id    Entry being deleted.
+	 * @param int    $form_id     Form of the entry.
+	 * @param array  $meta_keys   Meta keys to search for other entries of the form using the file. It is kept if there are any.
+	 * @param bool   $drafts      Whether to search draft entries only.
 	 */
-	private function safe_delete_file( $path, $allowed_dir ) {
+	private function safe_delete_file( $path, $allowed_dir, $entry_id = 0, $form_id = 0, $meta_keys = array(), $drafts = false ) {
 		if ( empty( $path ) || ! is_string( $path ) || empty( $allowed_dir ) ) {
 			return;
 		}
@@ -2401,7 +2409,10 @@ class EVF_Form_Task {
 		$allowed_dir   = trailingslashit( wp_normalize_path( $allowed_dir ) );
 		$resolved_path = wp_normalize_path( $resolved_path );
 
-		if ( 0 === strpos( $resolved_path, $allowed_dir ) ) {
+		if (
+			0 === strpos( $resolved_path, $allowed_dir )
+			&& ! FormHelper::is_file_in_other_entry( '/' . wp_basename( $allowed_dir ) . '/' . substr( $resolved_path, strlen( $allowed_dir ) ), $entry_id, $form_id, $meta_keys, $drafts )
+		) {
 			wp_delete_file( $resolved_path );
 		}
 	}

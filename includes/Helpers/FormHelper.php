@@ -203,6 +203,34 @@ class FormHelper
 	}
 
 	/**
+	 * Check whether another entry of the form uses a file.
+	 *
+	 * @since 3.7.1
+	 * @param string $file      File URL, or the end of its path starting with a slash.
+	 * @param int    $entry_id  Entry to leave out.
+	 * @param int    $form_id   Form of the entry.
+	 * @param array  $meta_keys Meta keys that hold files.
+	 * @param bool   $drafts    Whether to look in draft entries only.
+	 */
+	public static function is_file_in_other_entry( $file, $entry_id, $form_id, $meta_keys, $drafts = false ) {
+		global $wpdb;
+
+		if ( empty( $meta_keys ) ) {
+			return false;
+		}
+
+		$placeholders = implode( ', ', array_fill( 0, count( $meta_keys ), '%s' ) );
+		$file         = $wpdb->esc_like( $file );
+
+		return (bool) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+				"SELECT 1 FROM {$wpdb->prefix}evf_entrymeta AS m INNER JOIN {$wpdb->prefix}evf_entries AS e ON e.entry_id = m.entry_id WHERE e.form_id = %d AND ( %d = 0 OR e.status = 'draft' ) AND m.entry_id <> %d AND m.meta_key IN ( $placeholders ) AND ( m.meta_value LIKE %s OR m.meta_value LIKE %s ) LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				array_merge( array( $form_id, (int) $drafts, $entry_id ), $meta_keys, array( '%' . $file, '%' . $file . "\n%" ) )
+			)
+		);
+	}
+
+	/**
 	 * Get the key that ties an existing file to the form field it was displayed in.
 	 *
 	 * @since 3.6.7
