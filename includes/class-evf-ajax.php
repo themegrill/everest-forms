@@ -1098,8 +1098,8 @@ class EVF_AJAX {
 		$review['dismissed'] = true;
 
 		if ( ! empty( $_POST['remind_later'] ) ) {
-			// The notice returns a day after the stored time, so this brings it back in 30 days.
-			$review['time']      = time() + MONTH_IN_SECONDS - DAY_IN_SECONDS;
+			// The notice returns a day after the stored time, so this brings it back in 14 days.
+			$review['time']      = time() + ( 2 * WEEK_IN_SECONDS ) - DAY_IN_SECONDS;
 			$review['dismissed'] = false;
 		}
 
