@@ -52,6 +52,8 @@ class EVF_Shortcode_Form {
 		}
 		add_action( 'everest_forms_frontend_output', array( 'EVF_Shortcode_Form', 'footer' ), 25, 3 );
 		add_action( 'everest_forms_frontend_output', array( 'EVF_Shortcode_Form', 'inline_script_to_update_nonce' ), 26, 3 );
+		add_action( 'everest_forms_frontend_output', array( 'EVF_Shortcode_Form', 'spam_token_script' ), 27 );
+		add_filter( 'rocket_delay_js_exclusions', array( 'EVF_Shortcode_Form', 'rocket_delay_js_exclusions' ) );
 
 		// reCaptcha Language.
 		add_filter( 'everest_forms_frontend_recaptcha_url', array( __CLASS__, 'evf_recaptcha_language' ), 10, 1 );
@@ -1530,5 +1532,43 @@ class EVF_Shortcode_Form {
 			},
 			99
 		);
+	}
+
+	/**
+	 * Adds the spam token and start time while the page loads, before any delayed scripts run.
+	 *
+	 * @since x.x.x
+	 */
+	public static function spam_token_script() {
+		if ( evf_is_amp() ) {
+			return;
+		}
+
+		echo '<script data-evf-spam-token data-no-optimize="1" data-no-defer="1" data-cfasync="false">'
+			. '(function(s){'
+			. 'var f=s&&s.closest?s.closest("form"):null,t,i;'
+			. 'if(!f){return;}'
+			. 't=f.getAttribute("data-spam_token");'
+			. 'i=f.querySelector("input[name=\'evf_submission_start_time\']");'
+			. 'if(i&&!i.value){i.value=Date.now();}'
+			. 'if(t&&!f.querySelector("input[name=\'evf_spam_token\']")){'
+			. 'i=document.createElement("input");i.type="hidden";i.name="evf_spam_token";i.value=t;f.appendChild(i);'
+			. '}'
+			. '})(document.currentScript);</script>';
+	}
+
+	/**
+	 * Keeps the spam token script out of WP Rocket's Delay JavaScript.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $exclusions Delay JS exclusion patterns.
+	 * @return array
+	 */
+	public static function rocket_delay_js_exclusions( $exclusions ) {
+		$exclusions   = (array) $exclusions;
+		$exclusions[] = 'data-evf-spam-token';
+
+		return $exclusions;
 	}
 }
