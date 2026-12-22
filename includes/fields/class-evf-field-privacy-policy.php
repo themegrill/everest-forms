@@ -369,7 +369,7 @@ class EVF_Field_Privacy_Policy extends EVF_Form_Fields {
 					continue;
 				}
 
-				$content = has_blocks( $page->post_content ) ? excerpt_remove_blocks( $page->post_content ) : wpautop( $page->post_content );
+				$content = has_blocks( $page->post_content ) ? $page->post_content : wpautop( $page->post_content );
 				$content = wp_kses_post( preg_replace( '/<!--.*?-->/s', '', strip_shortcodes( $content ) ) );
 
 				if ( '' === trim( wp_strip_all_tags( $content ) ) ) {
