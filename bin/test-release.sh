@@ -11,7 +11,7 @@ rm -rf "$OUT/src"
 (cd "$OUT" && zip -qr everest-forms-test.zip everest-forms)
 echo "Files: $(find "$OUT/everest-forms" -type f | wc -l)  Zip: $(du -h "$OUT/everest-forms-test.zip" | cut -f1)"
 echo "Must-have checks:"
-for f in everest-forms.php readme.txt uninstall.php assets/css/bourbon/_bourbon.scss vendor/autoload.php dist/blocks.min.js dist/form-selector/block.json; do
+for f in everest-forms.php readme.txt uninstall.php assets/css/bourbon/_bourbon.scss vendor/autoload.php dist/blocks.min.js dist/blocks.min.js.LICENSE.txt dist/form-selector/block.json; do
   [ -e "$OUT/everest-forms/$f" ] && echo "  ok      $f" || { echo "  MISSING $f"; MISS=1; }
 done
 for f in src docs bin; do [ -e "$OUT/everest-forms/$f" ] && { echo "  SHOULD NOT SHIP: $f"; MISS=1; }; done

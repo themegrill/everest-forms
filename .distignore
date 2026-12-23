@@ -29,6 +29,5 @@ renovate.json
 /bin/
 /wp
 composer.json
-dist/*.LICENSE.txt
 vendor/composer/installers/
 vendor/bin/
