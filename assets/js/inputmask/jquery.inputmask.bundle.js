@@ -105,10 +105,9 @@
 										dataAttribute + "-" + option
 								  )),
 							null !== optionData &&
+								0 !== option.indexOf("on") &&
 								("string" == typeof optionData &&
-									(0 === option.indexOf("on")
-										? (optionData = window[optionData])
-										: "false" === optionData
+									("false" === optionData
 										? (optionData = !1)
 										: "true" === optionData &&
 										  (optionData = !0)),

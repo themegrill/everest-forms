@@ -952,11 +952,14 @@ class EVF_Shortcode_Form {
 	 * @param array $atts Attributes.
 	 */
 	public static function output( $atts ) {
-		wp_enqueue_script( 'everest-forms' );
-
 		$form_id     = isset( $atts['id'] ) ? absint( $atts['id'] ) : 0;
 		$form_fields = evf_get_form_fields( $form_id );
 		$form_data   = EVF()->form->get( $form_id, array( 'content_only' => true ) );
+
+		if ( $form_id && ! empty( $form_data ) ) {
+			wp_enqueue_script( 'everest-forms' );
+		}
+
 		$form_fields = isset( $form_data['form_fields'] ) ? $form_data['form_fields'] : array();
 
 		foreach ( $form_fields as $form_field ) {
