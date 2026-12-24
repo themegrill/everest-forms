@@ -340,25 +340,27 @@ Report them through the Patchstack Vulnerability Disclosure Program.
 
 == Changelog ==
 
-= 3.7.1       - 24-12-2026
-* Enhance 	  - Enabled basic spam protection for all forms.
-* Tweak 	  - Reduced the WordPress.org release package size by excluding source files and development tools.
-* Fix 		  - Improved security.
-* Fix 		  - Permanently deleting an entry now removes its uploaded files from older upload folders.
-* Fix 		  - Fields now retain a typed 0 when a form reloads with an error.
-* Fix 		  - Prevented expired drafts from deleting files used by submitted entries.
-* Fix 		  - File Upload can now be added to a form multiple times with Pro active.
-* Fix 		  - Show the country in Smart Phone fields when IP lookup fails.
-* Fix 		  - Preserve selected Radio and Dropdown choices when forms reload after errors.
-* Fix 		  - Prevented usage tracking errors on sites without Pro.
-* Fix 		  - Add-on activation errors now identify the add-on and explain the reason.
-* Fix 		  - Custom file names now display submitted values correctly for file uploads.
-* Fix 		  - Notification emails now display submitted values as plain text.
-* Fix 		  - Keep refilled field values as plain text and within their original form.
-* Fix 		  - Include only the current entry’s uploaded files in email attachments.
-* Fix 		  - Prevented duplicate usage-tracking notices and ensured your choice is respected.
-* Fix 		  - Restored form fields for visitors on Divi 5 pages using linked Privacy Policy fields.
-* Fix 		  - Restored the review notice after selecting “Remind me later.”
+= 3.7.1 - 24-12-2026 =
+
+* Enhance - Enabled basic spam protection for all forms.
+* Tweak - Reduced the WordPress.org release package size by excluding source files and development tools.
+* Fix - Improved security.
+* Fix - Permanently deleting an entry now removes its uploaded files from older upload folders.
+* Fix - Fields now retain a typed 0 when a form reloads with an error.
+* Fix - Prevented expired drafts from deleting files used by submitted entries.
+* Fix - File Upload can now be added to a form multiple times with Pro active.
+* Fix - Show the country in Smart Phone fields when IP lookup fails.
+* Fix - Preserve selected Radio and Dropdown choices when forms reload after errors.
+* Fix - Prevented usage tracking errors on sites without Pro.
+* Fix - Add-on activation errors now identify the add-on and explain the reason.
+* Fix - Custom file names now display submitted values correctly for file uploads.
+* Fix - Notification emails now display submitted values as plain text.
+* Fix - Keep refilled field values as plain text and within their original form.
+* Fix - Include only the current entry’s uploaded files in email attachments.
+* Fix - Prevented duplicate usage-tracking notices and ensured your choice is respected.
+* Fix - Restored form fields for visitors on Divi 5 pages using linked Privacy Policy fields.
+* Fix - Restored the review notice after selecting “Remind me later.”
+
 = 3.7.0 - 14-12-2026 =
 
 * Feature - AI Abilities settings with Connect MCP, and new AI abilities for form health, reports, email notifications and form styling.
@@ -392,13 +394,13 @@ Report them through the Patchstack Vulnerability Disclosure Program.
 * Fix - Improved security of date/time field initialization.
 * Enhance - Live Preview with demo forms on the wordpress.org plugin page.
 
-= 3.6.6 - 27-11-2026 =
-
-* Tweak - Updated ThemeGrill SDK to version 1.0.6.
-
 [See changelog for all versions](https://everestforms.net/changelog/).
 
 == Upgrade Notice ==
+
+= 3.7.1 =
+
+Turns on basic spam protection for all forms and includes security and stability fixes. Updating is recommended for all sites.
 
 = 3.7.0 =
 
