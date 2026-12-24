@@ -1490,7 +1490,7 @@ class EVF_Shortcode_Form {
 		$submission_duration                 = isset( $form_data['settings']['form_submission_min_waiting_time_input'] ) ? $form_data['settings']['form_submission_min_waiting_time_input'] : '';
 
 		if ( '1' === $form_submission_waiting_time_enable ) {
-			echo "<input type='hidden' id='evf_submission_start_time' name='evf_submission_start_time'/>";
+			echo "<input type='hidden' id='evf_submission_start_time' name='evf_submission_start_time' autocomplete='off'/>";
 		} else {
 			return '';
 		}
