@@ -1550,7 +1550,7 @@ class EVF_Shortcode_Form {
 			. 'if(!f){return;}'
 			. 't=f.getAttribute("data-spam_token");'
 			. 'i=f.querySelector("input[name=\'evf_submission_start_time\']");'
-			. 'if(i&&!i.value){i.value=Date.now();}'
+			. 'if(i){i.value=Date.now();}'
 			. 'if(t&&!f.querySelector("input[name=\'evf_spam_token\']")){'
 			. 'i=document.createElement("input");i.type="hidden";i.name="evf_spam_token";i.value=t;f.appendChild(i);'
 			. '}'

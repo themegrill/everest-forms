@@ -46,7 +46,10 @@ jQuery( function ( $ ) {
 			everstFormsInitializations();
 
 			// Reinitialize functions on Elementor popup show.
-			$(document).on('elementor/popup/show', everstFormsInitializations);
+			$(document).on('elementor/popup/show', () => {
+				$('input[name="evf_submission_start_time"]').val('');
+				everstFormsInitializations();
+			});
 
 			// Inline validation
 			this.$everest_form.on('input validate change', '.input-text, select, input:checkbox, input:radio', this.validate_field);
