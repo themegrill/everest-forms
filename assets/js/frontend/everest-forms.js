@@ -115,7 +115,7 @@ jQuery( function ( $ ) {
 		init_inputMask: function() {
 			// Only load if jQuery inputMask library exists.
 			if ( typeof $.fn.inputmask !== 'undefined' ) {
-				$( '.evf-masked-input' ).inputmask();
+				$( 'form.everest-form .evf-masked-input' ).inputmask();
 			}
 		},
 		init_mailcheck: function() {
