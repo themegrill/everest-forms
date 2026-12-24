@@ -2217,7 +2217,7 @@ class EVF_Abilities_Handlers {
 			$add( 'mailer', 'info', 'No SMTP was detected, so emails likely go out through the server\'s own mail, which is often filtered as spam. An SMTP plugin makes delivery more reliable.' );
 		}
 
-		$protected = ( isset( $settings['honeypot'] ) && '1' === (string) $settings['honeypot'] )
+		$protected = ( ! isset( $settings['honeypot'] ) || '1' === (string) $settings['honeypot'] )
 			|| ( isset( $settings['akismet'] ) && '1' === (string) $settings['akismet'] )
 			|| ( isset( $settings['recaptcha_support'] ) && '1' === (string) $settings['recaptcha_support'] );
 
