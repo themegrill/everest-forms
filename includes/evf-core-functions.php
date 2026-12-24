@@ -5833,25 +5833,3 @@ if ( ! function_exists( 'evf_get_upload_tmp_file_path' ) ) {
 	}
 }
 
-/**
- * Anti-spam token a form must send back, added by the frontend script.
- *
- * @since x.x.x
- *
- * @param int $form_id Form ID.
- * @return string
- */
-function evf_get_spam_token( $form_id ) {
-	global $wpdb;
-
-	$secret = get_option( 'everest_forms_spam_token_secret' );
-
-	if ( ! $secret ) {
-		$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES ('everest_forms_spam_token_secret', %s, 'yes')", wp_generate_password( 32, false ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$secret = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'everest_forms_spam_token_secret'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		wp_cache_delete( 'notoptions', 'options' );
-	}
-
-	return substr( hash_hmac( 'sha256', 'everest_forms_spam_token_' . absint( $form_id ), $secret ), 0, 20 );
-}
-
