@@ -342,7 +342,6 @@ Report them through the Patchstack Vulnerability Disclosure Program.
 
 = 3.7.1 - 24-12-2026 =
 
-* Enhance - Enabled basic spam protection for all forms.
 * Tweak - Reduced the WordPress.org release package size by excluding source files and development tools.
 * Fix - Improved security.
 * Fix - Permanently deleting an entry now removes its uploaded files from older upload folders.
@@ -400,7 +399,7 @@ Report them through the Patchstack Vulnerability Disclosure Program.
 
 = 3.7.1 =
 
-Turns on basic spam protection for all forms and includes security and stability fixes. Updating is recommended for all sites.
+Includes security and stability fixes. Updating is recommended for all sites.
 
 = 3.7.0 =
 
