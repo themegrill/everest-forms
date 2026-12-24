@@ -172,7 +172,7 @@ class EVF_Frontend_Scripts {
 			'inputmask'                              => array(
 				'src'     => self::get_asset_url( 'assets/js/inputmask/jquery.inputmask.bundle' . $suffix . '.js' ),
 				'deps'    => array( 'jquery' ),
-				'version' => '4.0.0-beta.58',
+				'version' => '5.0.3-evf.1',
 			),
 			'flatpickr'                              => array(
 				'src'     => self::get_asset_url( 'assets/js/flatpickr/flatpickr' . $suffix . '.js' ),

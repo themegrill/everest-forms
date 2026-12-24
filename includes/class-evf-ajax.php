@@ -1096,6 +1096,13 @@ class EVF_AJAX {
 		$review              = get_option( 'everest_forms_review', array() );
 		$review['time']      = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
 		$review['dismissed'] = true;
+
+		if ( ! empty( $_POST['remind_later'] ) ) {
+			// The notice returns a day after the stored time, so this brings it back in 14 days.
+			$review['time']      = time() + ( 2 * WEEK_IN_SECONDS ) - DAY_IN_SECONDS;
+			$review['dismissed'] = false;
+		}
+
 		update_option( 'everest_forms_review', $review );
 		wp_die();
 	}
@@ -1114,9 +1121,7 @@ class EVF_AJAX {
 
 		update_option( 'everest_forms_allow_usage_notice_shown', true );
 
-		if ( 'true' === $allow_usage_tracking ) {
-			update_option( 'everest_forms_allow_usage_tracking', 'yes' );
-		}
+		update_option( 'everest_forms_allow_usage_tracking', 'true' === $allow_usage_tracking ? 'yes' : 'no' );
 
 		wp_die();
 	}

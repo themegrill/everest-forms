@@ -998,6 +998,30 @@ function evf_sanitize_textarea_field($string)
 }
 
 /**
+ * Encodes square brackets so visitor-supplied text cannot run as a shortcode.
+ *
+ * @since x.x.x
+ *
+ * @param string $text Text to encode.
+ * @return string
+ */
+function evf_encode_shortcode_brackets( $text ) {
+	return str_replace( array( '[', ']', '&#91;', '&#93;' ), array( '&#x5B;', '&#x5D;', '&#x5B;', '&#x5D;' ), (string) $text );
+}
+
+/**
+ * Checks whether the current request submitted the given form.
+ *
+ * @since x.x.x
+ *
+ * @param int $form_id Form ID.
+ * @return bool
+ */
+function evf_is_submitted_form( $form_id ) {
+	return isset( $_POST['everest_forms']['id'] ) && absint( $_POST['everest_forms']['id'] ) === absint( $form_id ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+}
+
+/**
  * Formats, sanitizes, and returns/echos HTML element ID, classes, attributes,
  * and data attributes.
  *
@@ -1053,7 +1077,7 @@ function evf_html_attributes($id = '', $class = array(), $datas = array(), $atts
 				if ('style' == $escaped_att && $is_edit_entry) {
 					$parts[] = 'style = "display: block"';
 				} else {
-					$parts[] = $escaped_att . '="' . ( 'value' === $escaped_att ? str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_attr( $val ) ) : esc_attr( $val ) ) . '"';
+					$parts[] = $escaped_att . '="' . ( 'value' === $escaped_att ? evf_encode_shortcode_brackets( esc_attr( $val ) ) : esc_attr( $val ) ) . '"';
 				}
 			}
 		}
@@ -1740,7 +1764,6 @@ function evf_decode_string($string)
 
 	return wp_kses_decode_entities(html_entity_decode($string, ENT_QUOTES));
 }
-add_filter('everest_forms_email_message', 'evf_decode_string');
 
 /**
  * Get Countries.
@@ -5472,9 +5495,7 @@ function evf_get_one_time_draggable_fields()
 {
 	return apply_filters(
 		'everest_forms_one_time_draggable_form_fields',
-		array(
-			'file-upload',
-		)
+		defined( 'EFP_PLUGIN_FILE' ) ? array() : array( 'file-upload' )
 	);
 }
 
@@ -5810,5 +5831,27 @@ if ( ! function_exists( 'evf_get_upload_tmp_file_path' ) ) {
 
 		return $tmp_root . $stored;
 	}
+}
+
+/**
+ * Anti-spam token a form must send back, added by the frontend script.
+ *
+ * @since x.x.x
+ *
+ * @param int $form_id Form ID.
+ * @return string
+ */
+function evf_get_spam_token( $form_id ) {
+	global $wpdb;
+
+	$secret = get_option( 'everest_forms_spam_token_secret' );
+
+	if ( ! $secret ) {
+		$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES ('everest_forms_spam_token_secret', %s, 'yes')", wp_generate_password( 32, false ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$secret = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'everest_forms_spam_token_secret'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		wp_cache_delete( 'notoptions', 'options' );
+	}
+
+	return substr( hash_hmac( 'sha256', 'everest_forms_spam_token_' . absint( $form_id ), $secret ), 0, 20 );
 }
 

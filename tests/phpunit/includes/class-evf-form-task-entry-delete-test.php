@@ -129,6 +129,19 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 	 * @param array $meta Meta key to value map.
 	 */
 	protected function delete_entry_with_meta( $meta ) {
+		// The same hook EVF_Admin_Entries::remove_entry() fires on every entry delete
+		// (single, bulk, empty trash and form deletion).
+		do_action( 'everest_forms_before_delete_entries', $this->insert_entry( $meta ) );
+	}
+
+	/**
+	 * Store an entry whose meta holds the given key/value map.
+	 *
+	 * @param array  $meta   Meta key to value map.
+	 * @param string $status Entry status.
+	 * @return int Entry ID.
+	 */
+	protected function insert_entry( $meta, $status = 'publish' ) {
 		global $wpdb;
 
 		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
@@ -139,7 +152,7 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 				'user_device'  => '',
 				'referer'      => '',
 				'fields'       => null,
-				'status'       => 'publish',
+				'status'       => $status,
 				'viewed'       => 1,
 				'date_created' => current_time( 'mysql', true ),
 			)
@@ -160,9 +173,7 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 		wp_cache_delete( $entry_id, 'evf-entry' );
 		wp_cache_delete( $entry_id, 'evf-entrymeta' );
 
-		// The same hook EVF_Admin_Entries::remove_entry() fires on every entry delete
-		// (single, bulk, empty trash and form deletion).
-		do_action( 'everest_forms_before_delete_entries', $entry_id );
+		return $entry_id;
 	}
 
 	/**
@@ -214,6 +225,38 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A signature and an upload that a draft still uses are kept.
+	 */
+	public function test_files_used_by_a_draft_are_kept() {
+		$signature = $this->make_file(
+			$this->uploads_dir . '/everest_forms_uploads/' . $this->form_id . '/signature/signature_shared.png'
+		);
+		$upload    = $this->make_file( $this->form_upload_dir() . '/shared.pdf' );
+		$meta      = array(
+			'signature_1' => $signature,
+			'file_upload' => $this->form_upload_url() . '/shared.pdf',
+		);
+
+		$this->insert_entry( $meta, 'draft' );
+		$this->delete_entry_with_meta( $meta );
+
+		$this->assertFileExists( $signature );
+		$this->assertFileExists( $upload );
+	}
+
+	/**
+	 * A draft holding a longer file name does not keep a file it doesn't use.
+	 */
+	public function test_longer_file_name_in_a_draft_does_not_keep_the_file() {
+		$file = $this->make_file( $this->form_upload_dir() . '/report.pdf' );
+
+		$this->insert_entry( array( 'file_upload' => $this->form_upload_url() . '/report.pdf.jpg' ), 'draft' );
+		$this->delete_entry_with_meta( array( 'file_upload' => $this->form_upload_url() . '/report.pdf' ) );
+
+		$this->assertFileNotExists( $file );
+	}
+
+	/**
 	 * A genuinely uploaded file in this form's own folder is still removed.
 	 */
 	public function test_uploaded_file_is_deleted() {
@@ -223,6 +266,24 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 		$this->delete_entry_with_meta( array( 'file_upload' => $url ) );
 
 		$this->assertFileNotExists( $file );
+	}
+
+	/**
+	 * A file in an older upload folder of the same form is removed, one in another form's is not.
+	 */
+	public function test_uploaded_file_in_older_form_folder_is_deleted() {
+		$root_dir = $this->uploads_dir . '/everest_forms_uploads/';
+		$root_url = wp_get_upload_dir()['baseurl'] . '/everest_forms_uploads/';
+		$older    = $this->form_id . '-' . md5( 'older' ) . '/report.pdf';
+		$other    = $this->form_id . '2-' . md5( 'older' ) . '/report.pdf';
+
+		$this->make_file( $root_dir . $older );
+		$this->make_file( $root_dir . $other );
+
+		$this->delete_entry_with_meta( array( 'file_upload' => $root_url . $older . "\n" . $root_url . $other ) );
+
+		$this->assertFileNotExists( $root_dir . $older );
+		$this->assertFileExists( $root_dir . $other );
 	}
 
 	/**
@@ -329,6 +390,28 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A Media Library upload that a draft still uses is kept.
+	 */
+	public function test_media_library_attachment_used_by_a_draft_is_kept() {
+		$attachment_id = $this->create_media_attachment( 'evf-media-shared.pdf' );
+		$url           = wp_get_attachment_url( $attachment_id );
+
+		$this->insert_entry( array( 'file_upload' => $url ), 'draft' );
+		$this->delete_entry_with_upload_files(
+			array(
+				array(
+					'value'         => $url,
+					'attachment_id' => $attachment_id,
+				),
+			)
+		);
+
+		$this->assertNotNull( get_post( $attachment_id ) );
+
+		wp_delete_attachment( $attachment_id, true );
+	}
+
+	/**
 	 * A Media Library upload set as a post's featured image survives deleting its entry.
 	 */
 	public function test_media_library_attachment_used_as_featured_image_is_kept() {
@@ -382,6 +465,15 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 	 */
 	protected function form_folder() {
 		return $this->form_id . '-' . wp_hash( $this->form_id . get_post( $this->form_id )->post_date );
+	}
+
+	/**
+	 * URL of this form's hashed upload folder.
+	 *
+	 * @return string
+	 */
+	protected function form_upload_url() {
+		return wp_get_upload_dir()['baseurl'] . '/everest_forms_uploads/' . $this->form_folder();
 	}
 
 	/**

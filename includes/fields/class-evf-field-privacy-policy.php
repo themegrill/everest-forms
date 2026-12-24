@@ -362,16 +362,25 @@ class EVF_Field_Privacy_Policy extends EVF_Form_Fields {
 		echo '<div class="evf-privacy-policy-local-page-contents">';
 
 		if ( false !== $page_ids ) {
-			$pages = self::get_local_page_list();
+			foreach ( array_unique( $page_ids ) as $page_id ) {
+				$page = get_post( absint( $page_id ) );
 
-			foreach ( $page_ids as $page_id ) {
-				if ( isset( $pages[ $page_id ] ) && $pages[ $page_id ] instanceof WP_POST ) {
-					printf(
-						'<div class="evf-privacy-policy-local-page-content evf-privacy-policy-local-page-content-%s" hidden>%s</div>',
-						esc_attr( $page_id ),
-						$pages[ $page_id ]->post_content // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-					);
+				if ( ! $page instanceof WP_Post || 'page' !== $page->post_type || 'publish' !== $page->post_status || '' !== $page->post_password ) {
+					continue;
 				}
+
+				$content = has_blocks( $page->post_content ) ? $page->post_content : wpautop( $page->post_content );
+				$content = wp_kses_post( preg_replace( '/<!--.*?-->/s', '', strip_shortcodes( $content ) ) );
+
+				if ( '' === trim( wp_strip_all_tags( $content ) ) ) {
+					continue;
+				}
+
+				printf(
+					'<div class="evf-privacy-policy-local-page-content evf-privacy-policy-local-page-content-%s" hidden>%s</div>',
+					esc_attr( $page->ID ),
+					$content // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				);
 			}
 		}
 		echo '</div>';

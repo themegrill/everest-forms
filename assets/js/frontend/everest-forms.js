@@ -40,11 +40,16 @@ jQuery( function ( $ ) {
 				this.popUpMessage();
 			};
 
+			this.addSpamToken();
+
 			// Initial setup
 			everstFormsInitializations();
 
 			// Reinitialize functions on Elementor popup show.
-			$(document).on('elementor/popup/show', everstFormsInitializations);
+			$(document).on('elementor/popup/show', () => {
+				$('input[name="evf_submission_start_time"]').val('');
+				everstFormsInitializations();
+			});
 
 			// Inline validation
 			this.$everest_form.on('input validate change', '.input-text, select, input:checkbox, input:radio', this.validate_field);
@@ -110,7 +115,7 @@ jQuery( function ( $ ) {
 		init_inputMask: function() {
 			// Only load if jQuery inputMask library exists.
 			if ( typeof $.fn.inputmask !== 'undefined' ) {
-				$( '.evf-masked-input' ).inputmask();
+				$( 'form.everest-form .evf-masked-input' ).inputmask();
 			}
 		},
 		init_mailcheck: function() {
@@ -1021,7 +1026,7 @@ jQuery( function ( $ ) {
 				var countryCode = ( resp && resp.country ) ? resp.country : '';
 
 				if ( ! countryCode ) {
-					var lang = everest_forms_pro.getFirstBrowserLanguage();
+					var lang = everest_forms.getFirstBrowserLanguage();
 					countryCode = lang.indexOf( '-' ) > -1 ? lang.split( '-' ).pop() : '';
 				}
 
@@ -1075,6 +1080,35 @@ jQuery( function ( $ ) {
 			return $( '<div class="iti__flag-box"><div class="iti__flag iti__' + country.id.toLowerCase() + '"></div></div><span class="iti__country-name">' + country.text + '</span>' );
 		},
 
+		addSpamToken: function() {
+			var add = function( form ) {
+				var token = form.getAttribute( 'data-spam_token' ),
+					start = form.querySelector( 'input[name="evf_submission_start_time"]' );
+
+				if ( start && ! start.value ) {
+					start.value = Date.now();
+				}
+
+				if ( token && ! form.querySelector( 'input[name="evf_spam_token"]' ) ) {
+					$( '<input type="hidden" name="evf_spam_token">' ).val( token ).appendTo( form );
+				}
+			};
+
+			$( 'form.everest-form' ).each( function() {
+				add( this );
+			} );
+
+			[ 'focusin', 'click', 'submit' ].forEach( function( type ) {
+				document.addEventListener( type, function( e ) {
+					var form = e.target && e.target.closest ? e.target.closest( 'form.everest-form' ) : null;
+
+					if ( form ) {
+						add( form );
+					}
+				}, true );
+			} );
+		},
+
 		FormSubmissionWaitingTime: function() {
 			$(document).ready(function() {
 				var ajax_submission = $('.everest-form').data('ajax_submission');
@@ -1083,7 +1117,11 @@ jQuery( function ( $ ) {
 					return '';
 				}
 
-				$('#evf_submission_start_time').val(Date.now());
+				$('input[name="evf_submission_start_time"]').each(function() {
+					if ( ! this.value ) {
+						this.value = Date.now();
+					}
+				});
 
 				var startTimer = function() {
 					var display = $('#evf_submission_duration');

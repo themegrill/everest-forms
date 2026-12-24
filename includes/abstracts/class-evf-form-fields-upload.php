@@ -313,12 +313,6 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		$name         = sanitize_file_name( wp_unslash( $_FILES['file']['name'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
 		$extension    = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
 		$errors       = $this->ajax_validate( $error, $extension, $path, $name );
-		if ( isset( $this->field_data['custom_file_name'] ) && ! empty( $this->field_data['custom_file_name'] ) ) {
-			$custom_file_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data );
-			$name_of_file     = sanitize_file_name( $custom_file_name ) . '_' . uniqid( '', true ) . '.' . $extension;
-		} else {
-			$name_of_file = sanitize_file_name( wp_unslash( $_FILES['file']['name'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
-		}
 
 		if ( count( $errors ) ) {
 			wp_send_json_error( implode( ',', $errors ), 400 );
@@ -338,7 +332,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		wp_send_json_success(
 			array(
 				'file' => $tmp_name,
-				'name' => $name_of_file,
+				'name' => $name,
 			)
 		);
 	}
@@ -1546,7 +1540,9 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 				}
 
 				unset( $decoded['key'] );
-				$decoded['value']     = esc_url_raw( $decoded['value'] );
+				$decoded['value']         = esc_url_raw( $decoded['value'] );
+				$decoded['attachment_id'] = attachment_url_to_postid( $decoded['value'] );
+
 				$validated_old_data[] = $decoded;
 			}
 
@@ -1607,6 +1603,43 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	}
 
 	/**
+	 * Get the field values for the custom file name, including fields placed after the upload field.
+	 *
+	 * @since 3.7.1
+	 *
+	 * @return array
+	 */
+	private function get_file_name_fields() {
+		$task   = evf()->task;
+		$stored = $task->form_fields;
+		$entry  = isset( $this->form_data['entry']['form_fields'] ) ? $this->form_data['entry']['form_fields'] : array();
+
+		foreach ( $this->form_data['form_fields'] as $field_id => $field ) {
+			if (
+				! isset( $entry[ $field_id ] )
+				|| ! preg_match( '/["_]' . preg_quote( $field_id, '/' ) . '"}/', $this->field_data['custom_file_name'] )
+				|| in_array( $field['type'], array( 'file-upload', 'image-upload', 'repeater-fields', 'signature' ), true )
+				|| ( isset( $field['repeater-fields'] ) && 'yes' === $field['repeater-fields'] )
+			) {
+				continue;
+			}
+
+			$meta_key = isset( $field['meta-key'] ) ? $field['meta-key'] : '';
+			do_action( "everest_forms_process_format_{$field['type']}", $field_id, $entry[ $field_id ], $this->form_data, $meta_key );
+		}
+
+		$fields            = (array) $task->form_fields;
+		$task->form_fields = $stored;
+
+		$fields[ $this->field_id ] = array(
+			'type'  => $this->type,
+			'value' => '',
+		);
+
+		return $fields;
+	}
+
+	/**
 	 * Add additional information to the files array for each file.
 	 *
 	 * @since 1.3.0
@@ -1625,11 +1658,21 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		// Data for no media case.
 		$file_ext = pathinfo( $file['name'], PATHINFO_EXTENSION );
 
+		$file_base = '';
+
 		if ( ! empty( $this->field_data['custom_file_name'] ) ) {
-			$processed_custom_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data, evf()->task->form_fields );
+			$processed_custom_name = apply_filters( 'everest_forms_process_smart_tags', $this->field_data['custom_file_name'], $this->form_data, $this->get_file_name_fields() );
 			$file_base             = sanitize_file_name( $processed_custom_name );
-		} else {
+
+			if ( strlen( $file_base ) > 200 ) {
+				$file_base = mb_substr( $file_base, 0, 50, 'UTF-8' );
+			}
+		}
+
+		if ( '' === $file_base ) {
 			$file_base = wp_basename( $file['name'], ".$file_ext" );
+		} else {
+			$file['name'] = $file_base . '.' . $file_ext;
 		}
 
 		$file['file_name_new'] = apply_filters(
@@ -1856,38 +1899,30 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	 * @param int $entry_id Entry ID for which file should be attached.
 	 */
 	public function attach_entry_files( $entry_id ) {
-		$entry_files = array();
-		if ( $entry_id ) {
-			$get_entry = evf_get_entry( $entry_id, 'meta' );
+		$get_entry = $entry_id ? evf_get_entry( $entry_id, 'meta' ) : null;
+		$fields    = ! empty( $get_entry->fields ) ? evf_decode( $get_entry->fields ) : array();
+
+		if ( empty( $fields ) || ! is_array( $fields ) ) {
+			return array();
 		}
 
-		if ( ! empty( $get_entry->meta ) ) {
-			foreach ( $get_entry->meta as $meta_key => $meta_value ) {
-				if ( empty( $meta_value ) ) {
-					continue;
+		$entry_files = $this->attach_entry_files_upload( $fields );
+
+		foreach ( $fields as $field ) {
+			if ( ! isset( $field['type'] ) ) {
+				continue;
+			}
+
+			if ( 'repeater-fields' === $field['type'] && ! empty( $field['value_raw'] ) && is_array( $field['value_raw'] ) ) {
+				foreach ( $field['value_raw'] as $row ) {
+					$entry_files = array_merge( $entry_files, $this->attach_entry_files_upload( $row ) );
 				}
-
-				if ( preg_match( '/signature_/', $meta_key ) ) {
-					$resolved = $this->resolve_uploads_file_path( $meta_value, 'everest_forms_uploads/' . absint( $get_entry->form_id ) . '/signature' );
-
-					if ( false !== $resolved && ! in_array( $resolved, $entry_files, true ) ) {
-						$entry_files[] = $resolved;
-					}
-				} else {
-					$files = explode( "\n", $meta_value );
-
-					foreach ( $files as $file ) {
-						$resolved = $this->resolve_uploads_file_from_url( $file );
-
-						if ( false !== $resolved && ! in_array( $resolved, $entry_files, true ) ) {
-							$entry_files[] = $resolved;
-						}
-					}
-				}
+			} elseif ( 'signature' === $field['type'] && isset( $field['value'] ) ) {
+				$entry_files[] = $this->resolve_uploads_file_path( $field['value'], 'everest_forms_uploads/' . absint( $get_entry->form_id ) . '/signature' );
 			}
 		}
 
-		return $entry_files;
+		return array_values( array_unique( array_filter( $entry_files ) ) );
 	}
 
 	/**
@@ -1904,7 +1939,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 					continue;
 				}
 
-				if ( isset( $meta_value['type'] ) && ( ( 'file-upload' === $meta_value['type'] && ! empty( $meta_value['value_raw'] ) ) || ( 'image-upload' === $meta_value['type'] && isset( $meta_value['value_raw'] ) ) ) ) {
+				if ( isset( $meta_value['type'] ) && in_array( $meta_value['type'], array( 'file-upload', 'image-upload' ), true ) && ! empty( $meta_value['value_raw'] ) && is_array( $meta_value['value_raw'] ) ) {
 					foreach ( $meta_value['value_raw'] as $file_data ) {
 						$file_url = isset( $file_data['value'] ) && is_string( $file_data['value'] ) ? $file_data['value'] : '';
 						$resolved = $this->resolve_uploads_file_from_url( $file_url );

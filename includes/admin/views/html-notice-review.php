@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
 		</p>
 		<p class="everest-forms-message__action submit">
 			<a href="https://wordpress.org/support/plugin/everest-forms/reviews?rate=5#new-post" class="button button-primary evf-dismiss-review-notice evf-review-received" target="_blank" rel="noopener noreferrer"><span class="dashicons dashicons-external"></span><?php esc_html_e( 'Sure, I\'d love to!', 'everest-forms' ); ?></a>
-			<a href="#" class="button button-secondary evf-dismiss-review-notice" target="_blank" rel="noopener noreferrer"><span  class="dashicons dashicons-smiley"></span><?php esc_html_e( 'Remind me later', 'everest-forms' ); ?></a>
+			<a href="#" class="button button-secondary evf-dismiss-review-notice evf-review-remind-later" target="_blank" rel="noopener noreferrer"><span  class="dashicons dashicons-smiley"></span><?php esc_html_e( 'Remind me later', 'everest-forms' ); ?></a>
 			<a href="#" class="button button-secondary evf-dismiss-review-notice" target="_blank" rel="noopener noreferrer"><span class="dashicons dashicons-dismiss"></span><?php esc_html_e( 'I already did', 'everest-forms' ); ?></a>
 			<a href="https://everestforms.net/support/" class="button button-secondary evf-have-query" target="_blank" rel="noopener noreferrer"><span class="dashicons dashicons-testimonial"></span><?php esc_html_e( 'I have a query', 'everest-forms' ); ?></a>
 		</p>
@@ -37,6 +37,7 @@ defined( 'ABSPATH' ) || exit;
 			}
 			$.post( ajaxurl, {
 				action: 'everest_forms_review_dismiss',
+				remind_later: $( this ).hasClass( 'evf-review-remind-later' ) ? 1 : 0,
 				security: '<?php echo wp_create_nonce( 'everest_forms_review_dismiss' ); ?>'
 			} );
 			$( '.evf-review-notice' ).remove();

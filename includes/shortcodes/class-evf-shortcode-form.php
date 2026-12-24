@@ -52,6 +52,8 @@ class EVF_Shortcode_Form {
 		}
 		add_action( 'everest_forms_frontend_output', array( 'EVF_Shortcode_Form', 'footer' ), 25, 3 );
 		add_action( 'everest_forms_frontend_output', array( 'EVF_Shortcode_Form', 'inline_script_to_update_nonce' ), 26, 3 );
+		add_action( 'everest_forms_frontend_output', array( 'EVF_Shortcode_Form', 'spam_token_script' ), 27 );
+		add_filter( 'rocket_delay_js_exclusions', array( 'EVF_Shortcode_Form', 'rocket_delay_js_exclusions' ) );
 
 		// reCaptcha Language.
 		add_filter( 'everest_forms_frontend_recaptcha_url', array( __CLASS__, 'evf_recaptcha_language' ), 10, 1 );
@@ -480,7 +482,7 @@ class EVF_Shortcode_Form {
 		$names = array( 'Name', 'Phone', 'Comment', 'Message', 'Email', 'Website' );
 
 		// Output the honeypot container.
-		if ( isset( $form_data['settings']['honeypot'] ) && '1' === $form_data['settings']['honeypot'] ) {
+		if ( ! isset( $form_data['settings']['honeypot'] ) || '1' === $form_data['settings']['honeypot'] ) {
 			echo '<div class="evf-honeypot-container evf-field-hp">';
 
 			echo '<label for="evf-' . esc_attr( $form_data['id'] ) . '-field-hp" class="evf-field-label">' . esc_attr( $names[ array_rand( $names ) ] ) . '</label>';
@@ -846,7 +848,7 @@ class EVF_Shortcode_Form {
 			}
 		}
 		$errors   = isset( evf()->task->errors[ $form_id ][ $field_id ] ) ? evf()->task->errors[ $form_id ][ $field_id ] : '';
-		$defaults   = ! in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) && isset($_POST['everest_forms']['form_fields'][$field_id]) && (! is_array($_POST['everest_forms']['form_fields'][$field_id]) && ! empty($_POST['everest_forms']['form_fields'][$field_id])) ? str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), wp_unslash( $_POST['everest_forms']['form_fields'][$field_id] ) ) : ''; // @codingStandardsIgnoreLine
+		$defaults   = ! in_array( $field['type'], array( 'file-upload', 'image-upload' ), true ) && evf_is_submitted_form( $form_id ) && isset($_POST['everest_forms']['form_fields'][$field_id]) && (! is_array($_POST['everest_forms']['form_fields'][$field_id]) && ! empty($_POST['everest_forms']['form_fields'][$field_id])) ? evf_encode_shortcode_brackets( wp_unslash( $_POST['everest_forms']['form_fields'][$field_id] ) ) : ''; // @codingStandardsIgnoreLine
 
 		/**
 		 *  Count the number of smart tags in the default value which contain form fields smart tag.
@@ -933,7 +935,17 @@ class EVF_Shortcode_Form {
 			$form_data
 		);
 
-		return apply_filters( 'everest_forms_field_properties', $properties, $field, $form_data );
+		$properties = apply_filters( 'everest_forms_field_properties', $properties, $field, $form_data );
+
+		if ( ! empty( $properties['inputs'] ) && is_array( $properties['inputs'] ) ) {
+			foreach ( $properties['inputs'] as $key => $input ) {
+				if ( isset( $input['attr']['value'] ) && is_string( $input['attr']['value'] ) ) {
+					$properties['inputs'][ $key ]['attr']['value'] = evf_encode_shortcode_brackets( $input['attr']['value'] );
+				}
+			}
+		}
+
+		return $properties;
 	}
 
 	/**
@@ -942,11 +954,14 @@ class EVF_Shortcode_Form {
 	 * @param array $atts Attributes.
 	 */
 	public static function output( $atts ) {
-		wp_enqueue_script( 'everest-forms' );
-
 		$form_id     = isset( $atts['id'] ) ? absint( $atts['id'] ) : 0;
 		$form_fields = evf_get_form_fields( $form_id );
 		$form_data   = EVF()->form->get( $form_id, array( 'content_only' => true ) );
+
+		if ( $form_id && ! empty( $form_data ) ) {
+			wp_enqueue_script( 'everest-forms' );
+		}
+
 		$form_fields = isset( $form_data['form_fields'] ) ? $form_data['form_fields'] : array();
 
 		foreach ( $form_fields as $form_field ) {
@@ -1244,6 +1259,7 @@ class EVF_Shortcode_Form {
 				'formid'                 => absint( $form_id ),
 				'ajax_submission'        => $ajax_form_submission,
 				'keyboard_friendly_form' => $kff_enabled,
+				'spam_token'             => evf_get_spam_token( $form_id ),
 			),
 			'atts'  => array(
 				'method'  => 'post',
@@ -1308,7 +1324,7 @@ class EVF_Shortcode_Form {
 				do_action( 'everest_forms_frontend_output_success', $form_data );
 			} elseif ( $success && ! empty( $form_data ) && 'popup' === $message_display_location ) {
 				$form_atts['data']['message_location'] = $message_display_location;
-				$form_atts['data']['message']          = str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_html( $message ) );
+				$form_atts['data']['message']          = evf_encode_shortcode_brackets( esc_html( $message ) );
 			}
 			// Adding the form state type. hide or reset
 			$form_atts['data']['form_state_type'] = $form_state_type;
@@ -1477,7 +1493,7 @@ class EVF_Shortcode_Form {
 		$submission_duration                 = isset( $form_data['settings']['form_submission_min_waiting_time_input'] ) ? $form_data['settings']['form_submission_min_waiting_time_input'] : '';
 
 		if ( '1' === $form_submission_waiting_time_enable ) {
-			echo "<input type='hidden' id='evf_submission_start_time' name='evf_submission_start_time'/>";
+			echo "<input type='hidden' id='evf_submission_start_time' name='evf_submission_start_time' autocomplete='off'/>";
 		} else {
 			return '';
 		}
@@ -1519,5 +1535,43 @@ class EVF_Shortcode_Form {
 			},
 			99
 		);
+	}
+
+	/**
+	 * Adds the spam token and start time while the page loads, before any delayed scripts run.
+	 *
+	 * @since x.x.x
+	 */
+	public static function spam_token_script() {
+		if ( evf_is_amp() ) {
+			return;
+		}
+
+		echo '<script data-evf-spam-token data-no-optimize="1" data-no-defer="1" data-cfasync="false">'
+			. '(function(s){'
+			. 'var f=s&&s.closest?s.closest("form"):null,t,i;'
+			. 'if(!f){return;}'
+			. 't=f.getAttribute("data-spam_token");'
+			. 'i=f.querySelector("input[name=\'evf_submission_start_time\']");'
+			. 'if(i&&!i.value){i.value=Date.now();}'
+			. 'if(t&&!f.querySelector("input[name=\'evf_spam_token\']")){'
+			. 'i=document.createElement("input");i.type="hidden";i.name="evf_spam_token";i.value=t;f.appendChild(i);'
+			. '}'
+			. '})(document.currentScript);</script>';
+	}
+
+	/**
+	 * Keeps the spam token script out of WP Rocket's Delay JavaScript.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $exclusions Delay JS exclusion patterns.
+	 * @return array
+	 */
+	public static function rocket_delay_js_exclusions( $exclusions ) {
+		$exclusions   = (array) $exclusions;
+		$exclusions[] = 'data-evf-spam-token';
+
+		return $exclusions;
 	}
 }

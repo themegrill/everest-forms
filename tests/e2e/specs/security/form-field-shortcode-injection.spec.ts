@@ -15,7 +15,7 @@ import type { Page } from '@playwright/test';
  * not affected: only the block's do_blocks() output is re-scanned.
  *
  * The textarea now entity-encodes square brackets in the reflected body
- * (&#91; / &#93;), so the value still displays as typed but do_shortcode() can
+ * (&#x5B; / &#x5D;), so the value still displays as typed but do_shortcode() can
  * no longer read it as a shortcode.
  */
 
@@ -303,7 +303,7 @@ test('a reflected text or email value keeps its brackets encoded on a block-embe
       'A posted value was re-rendered into an input value attribute with its shortcode brackets intact.',
     ).toBe(false);
     expect(
-      html.includes(`value="&#91;audio src=${MARKER}&#93;"`),
+      html.includes(`value="&#x5B;audio src=${MARKER}&#x5D;"`),
       'The form did not reflect the posted value at all, so the guard proves nothing.',
     ).toBe(true);
     expect(html.includes('wp-audio-shortcode'), 'A reflected input value ran the core [audio] shortcode.').toBe(false);
