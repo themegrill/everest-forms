@@ -4,6 +4,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [develop, pre-develop]
+  # Comment `@tg-autopilot build-zip` on a PR to build it without #build-zip in a
+  # commit. issue_comment runs from the default branch's copy of this file.
+  issue_comment:
+    types: [created]
   workflow_dispatch:
 
 jobs:
