@@ -1114,7 +1114,11 @@ jQuery( function ( $ ) {
 					return '';
 				}
 
-				$('input[name="evf_submission_start_time"]').val(Date.now());
+				$('input[name="evf_submission_start_time"]').each(function() {
+					if ( ! this.value ) {
+						this.value = Date.now();
+					}
+				});
 
 				var startTimer = function() {
 					var display = $('#evf_submission_duration');
