@@ -2,9 +2,9 @@
 Contributors: wpeverest, everestforms
 Tags: form builder, contact form, ai form builder, payment form, survey
 Requires at least: 5.5
-Tested up to: 7.1.5
+Tested up to: 7.2
 Requires PHP: 7.2
-Stable tag: 3.6.7
+Stable tag: 3.7.1
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -43,7 +43,7 @@ Connect an AI assistant to Everest Forms and run your forms by chatting. Ask it 
 * **Create and edit forms:** describe a form to your assistant and have it built, or ask it to add, change or reorder fields on an existing form.
 * **Manage entries:** ask the assistant to find, review or summarize form submissions.
 * **Read analytics:** ask how your forms are performing without opening the dashboard.
-* **Free and built in:** connect through the built-in MCP endpoint or the official MCP Adapter plugin. Connecting requires an administrator account and an Application Password.
+* **Free and built in:** connect through the official MCP Adapter plugin. Connecting requires an administrator account and an Application Password.
 
 = The free WordPress form builder: what you get =
 
@@ -137,43 +137,45 @@ Not sure where to start? Use the AI Form Builder: describe what you need and get
 
 = Everest Forms Complete Feature List (Free and Pro) =
 
+Features marked (Pro) need Everest Forms Pro.
+
 **Intuitive Form Builder**
 
-Unlimited Forms, Powerful Form Builder, AI Form Builder, AI Abilities (MCP Ready), 35+ Form Fields, Style Customizer, Entry Management, File Uploads, Image Uploads, After Submission Behavior, User Redirection, Form Import and Export, Popup Forms, Form Templates.
+Unlimited Forms, Powerful Form Builder, AI Form Builder, AI Abilities (MCP Ready), 20+ Form Fields (50+ with Pro), Style Customizer, Entry Management, File Uploads, Image Uploads, After Submission Behavior, User Redirection, Form Import and Export, Popup Forms, Form Templates.
 
 **Entry Management**
 
-Unlimited Entries, Admin Approval for Entries, PDF from Submission, Cloud Storage, Search Entries, Entry Report, Sort Entries, Export Entries, Manage and Delete Entries, CSV Export, Notifications.
+Unlimited Entries, Admin Approval for Entries (Pro), PDF from Submission (Pro), Cloud Storage (Pro), Search Entries, Entry Report, Sort Entries, Export Entries, Manage and Delete Entries, CSV Export, Notifications.
 
 **Antispam and Security**
 
-Custom CAPTCHA, Google reCAPTCHA, hCaptcha, Honeypot, Akismet, CleanTalk, Domain Whitelist/Blacklist, Cloudflare Turnstile, IP Blocking, GDPR Compliance.
+Custom CAPTCHA (Pro), Google reCAPTCHA, hCaptcha, Honeypot, Akismet, CleanTalk, Domain Whitelist/Blacklist, Cloudflare Turnstile, IP Blocking (Pro), GDPR Compliance.
 
 **Page Builder Compatibility**
 
 Elementor, Divi, Bricks Builder, Oxygen Builder, Beaver Builder, WPBakery Builder.
 
-**Payment & Ecommerce**
+**Payment & Ecommerce (Pro)**
 
 Payment & eCommerce, Stripe, PayPal Standard, Mollie Payment, Square Payment, Razorpay, Authorize.Net, Coupons, Recurring.
 
 **Advanced Form Features**
 
-Survey, Polls, and Quiz, Multi Step Forms, Conversational Forms, Frontend Listing, Save and Continue, Repeater Fields, User Registration, Calculations, Post Submissions, Form Landing Page, QR Generator, E-signature, Conditional Logic, Webhook, Advanced Form Analytics, Geolocation, Form Restriction, Smart Tags Support, AJAX Submission.
+Survey Fields, Survey Reports (Pro), Polls and Quizzes (Pro), Multi Step Forms (Pro), Conversational Forms (Pro), Frontend Listing (Pro), Save and Continue (Pro), Repeater Fields (Pro), User Registration (Pro), Calculations (Pro), Post Submissions (Pro), Form Landing Page (Pro), QR Generator (Pro), E-signature (Pro), Conditional Logic (Pro), Webhook (Pro), Advanced Form Analytics (Pro), Geolocation (Pro), Form Restriction (Pro), Smart Tags Support, AJAX Submission.
 
 **Notification and Communication**
 
-Email Notifications, Multiple Email Recipients, Email Templates, Twilio, ClickSend, Telegram, Slack.
+Email Notifications, Multiple Email Recipients, Email Templates (Pro), Twilio (Pro), ClickSend (Pro), Telegram (Pro), Slack (Pro).
 
-**CRM Integration**
+**CRM Integration (Pro)**
 
 HubSpot, OnePageCRM, Pipedrive, Zoho CRM, Salesforce, Salesflare, amoCRM.
 
-**Email Marketing Integrations**
+**Email Marketing Integrations (Pro)**
 
 MailPoet, Moosend, Mailchimp, MailerLite, ActiveCampaign, ConvertKit, Campaign Monitor, Drip, GetResponse, Brevo, iContact, Constant Contact, AWeber, CleverReach, GetGist.
 
-**Advanced Integrations**
+**Advanced Integrations (Pro)**
 
 Zapier, Google Sheets, Google Calendar, Google Drive, Dropbox, Trello.
 
@@ -258,7 +260,7 @@ Yes. The AI Form Builder is included in the free Everest Forms plugin. You do no
 
 = Can AI assistants manage my forms? =
 
-Yes. Everest Forms is MCP ready, so an MCP-compatible assistant such as Claude, ChatGPT or Cursor can create and edit forms, manage entries and read analytics for you. Connect it through the built-in MCP endpoint or the official MCP Adapter plugin. This is included in the free plugin.
+Yes. Everest Forms is MCP ready, so an MCP-compatible assistant such as Claude, ChatGPT or Cursor can create and edit forms, manage entries and read analytics for you. Connect it through the official MCP Adapter plugin. This is included in the free plugin.
 
 = Is it safe to connect an AI assistant? =
 
@@ -294,7 +296,7 @@ Yes, with Everest Forms Pro. The multi step form feature splits a long form into
 
 = Can I create a quiz or a survey? =
 
-Yes, with Everest Forms Pro. You can build quizzes, polls and survey forms and review the results from your dashboard.
+Yes. The free plugin includes survey fields such as Likert, Rating, Scale Rating and Yes/No. Everest Forms Pro adds quizzes, polls and survey reports in your dashboard.
 
 = Can I create a calculator form? =
 
@@ -338,6 +340,47 @@ Report them through the Patchstack Vulnerability Disclosure Program.
 
 == Changelog ==
 
+= 3.7.1 - 24-12-2026 =
+
+* Tweak - Reduced the WordPress.org release package size by excluding source files and development tools.
+* Fix - Improved security.
+* Fix - Permanently deleting an entry now removes its uploaded files from older upload folders.
+* Fix - Fields now retain a typed 0 when a form reloads with an error.
+* Fix - Prevented expired drafts from deleting files used by submitted entries.
+* Fix - File Upload can now be added to a form multiple times with Pro active.
+* Fix - Show the country in Smart Phone fields when IP lookup fails.
+* Fix - Preserve selected Radio and Dropdown choices when forms reload after errors.
+* Fix - Prevented usage tracking errors on sites without Pro.
+* Fix - Add-on activation errors now identify the add-on and explain the reason.
+* Fix - Custom file names now display submitted values correctly for file uploads.
+* Fix - Notification emails now display submitted values as plain text.
+* Fix - Keep refilled field values as plain text and within their original form.
+* Fix - Include only the current entry’s uploaded files in email attachments.
+* Fix - Prevented duplicate usage-tracking notices and ensured your choice is respected.
+* Fix - Restored form fields for visitors on Divi 5 pages using linked Privacy Policy fields.
+* Fix - Restored the review notice after selecting “Remind me later.”
+
+= 3.7.0 - 14-12-2026 =
+
+* Feature - AI Abilities settings with Connect MCP, and new AI abilities for form health, reports, email notifications and form styling.
+* Tweak - AI apps now connect through the official MCP Adapter plugin.
+* Tweak - Updated ThemeGrill SDK to 1.0.7.
+* Tweak - Removed the survey admin notice, whose Start Survey button opened an error page.
+* Tweak - Removed unused legacy deactivation popup files now provided by the ThemeGrill SDK.
+* Fix - Improved security.
+* Fix - Remove uploaded files from the Media Library when their form entry is deleted or when entries aren't stored.
+* Fix - CSV export now uses the saved Likert answer labels instead of column IDs after the field's answer style is changed.
+* Fix - Likert answers submitted using Checkbox or Dropdown styles were being saved as empty; responses are now correctly preserved.
+* Fix - Large file uploads no longer stall due to a fixed 30-second client timeout.
+* Fix - Rich Text field no longer shows HTML tags or saves them as literal text after a server-side validation error.
+* Fix - Image Upload field no longer accepts PDFs or other non-image files.
+* Fix - State dropdown now updates to match the selected country in the Address field without Pro.
+* Fix - Edit Entry no longer erases WYSIWYG field content when the field's meta key matched its ID.
+* Fix - Fixed an issue where duplicating older payment forms removed their payment field and Payments tab.
+* Fix - Addon descriptions on the Features screen now display correctly without being truncated or duplicated.
+* Fix - Prevented payment settings from being deleted when saving a form if a payment gateway's API keys were missing.
+* Fix - Dragging a field from the form builder sidebar no longer leaves the preview stuck in the sidebar.
+
 = 3.6.7 - 02-12-2026 =
 
 * Fix - Improved security of form-migrator notice handling.
@@ -350,28 +393,14 @@ Report them through the Patchstack Vulnerability Disclosure Program.
 * Fix - Improved security of date/time field initialization.
 * Enhance - Live Preview with demo forms on the wordpress.org plugin page.
 
-= 3.6.6 - 27-11-2026 =
-
-* Tweak - Updated ThemeGrill SDK to version 1.0.6.
-
-= 3.6.5 - 19-11-2026 =
-
-* Fix - Improved security of file deletion when deleting form entries.
-* Fix - Improved security of coupon data handling on form submission.
-* Fix - Improved security of the addon install and activation REST endpoints.
-* Fix - Improved security of WYSIWYG field content stored and shown in form entries.
-
-= 3.6.4 - 05-11-2026 =
-
-* Enhance - Improved handling of signature files in email notification attachments.
-* Fix - Improved security of form data exposed in the block editor and email preview.
-* Fix - Improved security of form editing permissions and custom CSS/JS output.
-* Fix - Custom JavaScript containing double quotes did not run on the form page.
-
 [See changelog for all versions](https://everestforms.net/changelog/).
 
 == Upgrade Notice ==
 
-= 3.6.7 =
+= 3.7.1 =
 
-Security and stability update that improves file upload, form rendering and remote request handling, and fixes CSV export crashes. Updating is recommended for all sites.
+Includes security and stability fixes. Updating is recommended for all sites.
+
+= 3.7.0 =
+
+Adds AI Abilities settings and includes security and stability fixes. If you connected an AI app to the old Everest Forms MCP address, install the MCP Adapter plugin and reconnect. Updating is recommended for all sites.
