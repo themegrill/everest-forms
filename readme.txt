@@ -1,6 +1,6 @@
 === Everest Forms – Contact Form, Payment Form, Survey, Quiz, Multi Step, Custom Form & AI Form Builder ===
 Contributors: wpeverest, everestforms
-Tags: form builder, contact form, ai form builder, payment form, survey
+Tags: form builder, contact form, custom form, payment form, survey
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.2
