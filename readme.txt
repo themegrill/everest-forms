@@ -45,7 +45,6 @@ Send an email notification for each submission to one or more recipients, and sh
 * **Email notifications** and confirmation messages
 * **Anti-spam and security settings**, plus GDPR tools such as privacy policy fields
 * **Custom CSS and JS** for each form
-* **Popup form** display, so a form can open in a popup on your page
 * **Embed anywhere** with Gutenberg blocks, shortcodes or the Embed button, and works with any page builder
 * **AI Form Builder** to create a first draft of a form from a description
 
@@ -140,7 +139,7 @@ Features marked (Pro) need Everest Forms Pro.
 
 **Intuitive Form Builder**
 
-Unlimited Forms, Powerful Form Builder, AI Form Builder, AI Abilities (MCP Ready), 20+ Form Fields (50+ with Pro), Style Customizer, Entry Management, File Uploads, Image Uploads, After Submission Behavior, User Redirection, Form Import and Export, Popup Forms, Form Templates.
+Unlimited Forms, Powerful Form Builder, AI Form Builder, AI Abilities (MCP Ready), 20+ Form Fields (50+ with Pro), Style Customizer, Entry Management, File Uploads, Image Uploads, After Submission Behavior, User Redirection, Form Import and Export, Popup Forms (Pro), Form Templates.
 
 **Entry Management**
 
@@ -148,7 +147,7 @@ Unlimited Entries, Admin Approval for Entries (Pro), PDF from Submission (Pro), 
 
 **Antispam and Security**
 
-Custom CAPTCHA (Pro), Google reCAPTCHA, hCaptcha, Honeypot, Akismet, CleanTalk, Domain Whitelist/Blacklist, Cloudflare Turnstile, IP Blocking (Pro), GDPR Compliance.
+Custom CAPTCHA (Pro), Google reCAPTCHA, hCaptcha, Honeypot, Akismet, CleanTalk, Domain Whitelist/Blacklist (Pro), Cloudflare Turnstile, IP Blocking (Pro), GDPR Compliance.
 
 **Page Builder Compatibility**
 
