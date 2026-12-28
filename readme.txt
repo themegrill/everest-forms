@@ -198,7 +198,6 @@ Zapier, Google Sheets, Google Calendar, Google Drive, Dropbox, Trello.
 = Getting Started =
 
 * [Watch our video tutorials](https://www.youtube.com/@EverestForms)
-* [Browse the video tutorial library](https://docs.everestforms.net/docs-category/video-tutorials/?utm_source=wporg&utm_medium=link&utm_campaign=evf-readme)
 * [Follow our getting started documentation](https://docs.everestforms.net/docs/how-to-create-a-form-with-everest-forms/)
 
 = Step-by-Step Everest Forms Tutorials for a Headstart =
@@ -270,7 +269,7 @@ No. You can create every form from scratch or from a template. The AI Form Build
 
 = Is it safe to connect an AI assistant? =
 
-Nothing is connected unless you set it up. The connection uses the official MCP Adapter plugin, and needs an administrator account and an Application Password that you create yourself. You can revoke that password at any time from your WordPress profile. The assistant can only do what that user is allowed to do. Entries can contain personal data, so connect only assistants you trust, check the provider's privacy terms, and back up your site before letting an assistant delete forms or entries.
+Nothing is connected unless an administrator sets it up under Everest Forms > Settings > AI Abilities > Connect MCP. The connection uses the official MCP Adapter plugin. Everest Forms creates a separate, limited user for AI apps and generates an application password for it, so you never share your own login. That user can only work with Everest Forms, and you can remove its password on the same screen at any time. Entries can contain personal data, so connect only assistants you trust, check the provider's privacy terms, and back up your site before letting an assistant delete forms or entries.
 
 = What is the best WordPress form builder for beginners? =
 
