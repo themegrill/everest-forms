@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { baseUrl, STORAGE_STATE, targetEnv } from './env';
+import { SITE_URL } from './utils/wp-env';
 
 /**
  * Playwright config for Everest Forms' E2E regression suite.
@@ -66,12 +67,33 @@ export default defineConfig({
     {
       name: 'everest-forms',
       dependencies: ['setup'],
+      testIgnore: 'smoke/**',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
         storageState: STORAGE_STATE,
       },
       metadata: { env: targetEnv() },
+    },
+
+    // The wp-env test site: reset and seed, then the smoke test, then keep the PHP log.
+    {
+      name: 'free:seed',
+      testDir: './setup',
+      testMatch: 'seed.setup.ts',
+      teardown: 'free:logs',
+      use: { baseURL: SITE_URL },
+    },
+    {
+      name: 'free:smoke',
+      testDir: './specs/smoke',
+      dependencies: ['free:seed'],
+      use: { ...devices['Desktop Chrome'], baseURL: SITE_URL },
+    },
+    {
+      name: 'free:logs',
+      testDir: './setup',
+      testMatch: 'logs.teardown.ts',
     },
   ],
 });

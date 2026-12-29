@@ -24,6 +24,29 @@ its changelog entry in the spec's `@source`. This is still a **starting** suite
 | 3.5.0 | Conditional logic showcased as a Pro feature | `builder/pro-gated-controls` |
 | 3.5.0 | Export and Print on the free Analytics page | `admin/menus-and-pages` |
 
+
+## Test site and smoke test
+
+A clean WordPress in Docker with the built plugin, on <http://localhost:8892> (admin / password). You need Docker running.
+
+```bash
+npm run build                 # in the plugin folder; again after each code change
+cd tests/e2e
+npm ci                        # first time only
+npx playwright install chromium
+npm run env:start
+npm test
+```
+
+`npm test` resets that site, creates a form on a page, then checks that the plugin is active, a visitor can open the form, the builder shows its fields, and no PHP errors were logged. If it fails, the screenshot, trace and `debug.log` are in `test-results/`.
+
+- The plugin only builds in a folder named `everest-forms`.
+- Port taken? Set `WP_ENV_PORT` for both `env:start` and `test`.
+- `mu-plugins/evf-e2e-helpers.php` creates test data and keeps emails instead of sending them. It exists only on this site.
+- `npm run env:stop` stops the site, `npm run env:destroy` removes it.
+
+The rest of this page is about the older specs, which run against a site you already have (`npm run test:e2e` in the plugin folder).
+
 ## Running it
 
 ```bash
