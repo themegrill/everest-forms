@@ -156,7 +156,14 @@ function evfsc_migration() {
 		return;
 	}
 	$new_structure = array();
+	// Keys only newer (v1 and v2) records have. Converting those again would erase them.
+	$newer_keys = array_flip( array( 'schema_version', 'font', 'form_container', 'typography', 'color_palette' ) );
 	foreach ( $customizer_data as $key => $settings ) {
+		if ( is_array( $settings ) && array_intersect_key( $settings, $newer_keys ) ) {
+			$new_structure[ $key ] = $settings;
+			continue;
+		}
+
 		$new_structure[ $key ] = array();
 		if ( isset( $settings['template'] ) ) {
 			$new_structure[ $key ]['template'] = $settings['template'];
