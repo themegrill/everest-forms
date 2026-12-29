@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/form';
+import { test, expect } from '../../../fixtures/form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 import type { Page } from '@playwright/test';
 
 /**
@@ -56,7 +57,7 @@ test('a reflected textarea value cannot run a shortcode on a block-embedded form
   ).toBe(201);
   const host = await hostRes.json();
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const vp = await visitor.newPage();
     await vp.goto(host.link, { waitUntil: 'domcontentloaded' });
@@ -133,7 +134,7 @@ test('a reflected WYSIWYG value cannot run a shortcode on a block-embedded form 
   ).toBe(201);
   const host = await hostRes.json();
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const vp = await visitor.newPage();
     await vp.goto(host.link, { waitUntil: 'domcontentloaded' });
@@ -189,7 +190,7 @@ test('a submitted success message cannot run a shortcode on a block-embedded for
   const nonce = await restNonce(page);
   const host = await publishBlockHost(page, nonce, form.id);
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const vp = await visitor.newPage();
     await vp.goto(host.link, { waitUntil: 'domcontentloaded' });
@@ -282,7 +283,7 @@ test('a reflected text or email value keeps its brackets encoded on a block-embe
   const nonce = await restNonce(page);
   const host = await publishBlockHost(page, nonce, form.id);
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const vp = await visitor.newPage();
     await vp.goto(host.link, { waitUntil: 'domcontentloaded' });

@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/published-form';
+import { test, expect } from '../../../fixtures/published-form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 
 /**
  * The guard the Style Customizer's history actually calls for: a style choice
@@ -118,7 +119,7 @@ test('a colour preset chosen in the panel reaches the rendered form @fresh @styl
   // A second, more specific witness: V2 emits its own inline stylesheet. If the
   // colour changed but this is absent, something else moved the button and the
   // assertion above passed for the wrong reason.
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const visitorPage = await visitor.newPage();
     await visitorPage.goto(publishedForm.url, { waitUntil: 'networkidle' });
@@ -143,7 +144,7 @@ async function submitButtonColour(
   browser: import('@playwright/test').Browser,
   url: string,
 ): Promise<string> {
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const visitorPage = await visitor.newPage();
     await visitorPage.goto(url, { waitUntil: 'networkidle' });

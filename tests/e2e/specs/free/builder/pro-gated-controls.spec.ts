@@ -1,4 +1,4 @@
-import { test, expect } from '../../fixtures/form';
+import { test, expect } from '../../../fixtures/form';
 
 /**
  * The free plugin must not offer controls that only Pro can deliver.

@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/published-form';
+import { test, expect } from '../../../fixtures/published-form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 import type { Page } from '@playwright/test';
 
 /**
@@ -27,7 +28,7 @@ test('upload endpoint rejects an unknown field_id for a visitor @fresh @security
   browser,
   publishedForm,
 }) => {
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
 
   try {
     const baseURL = new URL(publishedForm.url).origin;
@@ -88,7 +89,7 @@ test('visitor-posted upload value is not rendered as an existing file @fresh @se
   internal.hostname = site.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
   const filePath = '/wp-includes/images/media/text.png';
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     for (const fileUrl of [`${site.origin}${filePath}`, `${internal.origin}${filePath}`]) {
       const response = await visitor.request.post(publishedForm.url, {
@@ -128,7 +129,7 @@ test('anonymous upload is not served from a guessable tmp URL @fresh @security',
 }) => {
   const fieldId = await addFileUploadField(page, publishedForm.formId);
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const origin = new URL(publishedForm.url).origin;
     const upload = await visitor.request.post(`${origin}/wp-admin/admin-ajax.php`, {
@@ -179,7 +180,7 @@ test('two uploads of the same file name get unrelated stored names @fresh @secur
   const fieldId = await addFileUploadField(page, publishedForm.formId);
 
   for (let i = 0; i < 2; i++) {
-    const visitor = await browser.newContext();
+    const visitor = await browser.newContext(ANONYMOUS);
     try {
       const vp = await visitor.newPage();
       await vp.goto(publishedForm.url, { waitUntil: 'domcontentloaded' });

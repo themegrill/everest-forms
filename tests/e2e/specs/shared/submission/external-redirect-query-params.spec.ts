@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/published-form';
+import { test, expect } from '../../../fixtures/published-form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 
 /**
  * Regression guard for the 3.6.1 fix:
@@ -86,7 +87,7 @@ test('an external redirect keeps every query parameter @fresh @submission', asyn
   await page.waitForLoadState('networkidle').catch(() => {});
 
   // --- submit as a visitor and follow the redirect --------------------------
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const visitorPage = await visitor.newPage();
     await visitorPage.goto(publishedForm.url, { waitUntil: 'domcontentloaded' });

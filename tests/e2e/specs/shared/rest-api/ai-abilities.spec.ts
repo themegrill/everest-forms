@@ -21,6 +21,8 @@ const ABILITIES = '/?rest_route=/wp-abilities/v1/abilities';
 const SWITCH = '#everest_forms_enable_ai_abilities';
 const AREAS = '#everest_forms_ai_ability_areas';
 const CHANGES = '#everest_forms_ai_allow_changes';
+// WordPress wants GET for read-only abilities, DELETE for destructive ones that are safe to repeat, POST for the rest.
+const DELETES = ['update-form-notifications'];
 const READ_ONLY = ['list-forms', 'list-entries', 'get-form', 'list-notifications'];
 
 type AiSettings = { enabled: boolean; changes: boolean; areas: string[] };
@@ -73,9 +75,12 @@ async function abilities(page: Page): Promise<Ability[]> {
 async function tool(page: Page, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
   const url = `${ABILITIES}/everest-forms/${name}/run`;
   const headers = { 'X-WP-Nonce': await restNonce(page) };
+  const params = Object.fromEntries(Object.entries(args).map(([key, value]) => [`input[${key}]`, String(value)]));
   const response = READ_ONLY.includes(name)
-    ? await page.request.get(url, { headers, params: Object.fromEntries(Object.entries(args).map(([key, value]) => [`input[${key}]`, String(value)])) })
-    : await page.request.post(url, { headers, data: { input: args } });
+    ? await page.request.get(url, { headers, params })
+    : DELETES.includes(name)
+      ? await page.request.delete(url, { headers, params })
+      : await page.request.post(url, { headers, data: { input: args } });
   const body = await response.json().catch(() => null);
   return 200 === response.status() ? { data: body } : { error: body?.message ?? `HTTP ${response.status()}` };
 }
@@ -136,7 +141,7 @@ test('AI Abilities settings save and the abilities follow them @fresh @rest-api 
   }
 
   await writeSettings(page, { enabled: true, changes: true, areas: ['forms'] });
-  const blocked = await tool(page, 'list-entries', {});
+  const blocked = await tool(page, 'list-entries', { limit: 1 });
   expect(blocked.error ?? '', 'Entries is switched off, yet an AI app can still list entries.').toContain('Enabled Abilities');
 
   await writeSettings(page, { enabled: true, changes: false, areas: ['forms'] });

@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/published-form';
+import { test, expect } from '../../../fixtures/published-form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 import type { Page } from '@playwright/test';
 
 /**
@@ -32,7 +33,7 @@ test('a slow upload that takes longer than 30 seconds still completes @fresh @su
 }) => {
   await addFileUploadField(page, publishedForm.formId);
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const vp = await visitor.newPage();
     await vp.goto(publishedForm.url, { waitUntil: 'domcontentloaded' });

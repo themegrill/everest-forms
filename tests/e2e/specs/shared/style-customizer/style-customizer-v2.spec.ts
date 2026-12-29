@@ -1,4 +1,4 @@
-import { test, expect } from '../../fixtures/form';
+import { test, expect } from '../../../fixtures/form';
 
 /**
  * The headline change of 3.6.0: "Revamped Style Customizer."

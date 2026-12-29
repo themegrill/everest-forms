@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../../fixtures/form';
+import { test, expect } from '../../../fixtures/form';
 
 /**
  * Regression guard for themegrill/everest-forms-pro#1402.

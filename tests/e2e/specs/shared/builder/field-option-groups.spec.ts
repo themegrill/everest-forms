@@ -1,4 +1,4 @@
-import { test, expect } from '../../fixtures/form';
+import { test, expect } from '../../../fixtures/form';
 
 /**
  * Regression guard for the 3.5.3 fix:

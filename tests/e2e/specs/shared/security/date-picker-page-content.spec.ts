@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/form';
+import { test, expect } from '../../../fixtures/form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 import type { Page } from '@playwright/test';
 
 /**
@@ -51,7 +52,7 @@ test('the date picker ignores look-alike markup outside the form @fresh @securit
   expect(hostRes.status(), 'Could not publish a page to host the form and the look-alike markup.').toBe(201);
   const host = await hostRes.json();
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const vp = await visitor.newPage();
     await vp.goto(host.link, { waitUntil: 'domcontentloaded' });

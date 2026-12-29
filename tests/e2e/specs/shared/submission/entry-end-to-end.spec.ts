@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/published-form';
+import { test, expect } from '../../../fixtures/published-form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 import type { Page } from '@playwright/test';
 
 /**
@@ -54,7 +55,7 @@ test('a visitor can submit a form and the entry reaches the admin @fresh @submis
   const visitorEmail = 'qa-visitor@example.com';
 
   // A fresh context with no storage state: a real visitor is not logged in.
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   const visitorPage = await visitor.newPage();
 
   try {
@@ -155,7 +156,7 @@ test('permanently deleting an entry removes its Media Library upload @fresh @sub
   const fieldId = await addMediaLibraryUploadField(page, publishedForm.formId);
   const stamp = `QA-MEDIA-${Date.now()}`;
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const vp = await visitor.newPage();
     await vp.goto(publishedForm.url, { waitUntil: 'domcontentloaded' });
