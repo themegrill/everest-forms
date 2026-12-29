@@ -18,6 +18,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [
     ['list'],
+    // On GitHub: marks failures on the PR, and names tests that only passed on a retry.
+    ...(process.env.GITHUB_ACTIONS ? [['github'] as const] : []),
     ['html', { outputFolder: '../../playwright-report', open: 'never' }],
     ['json', { outputFile: '../../test-results/results.json' }],
   ],

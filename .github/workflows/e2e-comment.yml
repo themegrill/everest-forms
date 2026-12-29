@@ -1,0 +1,63 @@
+# Comment `@tg-autopilot e2e` on a PR to run the E2E tests again without a new push.
+#
+# This workflow never checks out or runs code from the PR. It checks who asked and starts
+# e2e.yml on the PR's branch; the result appears in the PR's checks.
+#
+# GitHub reads issue_comment workflows, and accepts workflow_dispatch, only once the file is
+# on the default branch. So the command does nothing until this has reached develop.
+name: E2E on comment
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: write
+  pull-requests: write
+
+jobs:
+  start:
+    # Never react to our own bot's comments. Replies below use the built-in token, and GitHub
+    # does not start workflows for those either.
+    if: >-
+      github.event.issue.pull_request != null &&
+      github.event.comment.user.login != 'tg-autopilot' &&
+      contains(github.event.comment.body, '@tg-autopilot e2e')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the request and start the tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+          BODY: ${{ github.event.comment.body }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+        run: |
+          set -eu
+          # The command must be a line of its own, so quoting or mentioning it starts nothing.
+          if ! printf '%s\n' "$BODY" | tr -d '\r' | grep -qixE '[[:space:]]*@tg-autopilot e2e[[:space:]]*'; then
+            echo "Not a command."
+            exit 0
+          fi
+
+          refuse() {
+            gh api "repos/$REPO/issues/$PR/comments" -f body="@$COMMENTER $1" --silent
+            exit 0
+          }
+
+          case "$(gh api "repos/$REPO/collaborators/$COMMENTER/permission" --jq .role_name)" in
+            admin | maintain | write) ;;
+            *) refuse "Only people with write access can start the E2E tests." ;;
+          esac
+
+          IFS=$'\t' read -r STATE DRAFT HEAD_REPO BRANCH < <(gh api "repos/$REPO/pulls/$PR" \
+            --jq '[.state, .draft, (.head.repo.full_name // "deleted"), .head.ref] | @tsv')
+          [ "$STATE" = open ] || refuse "This PR is closed, so the E2E tests were not started."
+          [ "$HEAD_REPO" = "$REPO" ] || refuse "This PR comes from a fork, so the E2E tests cannot be started by comment."
+          [ "$DRAFT" = false ] || refuse "This PR is a draft. Mark it ready for review first."
+
+          gh workflow run e2e.yml --repo "$REPO" --ref "$BRANCH" ||
+            refuse "The E2E tests could not be started. If this branch is older than the E2E setup, update it from \`pre-develop\` and try again."
+          gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent

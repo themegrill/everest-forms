@@ -1,0 +1,82 @@
+# E2E tests on a clean WordPress in Docker. See tests/e2e/README.md.
+#
+# Runs when a PR is ready for review (opened, pushed to, or taken out of draft), after a
+# merge into pre-develop, and by hand. Drafts are skipped, and so is the Release PR
+# (pre-develop -> develop), because that code was already tested after each merge.
+# `@tg-autopilot e2e` on a PR starts it through e2e-comment.yml.
+name: E2E
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [pre-develop]
+  workflow_dispatch:
+
+# This job runs code from the PR, so it can only read the repo and gets no secrets.
+permissions:
+  contents: read
+
+jobs:
+  free:
+    name: Free
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.draft == false &&
+       !(github.head_ref == 'pre-develop' && github.base_ref == 'develop' &&
+         github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # A new push cancels the older run. Set on the job, not the workflow: a skipped run must not
+    # cancel anything, and each merge into pre-develop also updates the Release PR.
+    # Forks use their PR number, because a fork's branch can have the same name as one of ours.
+    concurrency:
+      group: e2e-${{ github.event.pull_request.head.repo.fork && github.event.pull_request.number || github.head_ref || github.ref_name }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.2'
+          tools: composer
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20.x'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/e2e/package-lock.json
+
+      # The same build a release uses, so the tests run on what users install.
+      - name: Build the plugin
+        run: |
+          npm ci --legacy-peer-deps
+          npm run build
+
+      - name: Install the test tools
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Start WordPress
+        working-directory: tests/e2e
+        run: npm run env:start
+
+      - name: Run the tests
+        working-directory: tests/e2e
+        run: npm test
+
+      - name: Keep the report, screenshots and PHP log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14

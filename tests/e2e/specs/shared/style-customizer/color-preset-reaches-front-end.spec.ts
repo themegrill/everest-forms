@@ -1,5 +1,5 @@
 import { test, expect } from '../../../fixtures/published-form';
-import { ANONYMOUS } from '../../../utils/wp-env';
+import { ANONYMOUS, wpEval } from '../../../utils/wp-env';
 
 /**
  * The guard the Style Customizer's history actually calls for: a style choice
@@ -37,6 +37,12 @@ import { ANONYMOUS } from '../../../utils/wp-env';
 test.setTimeout(150_000);
 
 const SUBMIT_BUTTON = '.everest-forms-submit-button';
+
+// Start as a site that never saved a style. The first style saved there was once erased by an old
+// upgrade routine, and a retry hid it because the second save worked.
+test.beforeEach(() => {
+  wpEval("array( delete_option( 'everest_forms_styles' ), delete_option( 'evfsc_migration_done' ) )");
+});
 
 /**
  * @area    style-customizer
