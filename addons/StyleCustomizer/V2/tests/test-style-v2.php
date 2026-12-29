@@ -865,6 +865,20 @@ ok( true === Templates::delete_user_template( $legacy_tpl['id'] ), 'delete_user_
 $after_raw = json_decode( $GLOBALS['evf_test_options']['evf_style_templates'], true );
 ok( ! isset( $after_raw[ $legacy_slug ] ), 'legacy template actually removed from evf_style_templates after delete' );
 
+/* ------------------------------------------------- One-shot v0→v1 migration */
+// evfsc_migration() stays pending on a site with no styles, so the first style ever saved meets it.
+group( 'evfsc_migration leaves newer records alone' );
+$GLOBALS['evf_test_options'] = array();
+require_once dirname( dirname( __DIR__ ) ) . '/includes/functions.php';
+$v1 = array( 'font' => array( 'font_family' => 'Lato' ), 'typography' => array( 'button_font_size' => '20' ) );
+update_option( 'everest_forms_styles', array( 5 => $already, 6 => $v1, 7 => $v0 ) );
+evfsc_migration();
+$after = get_option( 'everest_forms_styles' );
+ok( $after[5] === $already, 'v2 record untouched' );
+ok( $after[6] === $v1, 'v1 record untouched' );
+ok( ! isset( $after[7]['wrapper'] ) && 'Montserrat' === $after[7]['font']['font_family'], 'v0 record still converted to v1' );
+ok( true === get_option( 'evfsc_migration_done' ), 'migration marked done' );
+
 /* ------------------------------------------------------------------ Result */
 echo "\n----------------------------------------\n";
 echo "$pass passed, $fail failed\n";
