@@ -2,9 +2,9 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
-/** The wp-env test site described by `tests/e2e/.wp-env.json`. */
+/** The wp-env test site described by `tests/e2e/.wp-env.json`. Pro points E2E_DIR at its own tests/e2e, to run these tests on its site. */
 
-const E2E_DIR = path.join(__dirname, '..');
+const E2E_DIR = process.env.E2E_DIR ?? path.join(__dirname, '..');
 const ARTIFACTS = path.join(E2E_DIR, '..', '..', 'test-results');
 
 export const SITE_URL = `http://localhost:${process.env.WP_ENV_PORT ?? '8892'}`;
