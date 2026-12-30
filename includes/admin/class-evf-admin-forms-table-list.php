@@ -573,6 +573,10 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 		$form_ids = array_filter(
 			$form_ids,
 			function ( $form_id ) use ( $cap ) {
+				if ( 'trash' === get_post_status( $form_id ) && ! current_user_can( 'everest_forms_delete_form', $form_id ) ) {
+					return false;
+				}
+
 				return 'everest_form' === get_post_type( $form_id ) && current_user_can( $cap, $form_id );
 			}
 		);

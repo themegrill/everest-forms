@@ -1167,7 +1167,7 @@ class EVF_AJAX {
 		$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
 		$enabled = isset( $_POST['enabled'] ) ? absint( $_POST['enabled'] ) : 0;
 
-		if ( ! current_user_can( 'everest_forms_edit_form', $form_id ) ) {
+		if ( ! current_user_can( 'everest_forms_edit_form', $form_id ) || ( 'trash' === get_post_status( $form_id ) && ! current_user_can( 'everest_forms_delete_form', $form_id ) ) ) {
 			wp_die( -1 );
 		}
 
