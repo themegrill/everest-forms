@@ -694,7 +694,7 @@ class EVF_Form_Builder {
 			if ( is_scalar( $v ) ) {
 				$out[ $key ] = sanitize_text_field( (string) $v );
 			} elseif ( is_array( $v ) ) {
-				$out[ $key ] = self::sanitize_value( $v ); // arrays passed through; EVF expects them for some advanced types
+				$out[ $key ] = self::sanitize_value( $v, $key ); // arrays passed through; EVF expects them for some advanced types
 			}
 		}
 
@@ -714,7 +714,7 @@ class EVF_Form_Builder {
 			if ( is_string( $value ) && in_array( $key, array( 'label', 'meta-key', 'placeholder', 'css' ), true ) ) {
 				$patch[ $key ] = sanitize_text_field( $value );
 			} elseif ( 'default_value' !== $key ) {
-				$patch[ $key ] = self::sanitize_value( $value );
+				$patch[ $key ] = self::sanitize_value( $value, $key );
 			}
 		}
 
@@ -723,18 +723,24 @@ class EVF_Form_Builder {
 
 	/**
 	 * Keep only post HTML in text, at any depth, and drop list items whose key holds markup characters or brackets.
+	 * Lists the builder counts by number are renumbered when a key is not a number.
 	 *
-	 * @param mixed $value Value.
+	 * @param mixed      $value Value.
+	 * @param string|int $name  Key the value is saved under.
 	 * @return mixed
 	 */
-	protected static function sanitize_value( $value ) {
+	protected static function sanitize_value( $value, $name = '' ) {
 		if ( is_array( $value ) ) {
 			$out = array();
 
 			foreach ( $value as $key => $item ) {
 				if ( ! preg_match( '/["\'<>`=\[\]]/', (string) $key ) ) {
-					$out[ $key ] = self::sanitize_value( $item );
+					$out[ $key ] = self::sanitize_value( $item, $key );
 				}
+			}
+
+			if ( in_array( $name, array( 'choices', 'questions', 'likert_rows', 'likert_columns', 'drop_down_choices' ), true ) && array_filter( array_keys( $out ), 'is_string' ) ) {
+				$out = array_combine( range( 1, count( $out ) ), $out );
 			}
 
 			return $out;
