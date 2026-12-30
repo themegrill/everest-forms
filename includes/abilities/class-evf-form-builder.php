@@ -722,7 +722,7 @@ class EVF_Form_Builder {
 	}
 
 	/**
-	 * Keep only post HTML in text, at any depth, and drop markup characters from list keys.
+	 * Keep only post HTML in text, at any depth, and drop list items whose key holds markup characters or brackets.
 	 *
 	 * @param mixed $value Value.
 	 * @return mixed
@@ -732,7 +732,9 @@ class EVF_Form_Builder {
 			$out = array();
 
 			foreach ( $value as $key => $item ) {
-				$out[ preg_replace( '/["\'<>`=]/', '', (string) $key ) ] = self::sanitize_value( $item );
+				if ( ! preg_match( '/["\'<>`=\[\]]/', (string) $key ) ) {
+					$out[ $key ] = self::sanitize_value( $item );
+				}
 			}
 
 			return $out;
