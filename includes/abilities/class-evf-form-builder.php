@@ -212,7 +212,7 @@ class EVF_Form_Builder {
 		if ( isset( $descriptor['form_fields_patch'] ) && is_array( $descriptor['form_fields_patch'] ) ) {
 			foreach ( $descriptor['form_fields_patch'] as $fid => $patch ) {
 				if ( isset( $existing_fields[ $fid ] ) && is_array( $patch ) ) {
-					$existing_fields[ $fid ] = array_merge( $existing_fields[ $fid ], $patch );
+					$existing_fields[ $fid ] = array_merge( $existing_fields[ $fid ], self::sanitize_patch( $patch ) );
 				}
 			}
 		}
@@ -688,14 +688,57 @@ class EVF_Form_Builder {
 				continue;
 			}
 			$key = sanitize_key( (string) $k );
+			if ( in_array( $key, array( 'id', 'type' ), true ) ) {
+				continue;
+			}
 			if ( is_scalar( $v ) ) {
 				$out[ $key ] = sanitize_text_field( (string) $v );
 			} elseif ( is_array( $v ) ) {
-				$out[ $key ] = $v; // arrays passed through; EVF expects them for some advanced types
+				$out[ $key ] = self::sanitize_value( $v ); // arrays passed through; EVF expects them for some advanced types
 			}
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Clean a patch for a saved field. The field's id and type never change.
+	 *
+	 * @param array $patch New values by key.
+	 * @return array
+	 */
+	protected static function sanitize_patch( array $patch ) {
+		unset( $patch['id'], $patch['type'] );
+
+		foreach ( $patch as $key => $value ) {
+			if ( is_string( $value ) && in_array( $key, array( 'label', 'meta-key', 'placeholder', 'css' ), true ) ) {
+				$patch[ $key ] = sanitize_text_field( $value );
+			} elseif ( 'default_value' !== $key ) {
+				$patch[ $key ] = self::sanitize_value( $value );
+			}
+		}
+
+		return $patch;
+	}
+
+	/**
+	 * Keep only post HTML in text, at any depth, and drop markup characters from list keys.
+	 *
+	 * @param mixed $value Value.
+	 * @return mixed
+	 */
+	protected static function sanitize_value( $value ) {
+		if ( is_array( $value ) ) {
+			$out = array();
+
+			foreach ( $value as $key => $item ) {
+				$out[ preg_replace( '/["\'<>`=]/', '', (string) $key ) ] = self::sanitize_value( $item );
+			}
+
+			return $out;
+		}
+
+		return is_string( $value ) && preg_match( '#<[a-z/!?]#i', $value ) ? wp_kses_post( $value ) : $value;
 	}
 
 	/**
