@@ -519,7 +519,7 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 		$has_tags = ! empty( FormHelper::get_all_form_tags( 'term_id' ) );
 
 		if ( isset( $_GET['status'] ) && 'trash' === $_GET['status'] ) {
-			if ( current_user_can( 'everest_forms_edit_forms' ) ) {
+			if ( current_user_can( 'everest_forms_delete_forms' ) ) {
 				$actions['untrash'] = esc_html__( 'Restore', 'everest-forms' );
 			}
 
@@ -556,6 +556,15 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 		if ( $form_ids ) {
 			check_admin_referer( 'bulk-forms' );
 		}
+
+		$cap = in_array( $action, array( 'active', 'inactive' ), true ) ? 'everest_forms_edit_form' : 'everest_forms_delete_form';
+
+		$form_ids = array_filter(
+			$form_ids,
+			function ( $form_id ) use ( $cap ) {
+				return 'everest_form' === get_post_type( $form_id ) && current_user_can( $cap, $form_id );
+			}
+		);
 
 		switch ( $action ) {
 			case 'trash':

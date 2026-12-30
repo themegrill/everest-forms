@@ -862,6 +862,23 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 				exit;
 			}
 
+			$caps = array(
+				'star'   => 'everest_forms_view_entry',
+				'unstar' => 'everest_forms_view_entry',
+				'read'   => 'everest_forms_view_entry',
+				'unread' => 'everest_forms_view_entry',
+				'trash'  => 'everest_forms_delete_entry',
+				'delete' => 'everest_forms_delete_entry',
+			);
+			$cap  = isset( $caps[ $doaction ] ) ? $caps[ $doaction ] : 'everest_forms_edit_entry';
+
+			$entry_ids = array_filter(
+				$entry_ids,
+				function ( $entry_id ) use ( $cap ) {
+					return current_user_can( $cap, $entry_id );
+				}
+			);
+
 			switch ( $doaction ) {
 				case 'star':
 				case 'unstar':

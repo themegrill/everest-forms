@@ -331,6 +331,10 @@ class EVF_Admin_Entries {
 			$form_id = absint( $_GET['form_id'] ); // phpcs:ignore WordPress.Security.NonceVerification
 
 			if ( $form_id ) {
+				if ( ! current_user_can( 'everest_forms_delete_form_entries', $form_id ) ) {
+					wp_die( esc_html__( 'You do not have permission to delete the entries of this form.', 'everest-forms' ), 403 );
+				}
+
 				$count     = 0;
 				$results   = $wpdb->get_results( $wpdb->prepare( "SELECT entry_id FROM {$wpdb->prefix}evf_entries WHERE `status` = 'trash' AND form_id = %d", $form_id ) ); // WPCS: cache ok, DB call ok.
 				$entry_ids = array_map( 'intval', wp_list_pluck( $results, 'entry_id' ) );
@@ -576,6 +580,9 @@ class EVF_Admin_Entries {
 				array( '%d' )
 			);
 		}
+
+		wp_cache_delete( $entry_id, 'evf-entry' );
+		wp_cache_delete( $entry_id, 'evf-entrymeta' );
 
 		if ( false !== $update && $update > 0 ) {
 			do_action( 'everest_forms_entry_status_updated', $entry_id, $status );

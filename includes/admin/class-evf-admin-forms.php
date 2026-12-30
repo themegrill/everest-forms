@@ -135,7 +135,7 @@ class EVF_Admin_Forms {
 		);
 
 		foreach ( $form_ids as $form_id ) {
-			if ( wp_delete_post( $form_id, true ) ) {
+			if ( current_user_can( 'everest_forms_delete_form', $form_id ) && wp_delete_post( $form_id, true ) ) {
 				++$count;
 			}
 		}
