@@ -70,6 +70,10 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 			add_filter( 'everest_forms_field_properties_' . $this->type, array( $this, 'field_properties' ), 5, 3 );
 		}
 
+		if ( 'file-upload' === $this->type ) {
+			add_action( 'everest_forms_cleanup_logs', array( $this, 'clean_tmp_files' ) );
+		}
+
 		// AJAX Events.
 		$this->add_ajax_events();
 	}
@@ -340,8 +344,9 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	/**
 	 * Clean up the tmp folder - remove all old files every day (filterable interval).
 	 */
-	protected function clean_tmp_files() {
-		$files = glob( trailingslashit( $this->get_tmp_dir() ) . '*' );
+	public function clean_tmp_files() {
+		$uploads = wp_upload_dir();
+		$files   = glob( untrailingslashit( $uploads['basedir'] ) . '/everest_forms_uploads/tmp/*' );
 
 		if ( ! is_array( $files ) || empty( $files ) ) {
 			return;
@@ -350,7 +355,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		$lifespan = (int) apply_filters( 'everest_forms_field_' . $this->type . '_clean_tmp_files_lifespan', DAY_IN_SECONDS );
 
 		foreach ( $files as $file ) {
-			if ( ! is_file( $file ) ) {
+			if ( ! is_file( $file ) || 'index.html' === basename( $file ) ) {
 				continue;
 			}
 
@@ -585,7 +590,98 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 	 * @return string
 	 */
 	protected function get_tmp_file_name( $extension ) {
-		return wp_hash( wp_rand() . microtime() . $this->form_id . $this->field_id ) . '.' . $extension;
+		$name = wp_hash( wp_rand() . microtime() . $this->form_id . $this->field_id );
+
+		return $name . '-' . $this->get_tmp_file_token( $name ) . '.' . $extension;
+	}
+
+	/**
+	 * Get the part of a tmp file name that ties it to the current field.
+	 *
+	 * @since 3.7.2
+	 *
+	 * @param string $name Random part of the tmp file name.
+	 *
+	 * @return string
+	 */
+	protected function get_tmp_file_token( $name ) {
+		return wp_hash( 'evf_upload_field_' . $this->form_id . '|' . $this->field_id . '|' . $name );
+	}
+
+	/**
+	 * Get the submitted tmp files that have the expected structure.
+	 *
+	 * @since 3.7.2
+	 *
+	 * @param mixed $raw_files Submitted field value.
+	 *
+	 * @return array
+	 */
+	protected function get_submitted_tmp_files( $raw_files ) {
+		$files = is_string( $raw_files ) ? json_decode( wp_unslash( $raw_files ), true ) : array();
+
+		return array_filter(
+			(array) $files,
+			static function ( $file ) {
+				return is_array( $file ) && ! empty( $file['file'] ) && ! empty( $file['name'] ) && is_string( $file['file'] ) && is_string( $file['name'] );
+			}
+		);
+	}
+
+	/**
+	 * Check submitted tmp files against the settings of the current field.
+	 *
+	 * @since 3.7.2
+	 *
+	 * @param array $files     Submitted tmp files.
+	 * @param array $old_files Files already saved for the field.
+	 *
+	 * @return string Error message, empty when the files are allowed.
+	 */
+	protected function get_submitted_tmp_files_error( $files, $old_files ) {
+		if ( empty( $files ) ) {
+			return '';
+		}
+
+		$max_files = isset( $this->field_data['max_file_number'] ) ? max( 1, absint( $this->field_data['max_file_number'] ) ) : 1;
+
+		if ( count( $files ) + count( $old_files ) > $max_files ) {
+			return str_replace( '{fileLimit}', $max_files, esc_html__( 'File limit has been reached ({fileLimit}).', 'everest-forms' ) );
+		}
+
+		$max_size   = min( wp_max_upload_size(), $this->max_file_size() );
+		$extensions = $this->get_extensions( $this->get_field_ext_type() );
+
+		foreach ( $files as $file ) {
+			if (
+				preg_match( '/^([a-f0-9]{32})-([a-f0-9]{32})\./', sanitize_file_name( $file['file'] ), $matches )
+				&& ! hash_equals( $this->get_tmp_file_token( $matches[1] ), $matches[2] )
+			) {
+				return esc_html__( 'This file was not uploaded.', 'everest-forms' );
+			}
+
+			$tmp_path    = evf_get_upload_tmp_file_path( $file['file'] );
+			$wp_filetype = wp_check_filetype_and_ext( $tmp_path, $file['name'] );
+
+			if (
+				! empty( $wp_filetype['proper_filename'] )
+				|| empty( $wp_filetype['ext'] )
+				|| empty( $wp_filetype['type'] )
+				|| ! in_array( strtolower( $wp_filetype['ext'] ), $extensions, true )
+			) {
+				return esc_html__( 'File type is not allowed.', 'everest-forms' );
+			}
+
+			if ( is_file( $tmp_path ) && filesize( $tmp_path ) > $max_size ) {
+				return sprintf(
+					/* translators: %s: max upload size */
+					esc_html__( 'File exceeds max size allowed (%s).', 'everest-forms' ),
+					evf_size_to_megabytes( $max_size )
+				);
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -1350,17 +1446,21 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		$required_message = isset( $form_data['form_fields'][ $field_id ]['required-field-message'], $form_data['form_fields'][ $field_id ]['required_field_message_setting'] ) && 'individual' == $form_data['form_fields'][ $field_id ]['required_field_message_setting'] ? $form_data['form_fields'][ $field_id ]['required-field-message'] : get_option( 'everest_forms_required_validation' );
 
 		$input_name = sprintf( 'everest_forms_%d_%s', $this->form_id, $this->field_id );
+		$old_name   = sprintf( 'everest_forms_%d_old_%s', $this->form_id, $this->field_id );
+		$files      = $this->get_submitted_tmp_files( isset( $_POST[ $input_name ] ) ? $_POST[ $input_name ] : '' ); // phpcs:ignore WordPress.Security
+		$error      = $this->get_submitted_tmp_files_error( $files, isset( $_POST[ $old_name ] ) ? (array) $_POST[ $old_name ] : array() ); // phpcs:ignore WordPress.Security
+
+		if ( '' !== $error ) {
+			evf()->task->errors[ $this->form_id ][ $this->field_id ] = $error;
+			update_option( 'evf_validation_error', 'yes' );
+			return;
+		}
 
 		if ( false === $visible || empty( $this->field_data['required'] ) ) {
 			return;
 		}
 
-		$value = '';
-		if ( ! empty( $_POST[ $input_name ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-			$value = json_decode( wp_unslash( $_POST[ $input_name ] ), true ); // phpcs:ignore WordPress.Security
-		}
-
-		if ( empty( $value ) ) {
+		if ( empty( $files ) ) {
 			evf()->task->errors[ $this->form_id ][ $this->field_id ] = $required_message;
 			update_option( 'evf_validation_error', 'yes' );
 		}
@@ -1453,41 +1553,19 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 		$data = array();
 
 		if ( ! empty( $raw_files ) ) {
-			// Make sure json_decode() doesn't fail on newer PHP.
-			try {
-				$raw_files = json_decode( wp_unslash( $raw_files ), true ); // phpcs:ignore WordPress.Security
-			} catch ( Exception $e ) {
-				evf()->task->form_fields[ $this->field_id ] = $processed;
-				return;
-			}
-
 			// Make sure we process only submitted files with the expected structure and keys.
-			$files = array_filter(
-				$raw_files,
-				static function ( $file ) {
-					return ( is_array( $file ) || is_object( $file ) && count( $file ) === 2 ) && ! empty( $file['file'] ) && ! empty( $file['name'] );
-				}
-			);
+			$files     = $this->get_submitted_tmp_files( $raw_files );
+			$old_files = isset( $field_submit['old_files'] ) && is_array( $field_submit['old_files'] ) ? $field_submit['old_files'] : array();
+			$error     = $this->get_submitted_tmp_files_error( $files, $old_files );
+
+			if ( '' !== $error ) {
+				evf()->task->errors[ $form_data['id'] ][ $field_id ] = $error;
+				update_option( 'evf_validation_error', 'yes' );
+				wp_die( esc_html( $error ) );
+			}
 
 			foreach ( $files as $file ) {
 				$file = $this->generate_file_info( $file );
-
-				$wp_filetype = wp_check_filetype_and_ext( $file['tmp_path'], $file['name'] );
-
-				$ext             = empty( $wp_filetype['ext'] ) ? '' : $wp_filetype['ext'];
-				$type            = empty( $wp_filetype['type'] ) ? '' : $wp_filetype['type'];
-				$proper_filename = empty( $wp_filetype['proper_filename'] ) ? '' : $wp_filetype['proper_filename'];
-
-				if (
-					$proper_filename ||
-					! $ext ||
-					! $type ||
-					! in_array( strtolower( $ext ), $this->get_extensions( $this->get_field_ext_type() ), true )
-				) {
-					evf()->task->errors[ $form_data['id'] ][ $field_id ] = esc_html__( 'File type is not allowed.', 'everest-forms' );
-					update_option( 'evf_validation_error', 'yes' );
-					wp_die( 'File type is not allowed' );
-				}
 
 				// Allow third-party integrations.
 				if ( has_filter( 'everest_forms_integration_uploads' ) ) {
