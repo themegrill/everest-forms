@@ -69,7 +69,7 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 			$forms_columns['entries'] = esc_html__( 'Entries', 'everest-forms' );
 		}
 
-		if ( isset( $_GET['status'] ) && 'trash' !== $_GET['status'] && ! current_user_can( 'everest_forms_delete_forms' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		if ( isset( $_GET['status'] ) && 'trash' !== $_GET['status'] && ! $this->user_can_any( 'delete' ) && ! $this->user_can_any( 'edit' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			unset( $forms_columns['cb'] );
 		}
 
@@ -509,6 +509,16 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 	}
 
 	/**
+	 * Whether the user can edit or delete their own or other users' forms.
+	 *
+	 * @param string $context Either edit or delete.
+	 * @return bool
+	 */
+	private function user_can_any( $context ) {
+		return current_user_can( "everest_forms_{$context}_forms" ) || current_user_can( "everest_forms_{$context}_others_forms" );
+	}
+
+	/**
 	 * Get bulk actions.
 	 *
 	 * @return array
@@ -519,19 +529,23 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 		$has_tags = ! empty( FormHelper::get_all_form_tags( 'term_id' ) );
 
 		if ( isset( $_GET['status'] ) && 'trash' === $_GET['status'] ) {
-			if ( current_user_can( 'everest_forms_delete_forms' ) || current_user_can( 'everest_forms_delete_others_forms' ) ) {
+			if ( $this->user_can_any( 'delete' ) ) {
 				$actions['untrash'] = esc_html__( 'Restore', 'everest-forms' );
 				$actions['delete']  = esc_html__( 'Delete permanently', 'everest-forms' );
 			}
-		} elseif ( current_user_can( 'everest_forms_delete_forms' ) ) {
-			$actions = array(
-				'trash' => esc_html__( 'Move to trash', 'everest-forms' ),
-			);
+
+			return $actions;
+		}
+
+		if ( $this->user_can_any( 'delete' ) ) {
+			$actions['trash'] = esc_html__( 'Move to trash', 'everest-forms' );
 
 			if ( $has_tags ) {
 				$actions['edit-tags'] = esc_html__( 'Edit Tags', 'everest-forms' );
 			}
+		}
 
+		if ( $this->user_can_any( 'edit' ) ) {
 			$actions['inactive'] = esc_html__( 'Inactive', 'everest-forms' );
 			$actions['active']   = esc_html__( 'Active', 'everest-forms' );
 		}
@@ -682,9 +696,7 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 				submit_button( __( 'Filter', 'everest-forms' ), '', 'filter_action', false, array( 'category' => 'post-query-submit' ) );
 			}
 			$this->manage_tags();
-			$can_delete = current_user_can( 'everest_forms_delete_forms' ) || current_user_can( 'everest_forms_delete_others_forms' );
-
-			if ( $num_posts->trash && isset( $_GET['status'] ) && 'trash' === $_GET['status'] && $can_delete ) { // phpcs:ignore WordPress.Security.NonceVerification
+			if ( $num_posts->trash && isset( $_GET['status'] ) && 'trash' === $_GET['status'] && $this->user_can_any( 'delete' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 				submit_button( __( 'Empty Trash', 'everest-forms' ), 'apply', 'delete_all', false );
 			}
 		}
