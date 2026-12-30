@@ -64,8 +64,8 @@ if ( ! class_exists( 'EVF_Builder_Page', false ) ) :
 
 			if ( ! empty( $this->form_data['form_fields'] ) ) {
 				foreach ( $this->form_data['form_fields'] as $key => $field ) {
-					if ( isset( $field['id'] ) && preg_match( '/["\'<>`=]/', $field['id'] ) ) {
-						$this->form_data['form_fields'][ $key ]['id'] = preg_replace( '/["\'<>`=]/', '', $key );
+					if ( isset( $field['id'] ) && preg_match( '/["\'<>`=\[\]]/', $field['id'] ) ) {
+						$this->form_data['form_fields'][ $key ]['id'] = preg_replace( '/["\'<>`=\[\]]/', '', $key );
 					}
 				}
 			}
