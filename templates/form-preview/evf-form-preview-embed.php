@@ -19,14 +19,6 @@ defined( 'ABSPATH' ) || exit;
 			wp_print_head_scripts();
 		?>
 	</head>
-	<?php
-	if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'everest_forms_view_forms' ) ) {
-		echo '<div style="width: 100%; height: 100vh; display: flex; justify-content: center; align-items: center; font-size: 20px; font-weight: 600;">';
-		echo esc_html__( "You don't have permission to view this page.", 'everest-forms' );
-		echo '</div>';
-		exit;
-	}
-	?>
 	<body class="evf-form-preview-embed">
 		<?php echo $form_content; // phpcs:ignore ?>
 	</body>

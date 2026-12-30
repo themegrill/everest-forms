@@ -162,10 +162,23 @@ class EVF_Template_Loader {
 	*/
 
 	/**
+	 * Check if the current user can preview the requested form.
+	 *
+	 * @return bool
+	 */
+	private static function current_user_can_preview() {
+		if ( ! is_user_logged_in() || 'everest_form' !== get_post_type( self::$form_id ) ) {
+			return false;
+		}
+
+		return current_user_can( 'everest_forms_view_form', self::$form_id ) || current_user_can( 'everest_forms_edit_form', self::$form_id ) || current_user_can( 'manage_everest_forms' );
+	}
+
+	/**
 	 * Hook in methods to enhance the form preview.
 	 */
 	public static function form_preview_init() {
-		if ( ! is_user_logged_in() || is_admin() ) {
+		if ( is_admin() || ! self::current_user_can_preview() ) {
 			return;
 		}
 
