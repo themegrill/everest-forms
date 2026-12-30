@@ -114,7 +114,13 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 			$columns['date'] = esc_html__( 'Date Created', 'everest-forms' );
 		}
 
-		return apply_filters( 'everest_forms_entries_table_columns', $columns, $this->form_data );
+		$columns = apply_filters( 'everest_forms_entries_table_columns', $columns, $this->form_data );
+
+		if ( ! $this->get_bulk_actions() ) {
+			unset( $columns['cb'] );
+		}
+
+		return $columns;
 	}
 
 	/**

@@ -69,7 +69,7 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 			$forms_columns['entries'] = esc_html__( 'Entries', 'everest-forms' );
 		}
 
-		if ( isset( $_GET['status'] ) && 'trash' !== $_GET['status'] && ! $this->user_can_any( 'delete' ) && ! $this->user_can_any( 'edit' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! $this->get_bulk_actions() ) {
 			unset( $forms_columns['cb'] );
 		}
 
@@ -96,7 +96,7 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 	 * @return string
 	 */
 	public function column_cb( $form ) {
-		$show   = current_user_can( 'everest_forms_edit_form', $form->ID );
+		$show   = 'trash' !== $form->post_status && current_user_can( 'everest_forms_edit_form', $form->ID );
 		$delete = current_user_can( 'everest_forms_delete_form', $form->ID );
 
 		/**
