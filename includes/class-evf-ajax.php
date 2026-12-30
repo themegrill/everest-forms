@@ -322,6 +322,19 @@ class EVF_AJAX {
 			$data['is_new_form'] = false;
 		}
 
+		if ( empty( $data['id'] ) || ! current_user_can( 'everest_forms_edit_form', absint( $data['id'] ) ) ) {
+			$logger->critical(
+				__( 'You do not have permission.', 'everest-forms' ),
+				array( 'source' => 'form-save' )
+			);
+			wp_send_json_error(
+				array(
+					'errorTitle'   => esc_html__( 'Form not saved', 'everest-forms' ),
+					'errorMessage' => esc_html__( 'You do not have permission.', 'everest-forms' ),
+				)
+			);
+		}
+
 		// Check for empty meta key.
 		$logger->info(
 			__( 'Check for empty meta key.', 'everest-forms' ),
@@ -525,6 +538,10 @@ class EVF_AJAX {
 		 *
 		 * @since 3.3.0
 		 */
+		if ( ! current_user_can( 'manage_options' ) ) {
+			unset( $data['settings']['clean_talk_access_key'] );
+		}
+
 		if ( isset( $data['settings']['clean_talk_access_key'] ) && ! empty( $data['settings']['clean_talk_access_key'] ) ) {
 			$logger->info(
 				__( 'Saving CleanTalk settings.', 'everest-forms' ),
