@@ -519,12 +519,9 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 		$has_tags = ! empty( FormHelper::get_all_form_tags( 'term_id' ) );
 
 		if ( isset( $_GET['status'] ) && 'trash' === $_GET['status'] ) {
-			if ( current_user_can( 'everest_forms_delete_forms' ) ) {
+			if ( current_user_can( 'everest_forms_delete_forms' ) || current_user_can( 'everest_forms_delete_others_forms' ) ) {
 				$actions['untrash'] = esc_html__( 'Restore', 'everest-forms' );
-			}
-
-			if ( current_user_can( 'everest_forms_delete_forms' ) ) {
-				$actions['delete'] = esc_html__( 'Delete permanently', 'everest-forms' );
+				$actions['delete']  = esc_html__( 'Delete permanently', 'everest-forms' );
 			}
 		} elseif ( current_user_can( 'everest_forms_delete_forms' ) ) {
 			$actions = array(
@@ -685,7 +682,9 @@ class EVF_Admin_Forms_Table_List extends EVF_Base_List_Table {
 				submit_button( __( 'Filter', 'everest-forms' ), '', 'filter_action', false, array( 'category' => 'post-query-submit' ) );
 			}
 			$this->manage_tags();
-			if ( $num_posts->trash && isset( $_GET['status'] ) && 'trash' === $_GET['status'] && current_user_can( 'everest_forms_delete_forms' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			$can_delete = current_user_can( 'everest_forms_delete_forms' ) || current_user_can( 'everest_forms_delete_others_forms' );
+
+			if ( $num_posts->trash && isset( $_GET['status'] ) && 'trash' === $_GET['status'] && $can_delete ) { // phpcs:ignore WordPress.Security.NonceVerification
 				submit_button( __( 'Empty Trash', 'everest-forms' ), 'apply', 'delete_all', false );
 			}
 		}
