@@ -194,7 +194,7 @@ class EVF_Admin_Forms {
 			return $new_status;
 		}
 
-		return 'inactive' === $previous_status ? 'inactive' : 'publish';
+		return in_array( $previous_status, array( 'draft', 'inactive' ), true ) ? $previous_status : 'publish';
 	}
 
 	/**
