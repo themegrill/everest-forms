@@ -33,7 +33,7 @@ class EVF_Template_Loader {
 	public static function init() {
 		self::$form_id = isset( $_GET['form_id'] ) ? absint( $_GET['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
 
-		if ( ! is_admin() && isset( $_GET['evf_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! is_admin() && isset( $_GET['evf_preview'] ) && self::current_user_can_preview() ) { // phpcs:ignore WordPress.Security.NonceVerification
 			add_action( 'pre_get_posts', array( __CLASS__, 'pre_get_posts' ) );
 			add_filter( 'edit_post_link', array( __CLASS__, 'edit_form_link' ) );
 			add_filter( 'home_template_hierarchy', array( __CLASS__, 'template_include' ) );
@@ -178,7 +178,7 @@ class EVF_Template_Loader {
 	 * Hook in methods to enhance the form preview.
 	 */
 	public static function form_preview_init() {
-		if ( is_admin() || ! self::current_user_can_preview() ) {
+		if ( ! is_user_logged_in() || is_admin() ) {
 			return;
 		}
 
