@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/published-form';
+import { test, expect } from '../../../fixtures/published-form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 import type { Page } from '@playwright/test';
 
 /**
@@ -42,7 +43,7 @@ test('a WYSIWYG submission cannot run script on the entry screen @fresh @securit
   const fieldId = await addWysiwygField(page, publishedForm.formId);
 
   // Submit as a real visitor: anonymous, no admin cookies, no admin nonce.
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const vp = await visitor.newPage();
     await vp.goto(publishedForm.url, { waitUntil: 'domcontentloaded' });

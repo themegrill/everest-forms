@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/published-form';
+import { test, expect } from '../../../fixtures/published-form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 import type { Page } from '@playwright/test';
 
 /**
@@ -33,12 +34,16 @@ test('a Rich Text answer keeps its formatting after a server-side validation err
 }) => {
   const fieldId = await addWysiwygField(page, publishedForm.formId);
 
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const vp = await visitor.newPage();
     await vp.goto(publishedForm.url, { waitUntil: 'domcontentloaded' });
     await vp.waitForFunction(
-      () => ((window as unknown as { tinymce?: { editors: unknown[] } }).tinymce?.editors ?? []).length > 0,
+      // Text set before the editor has finished loading is lost, and the form is sent without it.
+      () => {
+        const editors = (window as unknown as { tinymce?: { editors: { initialized?: boolean }[] } }).tinymce?.editors ?? [];
+        return editors.length > 0 && editors.every((editor) => editor.initialized);
+      },
       null,
       { timeout: 30_000 },
     );

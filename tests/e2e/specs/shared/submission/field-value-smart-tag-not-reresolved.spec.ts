@@ -1,4 +1,5 @@
-import { test, expect } from '../../fixtures/published-form';
+import { test, expect } from '../../../fixtures/published-form';
+import { ANONYMOUS } from '../../../utils/wp-env';
 
 /**
  * Wordfence-reported unauthenticated smart-tag injection (Everest Forms
@@ -108,7 +109,7 @@ test('a smart tag typed into a field is not resolved when echoed via {field_id} 
   await page.waitForLoadState('networkidle').catch(() => {});
 
   // --- submit as a visitor, with the payload in the targeted field ----------
-  const visitor = await browser.newContext();
+  const visitor = await browser.newContext(ANONYMOUS);
   try {
     const visitorPage = await visitor.newPage();
     await visitorPage.goto(publishedForm.url, { waitUntil: 'domcontentloaded' });

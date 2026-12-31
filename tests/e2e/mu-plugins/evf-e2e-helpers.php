@@ -46,11 +46,12 @@ function evf_e2e_mailbox() {
  *
  * The template file is read directly because the template picker downloads its list from the internet.
  *
- * @param string $title Form title.
+ * @param string $title   Form title.
+ * @param array  $changes Form data to add or replace, in the shape the builder saves.
  * @return array Form id and page URL.
  * @throws RuntimeException When the form or the page could not be saved.
  */
-function evf_e2e_create_contact_form( $title ) {
+function evf_e2e_create_contact_form( $title, $changes = array() ) {
 	wp_set_current_user( 1 );
 
 	$form_id = evf()->form->create( $title );
@@ -62,6 +63,7 @@ function evf_e2e_create_contact_form( $title ) {
 	include EVF_ABSPATH . 'includes/templates/contact.php';
 	$content                           = array_merge( array( 'id' => $form_id ), $form_template['contact'] );
 	$content['settings']['form_title'] = $title;
+	$content                           = array_replace_recursive( $content, $changes );
 
 	$saved = wp_update_post(
 		array(

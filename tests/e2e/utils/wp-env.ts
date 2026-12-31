@@ -10,6 +10,8 @@ const ARTIFACTS = path.join(E2E_DIR, '..', '..', 'test-results');
 export const SITE_URL = `http://localhost:${process.env.WP_ENV_PORT ?? '8892'}`;
 export const ADMIN = { user: 'admin', password: 'password' }; // wp-env's fixed login
 export const ADMIN_STATE = path.join(E2E_DIR, '.auth', 'wp-env-admin.json');
+/** For browser.newContext(): without this, Playwright passes the project's admin login on to the new context. */
+export const ANONYMOUS = { storageState: { cookies: [], origins: [] } };
 const SEED_FILE = path.join(E2E_DIR, '.auth', 'seed.json');
 
 export type Seed = { formId: number; pageUrl: string; title: string };

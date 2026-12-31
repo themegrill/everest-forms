@@ -26,7 +26,7 @@
     "test-php:watch": "wp-env run composer run-script test:watch",
     "pretest-unit-php": "wp-env start",
     "test-unit-php": "wp-env run phpunit 'phpunit --configuration=/var/www/html/wp-content/plugins/everest-forms/phpunit.xml.dist --verbose'",
-    "test:e2e": "npm --prefix tests/e2e run test:existing-site --"
+    "test:e2e": "npm --prefix tests/e2e test --"
   },
   "devDependencies": {
     "@babel/core": "7.25.2",
