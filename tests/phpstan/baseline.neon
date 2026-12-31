@@ -1,0 +1,685 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Function wp_list_pluck invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: ../../includes/Helpers/FormHelper.php
+
+		-
+			message: '#^Function wp_json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: ../../includes/Integrations/AI/class-evf-ai-api.php
+
+		-
+			message: '#^Call to an undefined static method EVF_AI_API\:\:activate_license\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: ../../includes/Integrations/AI/class-evf-ai-registration.php
+
+		-
+			message: '#^Call to static method version\(\) on an unknown class EVF_Updater_Key_API\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/RestApi/controllers/version1/class-evf-modules.php
+
+		-
+			message: '#^Instantiated class EVF_Plugin_Updater not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/RestApi/controllers/version1/class-evf-modules.php
+
+		-
+			message: '#^Method EVF_Modules\:\:activate_license\(\) should return WP_Error\|WP_REST_Response but return statement is missing\.$#'
+			identifier: return.missing
+			count: 1
+			path: ../../includes/RestApi/controllers/version1/class-evf-modules.php
+
+		-
+			message: '#^Call to static method version\(\) on an unknown class EVF_Updater_Key_API\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/RestApi/controllers/version1/class-evf-plugin-status.php
+
+		-
+			message: '#^Function wp_list_pluck invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: ../../includes/abilities/class-evf-abilities-handlers.php
+
+		-
+			message: '#^Function wp_list_pluck invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/abilities/class-evf-ai-access.php
+
+		-
+			message: '#^Function wp_json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 6
+			path: ../../includes/abilities/class-evf-ai-connect.php
+
+		-
+			message: '#^Access to an undefined property EVF_Form_Fields_Upload\:\:\$field_data\.$#'
+			identifier: property.notFound
+			count: 5
+			path: ../../includes/abstracts/class-evf-form-fields-upload.php
+
+		-
+			message: '#^Access to an undefined property EVF_Form_Fields_Upload\:\:\$field_id\.$#'
+			identifier: property.notFound
+			count: 12
+			path: ../../includes/abstracts/class-evf-form-fields-upload.php
+
+		-
+			message: '#^Constant EFP_ABSPATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: ../../includes/abstracts/class-evf-form-fields-upload.php
+
+		-
+			message: '#^Function mb_substr invoked with 4 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/abstracts/class-evf-form-fields-upload.php
+
+		-
+			message: '#^Variable \$attachment_url in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ../../includes/abstracts/class-evf-form-fields-upload.php
+
+		-
+			message: '#^Variable \$form_data in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: ../../includes/abstracts/class-evf-form-fields-upload.php
+
+		-
+			message: '#^Variable \$meta_value in empty\(\) is never defined\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ../../includes/abstracts/class-evf-form-fields-upload.php
+
+		-
+			message: '#^Function esc_attr invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/abstracts/class-evf-form-fields.php
+
+		-
+			message: '#^Method EVF_Form_Fields\:\:field_is_limit\(\) should return bool but return statement is missing\.$#'
+			identifier: return.missing
+			count: 1
+			path: ../../includes/abstracts/class-evf-form-fields.php
+
+		-
+			message: '#^Variable \$value might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/abstracts/class-evf-form-fields.php
+
+		-
+			message: '#^Method EVF_Settings_API\:\:generate_settings_html\(\) should return string but return statement is missing\.$#'
+			identifier: return.missing
+			count: 1
+			path: ../../includes/abstracts/class-evf-settings-api.php
+
+		-
+			message: '#^Function esc_html invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 4
+			path: ../../includes/admin/builder/class-evf-builder-settings.php
+
+		-
+			message: '#^Variable \$email in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 2
+			path: ../../includes/admin/builder/class-evf-builder-settings.php
+
+		-
+			message: '#^Static method EVF_Admin_Addons\:\:get_extension_data\(\) invoked with 1 parameter, 0 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/admin/class-evf-admin-addons.php
+
+		-
+			message: '#^Function esc_html invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/admin/class-evf-admin-assets.php
+
+		-
+			message: '#^Variable \$entry_ids in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: ../../includes/admin/class-evf-admin-entries-table-list.php
+
+		-
+			message: '#^Variable \$exporter might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/admin/class-evf-admin-entries.php
+
+		-
+			message: '#^Variable \$message might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/admin/class-evf-admin-entries.php
+
+		-
+			message: '#^Variable \$subject might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/admin/class-evf-admin-entries.php
+
+		-
+			message: '#^Method EVF_Admin_Forms_Table_List\:\:column_cb\(\) should return string but return statement is missing\.$#'
+			identifier: return.missing
+			count: 1
+			path: ../../includes/admin/class-evf-admin-forms-table-list.php
+
+		-
+			message: '#^Method EVF_Admin_Forms_Table_List\:\:column_enabled\(\) should return string but return statement is missing\.$#'
+			identifier: return.missing
+			count: 1
+			path: ../../includes/admin/class-evf-admin-forms-table-list.php
+
+		-
+			message: '#^Variable \$option_value in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: ../../includes/admin/class-evf-admin-settings.php
+
+		-
+			message: '#^Variable \$visibility_class might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: ../../includes/admin/class-evf-admin-settings.php
+
+		-
+			message: '#^Access to an undefined property EVF_Base_List_Table\:\:\$_pagination\.$#'
+			identifier: property.notFound
+			count: 1
+			path: ../../includes/admin/class-evf-base-list-table.php
+
+		-
+			message: '#^Variable \$page_links in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ../../includes/admin/class-evf-base-list-table.php
+
+		-
+			message: '#^Function everest_forms_panel_field\(\) should return string but return statement is missing\.$#'
+			identifier: return.missing
+			count: 1
+			path: ../../includes/admin/evf-admin-functions.php
+
+		-
+			message: '#^Function wp_kses_post invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/admin/form-migrator/abstract-evf-form-migrator.php
+
+		-
+			message: '#^Call to static method find\(\) on an unknown class WPCF7_ContactForm\.$#'
+			identifier: class.notFound
+			count: 2
+			path: ../../includes/admin/form-migrator/class-evf-fm-contactform7.php
+
+		-
+			message: '#^Class WPCF7_ContactForm not found\.$#'
+			identifier: class.notFound
+			count: 2
+			path: ../../includes/admin/form-migrator/class-evf-fm-contactform7.php
+
+		-
+			message: '#^Class WPCF7_FormTag not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/admin/form-migrator/class-evf-fm-contactform7.php
+
+		-
+			message: '#^Function wpforms not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: ../../includes/admin/form-migrator/class-evf-fm-wpforms.php
+
+		-
+			message: '#^Variable \$entry in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ../../includes/admin/form-migrator/class-evf-fm-wpforms.php
+
+		-
+			message: '#^Variable \$label might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/admin/form-migrator/class-evf-fm-wpforms.php
+
+		-
+			message: '#^Variable \$type might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/admin/form-migrator/class-evf-fm-wpforms.php
+
+		-
+			message: '#^Function array_key_first not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: ../../includes/admin/settings/class-evf-setting-utilities.php
+
+		-
+			message: '#^Constant EFP_VERSION not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: ../../includes/admin/settings/class-evf-settings-integrations.php
+
+		-
+			message: '#^Function array_key_first not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: ../../includes/admin/settings/class-evf-settings-integrations.php
+
+		-
+			message: '#^Function str_starts_with not found\.$#'
+			identifier: function.notFound
+			count: 3
+			path: ../../includes/admin/settings/class-evf-settings-integrations.php
+
+		-
+			message: '#^Function array_key_first not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: ../../includes/admin/settings/class-evf-settings-payments.php
+
+		-
+			message: '#^Function esc_html invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/admin/views/html-admin-page-form-migrator.php
+
+		-
+			message: '#^Variable \$templates in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ../../includes/admin/views/html-admin-page-form-templates.php
+
+		-
+			message: '#^Calling self\:\:show_messages\(\) outside of class scope\.$#'
+			identifier: outOfClass.self
+			count: 1
+			path: ../../includes/admin/views/html-admin-settings.php
+
+		-
+			message: '#^Call to static method frontend_list\(\) on an unknown class EverestForms\\FrontendListing\\Admin\\Shortcodes\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/blocks/block-types/class-evf-blocks-frontend-listing.php
+
+		-
+			message: '#^Callback expects 1 parameter, \$accepted_args is set to 2\.$#'
+			identifier: phpstanWP.hookCallback.acceptedArgs
+			count: 1
+			path: ../../includes/blocks/class-evf-blocks.php
+
+		-
+			message: '#^Instantiated class AbstractBlock not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/blocks/class-evf-blocks.php
+
+		-
+			message: '#^Action callback returns EVF_Form_Fields but should not return anything\.$#'
+			identifier: phpstanWP.hookCallback.actionReturnValue
+			count: 1
+			path: ../../includes/class-everest-forms.php
+
+		-
+			message: '#^Method EverestForms\:\:is_request\(\) should return bool but return statement is missing\.$#'
+			identifier: return.missing
+			count: 1
+			path: ../../includes/class-everest-forms.php
+
+		-
+			message: '#^Call to static method version\(\) on an unknown class EVF_Updater_Key_API\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/class-evf-ajax.php
+
+		-
+			message: '#^Function esc_html invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/class-evf-ajax.php
+
+		-
+			message: '#^Function str_contains not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: ../../includes/class-evf-ajax.php
+
+		-
+			message: '#^Function wpforms not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: ../../includes/class-evf-ajax.php
+
+		-
+			message: '#^Variable \$csv_url in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 2
+			path: ../../includes/class-evf-ajax.php
+
+		-
+			message: '#^Variable \$response might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/class-evf-ajax.php
+
+		-
+			message: '#^Result of method WP_Background_Process\:\:dispatch\(\) \(void\) is used\.$#'
+			identifier: staticMethod.void
+			count: 1
+			path: ../../includes/class-evf-background-updater.php
+
+		-
+			message: '#^Variable \$field_html in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ../../includes/class-evf-emails.php
+
+		-
+			message: '#^Variable \$form in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ../../includes/class-evf-form-handler.php
+
+		-
+			message: '#^Variable \$form_data might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/class-evf-form-handler.php
+
+		-
+			message: '#^Call to sprintf contains 0 placeholders, 1 value given\.$#'
+			identifier: argument.sprintf
+			count: 2
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Call to static method http_post\(\) on an unknown class Akismet\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Callback expects 0 parameters, \$accepted_args is set to 2\.$#'
+			identifier: phpstanWP.hookCallback.acceptedArgs
+			count: 1
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Offset ''inputs'' on string in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Undefined variable\: \$form_id$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Variable \$ajax_form_submission might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Variable \$form_id might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Variable \$form_submission_waiting_time_enable in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Variable \$message might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Variable \$name might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Variable \$response_data might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Variable \$subject might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: ../../includes/class-evf-form-task.php
+
+		-
+			message: '#^Variable \$form_template might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/class-evf-install.php
+
+		-
+			message: '#^Variable \$post_id might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/class-evf-smart-tags.php
+
+		-
+			message: '#^Action callback returns int but should not return anything\.$#'
+			identifier: phpstanWP.hookCallback.actionReturnValue
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Call to static method check\(\) on an unknown class EVF_Updater_Key_API\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Constant EVF_USE_TRANSACTIONS not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Found usage of constant DOING_AJAX\. Use wp_doing_ajax\(\) instead\.$#'
+			identifier: phpstanWP.wpConstant.fetch
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Found usage of constant DOING_CRON\. Use wp_doing_cron\(\) instead\.$#'
+			identifier: phpstanWP.wpConstant.fetch
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Function evf_debug_data\(\) should return string but return statement is missing\.$#'
+			identifier: return.missing
+			count: 2
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Function evf_html_attributes\(\) should return string but return statement is missing\.$#'
+			identifier: return.missing
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Function wp_list_pluck invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Function wp_word_count not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Instantiated class Akismet not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Variable \$data in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Variable \$field_id in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Variable \$form_id in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: ../../includes/evf-core-functions.php
+
+		-
+			message: '#^Function wp_list_pluck invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/evf-entry-functions.php
+
+		-
+			message: '#^Function evf_get_filename_from_url\(\) should return string but return statement is missing\.$#'
+			identifier: return.missing
+			count: 1
+			path: ../../includes/evf-formatting-functions.php
+
+		-
+			message: '#^Function mb_substr invoked with 4 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../../includes/evf-formatting-functions.php
+
+		-
+			message: '#^Variable \$state_options in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: ../../includes/fields/class-evf-field-address.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''d\.m\.y'' \(''d\.m\.y'', ''d\.m\.y''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: ../../includes/fields/class-evf-field-date-time.php
+
+		-
+			message: '#^Callback expects 2 parameters, \$accepted_args is set to 3\.$#'
+			identifier: phpstanWP.hookCallback.acceptedArgs
+			count: 1
+			path: ../../includes/fields/class-evf-field-email.php
+
+		-
+			message: '#^Variable \$field_submit in empty\(\) is never defined\.$#'
+			identifier: empty.variable
+			count: 2
+			path: ../../includes/fields/class-evf-field-email.php
+
+		-
+			message: '#^Access to an undefined static property EVF_Field_Hcaptcha\:\:\$parts\.$#'
+			identifier: staticProperty.notFound
+			count: 2
+			path: ../../includes/fields/class-evf-field-hcaptcha.php
+
+		-
+			message: '#^Variable \$field_submit in empty\(\) is never defined\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ../../includes/fields/class-evf-field-number.php
+
+		-
+			message: '#^Variable \$icon might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/fields/class-evf-field-rating.php
+
+		-
+			message: '#^Variable \$icon_class might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: ../../includes/fields/class-evf-field-rating.php
+
+		-
+			message: '#^Access to an undefined static property EVF_Field_Recaptcha\:\:\$parts\.$#'
+			identifier: staticProperty.notFound
+			count: 2
+			path: ../../includes/fields/class-evf-field-recaptcha.php
+
+		-
+			message: '#^Access to an undefined static property EVF_Field_Turnstile\:\:\$parts\.$#'
+			identifier: staticProperty.notFound
+			count: 2
+			path: ../../includes/fields/class-evf-field-turnstile.php
+
+		-
+			message: '#^Call to printf contains 3 placeholders, 4 values given\.$#'
+			identifier: argument.printf
+			count: 1
+			path: ../../includes/shortcodes/class-evf-shortcode-form.php
+
+		-
+			message: '#^Callback expects 0\-1 parameters, \$accepted_args is set to 2\.$#'
+			identifier: phpstanWP.hookCallback.acceptedArgs
+			count: 1
+			path: ../../includes/shortcodes/class-evf-shortcode-form.php
+
+		-
+			message: '#^Callback expects 1 parameter, \$accepted_args is set to 3\.$#'
+			identifier: phpstanWP.hookCallback.acceptedArgs
+			count: 3
+			path: ../../includes/shortcodes/class-evf-shortcode-form.php
+
+		-
+			message: '#^Expected 4 @param tags, found 2\.$#'
+			identifier: phpstanWP.hookDocs.paramCount
+			count: 1
+			path: ../../includes/shortcodes/class-evf-shortcode-form.php
+
+		-
+			message: '#^Function wp_json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: ../../includes/shortcodes/class-evf-shortcode-form.php
+
+		-
+			message: '#^Variable \$conditions in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: ../../includes/shortcodes/class-evf-shortcode-form.php
+
+		-
+			message: '#^Constant EFP_VERSION not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: ../../includes/stats/class-evf-stats.php

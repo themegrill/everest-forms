@@ -51,6 +51,12 @@
     "wpeverest/wpeverest-sniffs": "0.1.2"
   },
   "scripts": {
+    "phpstan": [
+      "@php tests/phpstan/vendor/bin/phpstan analyse -c tests/phpstan/phpstan.neon --memory-limit=2G"
+    ],
+    "phpstan:baseline": [
+      "@php tests/phpstan/vendor/bin/phpstan analyse -c tests/phpstan/phpstan.neon --memory-limit=2G --generate-baseline=tests/phpstan/baseline.neon"
+    ],
     "phpcs": [
       "phpcs -s -p"
     ],

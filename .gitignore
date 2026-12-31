@@ -62,3 +62,7 @@ phpunit-watcher.yml
 playwright-report/
 test-results/
 /build-test/
+
+# PHPStan
+/tests/phpstan/vendor
+/tests/phpstan/.cache
