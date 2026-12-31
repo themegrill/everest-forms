@@ -101,6 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      checks: read
       pull-requests: write
     steps:
       - uses: actions/github-script@v9
@@ -121,12 +122,27 @@ jobs:
             const marker = '<!-- e2e-results -->';
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
             const headline = RESULT === 'success' ? '✅ **E2E passed:**' : '❌ **E2E failed:**';
-            const commit = (context.payload.pull_request?.head.sha ?? context.sha).slice(0, 8);
+
+            // The other checks are much faster than E2E, so they are normally done by now.
+            const sha = context.payload.pull_request?.head.sha ?? context.sha;
+            const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: sha, per_page: 100 });
+            const line = (label, name) => {
+              const found = checks.filter((c) => c.app?.slug === 'github-actions' && name.test(c.name) && c.conclusion !== 'skipped');
+              if (!found.length) return [];
+              const links = (list) => list.map((c) => `[${c.name}](${c.html_url})`).join(', ');
+              const failed = found.filter((c) => ['failure', 'timed_out'].includes(c.conclusion));
+              if (failed.length) return [`❌ **${label} failed:** ${links(failed)}`];
+              if (found.every((c) => c.conclusion === 'success')) return [`✅ **${label} passed:** ${links(found)}`];
+              return [`⏳ **${label} not finished:** ${links(found)}`];
+            };
+
             const body = [
               marker,
               `${headline} ${SUMMARY || 'no test results were found. Open the full run to see why.'}`,
               '',
-              `Commit \`${commit}\` · [Full run](${run})${REPORT ? ` · [Screenshots and report](${REPORT})` : ''}`,
+              [...line('Unit tests', /^PHP \d/), ...line('PHPStan', /^PHPStan$/)].join('<br>'),
+              '',
+              `Commit \`${sha.slice(0, 8)}\` · [Full run](${run})${REPORT ? ` · [Screenshots and report](${REPORT})` : ''}`,
             ].join('\n');
 
             // One comment per PR, updated after each run.
