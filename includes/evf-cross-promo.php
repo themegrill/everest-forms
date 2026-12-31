@@ -44,19 +44,19 @@ function evf_cross_promotions( $promotions ) {
 		'texts'       => array(
 			'new'     => array(
 				'title'   => __( 'Registration and memberships, from the team behind Everest Forms', 'everest-forms' ),
-				'message' => __( 'Try User Registration & Membership. Add registration and login forms, user profiles and paid memberships.', 'everest-forms' ),
+				'message' => __( 'Try User Registration & Membership. Add registration and login forms, user profiles and paid memberships. Going Pro? Get <strong>20% off</strong>.', 'everest-forms' ),
 			),
 			'upgrade' => array(
-				'title'   => __( 'You already use two of our plugins.', 'everest-forms' ),
-				'message' => __( 'User Registration Pro adds recurring subscriptions, trials and a member directory.', 'everest-forms' ),
+				'title'   => __( 'You already use two of our plugins. Here\'s a thank-you.', 'everest-forms' ),
+				'message' => __( 'Get <strong>20% off User Registration Pro</strong>. It adds recurring subscriptions, trials and a member directory.', 'everest-forms' ),
 			),
 			'gift'    => array(
 				'title'   => __( 'Your Everest Forms license includes a gift: 1 year of User Registration Pro', 'everest-forms' ),
 				'message' => __( 'Everest Forms can already create user accounts from a form. User Registration Pro adds member profiles, paid memberships and content restriction. <strong>Free for one year, for one site.</strong>', 'everest-forms' ),
 			),
 		),
-		// Add 'coupon' and 'claim_url' here once they are approved. See the phase 2 guide.
-		'pro_url'     => 'https://wpuserregistration.com/pricing/',
+		// The page applies the discount, so no code is needed here and the offer can change without a release.
+		'pro_url'     => 'https://wpuserregistration.com/team-offer/',
 		'utm'         => array(
 			'campaign' => 'cross-promo-urm',
 			'medium'   => defined( 'EFP_PLUGIN_FILE' ) ? 'evf-pro-notice' : 'evf-free-notice',
@@ -66,7 +66,7 @@ function evf_cross_promotions( $promotions ) {
 			'install'  => __( 'Install Free Version', 'everest-forms' ),
 			'try'      => __( 'Try the Free Version', 'everest-forms' ),
 			'activate' => __( 'Activate', 'everest-forms' ),
-			'pro'      => __( 'See Pro Plans', 'everest-forms' ),
+			'pro'      => __( 'Get 20% Off Pro', 'everest-forms' ),
 			'claim'    => __( 'Claim My Free Year', 'everest-forms' ),
 			'copy'     => __( 'Copy', 'everest-forms' ),
 			'copied'   => __( 'Copied!', 'everest-forms' ),
