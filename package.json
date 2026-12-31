@@ -23,9 +23,7 @@
     "prelint-php": "wp-env run composer 'install --no-interaction'",
     "lint-php": "wp-env composer run-script phpcs",
     "test-php": "npm run lint-php && npm run test-unit-php",
-    "test-php:watch": "wp-env run composer run-script test:watch",
-    "pretest-unit-php": "wp-env start",
-    "test-unit-php": "wp-env run phpunit 'phpunit --configuration=/var/www/html/wp-content/plugins/everest-forms/phpunit.xml.dist --verbose'",
+    "test-unit-php": "composer test --",
     "test:e2e": "npm --prefix tests/e2e test --"
   },
   "devDependencies": {

@@ -1,10 +1,7 @@
 <?php // phpcs:ignoreFile
 
-$root     = dirname( __DIR__ );
-$composer = json_decode( file_get_contents( $root . '/composer.json' ), true );
-
 // Path to the WordPress codebase to test.
-define( 'ABSPATH', $root . '/' . $composer['extra']['wordpress-install-dir'] . '/' );
+define( 'ABSPATH', __DIR__ . '/phpunit/wordpress/' );
 
 // Path to the theme to test with.
 define( 'WP_DEFAULT_THEME', 'default' );

@@ -1,56 +1,42 @@
-# Everest Forms Tests
+# Everest Forms tests
 
-TODO: Implement testing process docs.
+- **Unit tests** (this page): `tests/phpunit`. They check PHP functions in a real WordPress and take a few seconds.
+- **E2E tests**: see [e2e/README.md](e2e/README.md). They use the plugin in a browser.
 
-PHPUnit 8.x is unsupported and Ticket is raised in core: https://core.trac.wordpress.org/ticket/46149
+Both run on GitHub for every PR that is ready for review, and after a merge into `pre-develop`.
 
-Also in Docker setup to use with `wp-env` we have to upgrade composer PHPUnit package to "^8.5" because of this issue https://github.com/WordPress/gutenberg/issues/29323
+## Running the unit tests
 
-## Developing on a local environment
+You need PHP 7.4 or newer with `mysqli`, and [Composer](https://getcomposer.org/).
 
-Any WAMP/MAMP/LAMP local environment with a WordPress installation will be suited for local development.
+1. Install the test tools. This also downloads the WordPress that is tested with.
 
-### Running PHP unit tests
+   ```bash
+   composer install --working-dir=tests/phpunit
+   ```
 
-**Warning**: For running tests, you need a **dedicated test database**. This is important to separate it from your production databases because the tests will drop the complete database each time they are run!
+2. Start an empty database, for example with Docker:
 
-You will then need to adapt the DB related environment variable in `tests/.env` file to match your test database. If `tests/.env` is not added then run `composer update` which basically adds the
+   ```bash
+   docker run -d --name evf-tests-db -p 3307:3306 -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=wordpress_test mariadb:lts
+   ```
 
-```php
-define( 'DB_NAME', getenv( 'WP_TESTS_DB_NAME' ) ?: 'tests' );
-define( 'DB_USER', getenv( 'WP_TESTS_DB_USER' ) ?: 'root' );
-define( 'DB_PASSWORD', getenv( 'WP_TESTS_DB_PASS' ) ?: '' );
-define( 'DB_HOST', getenv( 'WP_TESTS_DB_HOST' ) ?: 'localhost' );
-```
+   **Warning:** the tests delete all tables in this database each time they run. Never use your site's database.
 
-You also need a local installation of [Composer](https://getcomposer.org/doc/00-intro.md). This will let you install the development dependencies, including [PHPUnit](https://phpunit.de/).
+3. Run the tests from the plugin folder:
 
-```bash
-composer install
-```
+   ```bash
+   WP_TESTS_DB_HOST=127.0.0.1:3307 composer test
+   ```
 
-And you can run the PHP tests locally using this command:
+   To run some of them, add for example `-- --filter Likert`.
 
-```bash
-composer run test
-```
+`WP_TESTS_DB_NAME`, `WP_TESTS_DB_USER` and `WP_TESTS_DB_PASS` change the other database settings. See `wp-tests-config.php`.
 
-To re-run tests automatically when files change (similar to Jest), run:
+## Adding a test
 
-```
-composer run test:watch
-```
+- Put it in `tests/phpunit/includes`, in a file whose name ends in `-test.php`, with a class that extends `WP_UnitTestCase`.
+- Nobody is logged in at the start of a test. Use `wp_set_current_user()` for anything that needs permission, such as `evf()->form->create()`.
+- Check that the test fails when the code it covers is broken.
 
-## Developing with wp-env
-
-The [wp-env package](https://developer.wordpress.org/block-editor/packages/packages-env/) was developed with the Gutenberg project as a quick way to create a standard WordPress environment using Docker. It is also published as the `@wordpress/env` npm package.
-
-You can use it for contributing to the WP Notify project, but you need to install it on your computer first. read the [prerequisites](https://developer.wordpress.org/block-editor/packages/packages-env/#prerequisites) and the [install as a global package](https://developer.wordpress.org/block-editor/packages/packages-env/#installation-as-a-global-package) from its manual.
-
-### Running PHP unit tests
-
-An npm script is provided in order to start the PHP unit tests:
-
-```bash
-npm run test-unit-php
-```
+The tools in `tests/phpunit/composer.json` are separate from the plugin's own packages, because the plugin's `vendor` folder is committed and shipped.

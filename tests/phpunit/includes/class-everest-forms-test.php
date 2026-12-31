@@ -18,7 +18,7 @@ class Core_Class_Tests extends WP_UnitTestCase {
 	 *
 	 * @since 1.8
 	 */
-	public function setUp() {
+	public function setUp(): void {
 		$this->evf = evf();
 	}
 
@@ -28,7 +28,7 @@ class Core_Class_Tests extends WP_UnitTestCase {
 	 * @since 1.8
 	 */
 	public function test_evf_instance() {
-		$this->assertClassHasStaticAttribute( 'instance', 'EverestForms' );
+		$this->assertSame( evf(), EverestForms::instance() );
 	}
 
 	/**
@@ -50,7 +50,7 @@ class Core_Class_Tests extends WP_UnitTestCase {
 	 */
 	public function test_evf_class_instances() {
 		$this->assertInstanceOf( 'EverestForms', $this->evf );
-		$this->assertInstanceOf( 'EVF_Integrations', $this->evf->integrations );
+		$this->assertNull( $this->evf->integrations, 'Integrations are only loaded on Everest Forms admin screens and OAuth callbacks.' );
 		$this->assertInstanceOf( 'EVF_Deprecated_Action_Hooks', $this->evf->deprecated_hook_handlers['actions'] );
 		$this->assertInstanceOf( 'EVF_Deprecated_Filter_Hooks', $this->evf->deprecated_hook_handlers['filters'] );
 	}

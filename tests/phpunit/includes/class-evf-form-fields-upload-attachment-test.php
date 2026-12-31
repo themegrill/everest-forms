@@ -391,7 +391,7 @@ class EVF_Form_Fields_Upload_Attachment_Test extends WP_UnitTestCase {
 		$this->run_email_cleanup( array( $attachment_id ), '1' );
 
 		$this->assertNull( get_post( $attachment_id ) );
-		$this->assertFileNotExists( $file );
+		$this->assertFileDoesNotExist( $file );
 	}
 
 	/**

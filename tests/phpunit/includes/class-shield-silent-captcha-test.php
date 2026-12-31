@@ -181,7 +181,7 @@ class Shield_Silent_Captcha_Tests extends WP_UnitTestCase {
 	/**
 	 * Setup.
 	 */
-	public function setUp() {
+	public function setUp(): void {
 		parent::setUp();
 		delete_option( ShieldSilentCaptcha::SETTING_KEY );
 		$_POST = array();
@@ -190,7 +190,7 @@ class Shield_Silent_Captcha_Tests extends WP_UnitTestCase {
 	/**
 	 * Teardown.
 	 */
-	public function tearDown() {
+	public function tearDown(): void {
 		delete_option( ShieldSilentCaptcha::SETTING_KEY );
 		$_POST = array();
 		parent::tearDown();

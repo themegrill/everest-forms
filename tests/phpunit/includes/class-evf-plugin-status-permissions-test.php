@@ -84,7 +84,8 @@ class EVF_Plugin_Status_Permissions_Test extends WP_UnitTestCase {
 	 * @return WP_REST_Response
 	 */
 	protected function dispatch( $route, $body ) {
-		$server = rest_get_server();
+		$GLOBALS['wp_rest_server'] = null; // Start a new server, so that rest_api_init runs again.
+		$server                    = rest_get_server();
 		$this->controller->register_routes();
 
 		$request = new WP_REST_Request( 'POST', '/everest-forms/v1/' . $route );

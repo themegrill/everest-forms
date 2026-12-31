@@ -24,7 +24,10 @@ class EVF_Sanitize_Entry_Likert_Test extends WP_UnitTestCase {
 	 * @before
 	 */
 	public function create_fixtures() {
+		wp_set_current_user( 1 ); // Creating a form needs an admin.
 		$this->form_id = evf()->form->create( 'Likert sanitize test form' );
+		wp_set_current_user( 0 );
+		$this->assertNotEmpty( $this->form_id );
 		$data          = json_decode( get_post_field( 'post_content', $this->form_id ), true );
 
 		$data['form_fields'] = array(

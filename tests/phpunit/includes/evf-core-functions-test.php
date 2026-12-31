@@ -6,14 +6,6 @@
  */
 class Core_Functions_Tests extends WP_UnitTestCase {
 
-	public function setUp() {
-		\WP_Mock::setUp();
-	}
-
-	public function tearDown() {
-		\WP_Mock::tearDown();
-	}
-
 	public function test_wordpress_and_plugin_are_loaded() {
 		$this->assertTrue( function_exists( 'do_action' ) );
 		$this->assertTrue( function_exists( 'evf' ) );
@@ -31,14 +23,11 @@ class Core_Functions_Tests extends WP_UnitTestCase {
 		$value = evf_string_translation( 10, 'first_name', 'john', 'home' );
 		$this->assertEquals( 'john', $value, 'Value should not change when WPML doens\'t exit' );
 
-		\WP_Mock::userFunction(
-			'icl_t',
-			array(
-				'args'   => array( 'everest_forms_10', 'first_name', 'john' ),
-				'times'  => 1,
-				'return' => 'doe',
-			)
-		);
+		// Stand in for WPML's translation function.
+		function icl_t( $context, $name, $value ) {
+			return array( 'everest_forms_10', 'first_name', 'john' ) === array( $context, $name, $value ) ? 'doe' : $value;
+		}
+
 		$value = evf_string_translation( 10, 'first_name', 'john' );
 		$this->assertEquals( 'doe', $value, 'Value shoud change when WPML exists' );
 	}
