@@ -68,6 +68,8 @@ After a failure, download `e2e-results` from the run's page (kept for 14 days) a
 
 `utils/forms.ts` has the shortest way in: `createContactForm()` for a form on a page, `page` as the admin and `visitor` as someone not logged in. `mu-plugins/evf-e2e-helpers.php` creates that data and keeps emails instead of sending them. It exists only on the test site.
 
+`utils/people.ts` logs in as someone with fewer rights, to test who may open what. `security/entry-access` shows how.
+
 Break the feature on purpose and see the new test fail before you trust it.
 
 ## Conventions
