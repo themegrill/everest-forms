@@ -47,7 +47,7 @@ function evf_cross_promotions( $promotions ) {
 				'message' => __( 'Try User Registration & Membership. Add registration and login forms, user profiles and paid memberships. Going Pro? Get <strong>20% off</strong>.', 'everest-forms' ),
 			),
 			'upgrade' => array(
-				'title'   => __( 'You already use two of our plugins. Here\'s a thank-you.', 'everest-forms' ),
+				'title'   => __( 'A thank-you for using Everest Forms and User Registration', 'everest-forms' ),
 				'message' => __( 'Get <strong>20% off User Registration Pro</strong>. It adds recurring subscriptions, trials and a member directory.', 'everest-forms' ),
 			),
 			'gift'    => array(
