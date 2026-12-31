@@ -48,6 +48,16 @@ npx playwright test --project=free --no-deps emails   # one spec, without resett
 - Creating a form from a template needs internet access, because the plugin downloads its template list.
 - `npm run env:stop` stops the site, `npm run env:destroy` removes it.
 
+## On GitHub
+
+`.github/workflows/e2e.yml` runs everything when a PR is ready for review, on each push after that, and after a merge into `pre-develop`. It skips drafts and the Release PR. It is not a required check.
+
+To run it again without a push, comment `@tg-autopilot e2e` on a line of its own. You need write access, and the PR must be ready for review and not from a fork. The command works once `e2e-comment.yml` and `e2e.yml` are on `develop`.
+
+The result is posted as one comment on the PR, which each new run updates. PRs from forks only get the check.
+
+After a failure, download `e2e-results` from the run's page (kept for 14 days) and open a trace with `npx playwright show-trace <trace.zip>`.
+
 ## Where a test goes
 
 | Folder | For |
