@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/wp-env.json",
+  "plugins": ["../../build/everest-forms"],
+  "mappings": {
+    "wp-content/mu-plugins": "./mu-plugins"
+  },
+  "phpVersion": "8.2",
+  "port": 8892,
+  "testsEnvironment": false,
+  "config": {
+    "WP_DEBUG": true,
+    "WP_DEBUG_DISPLAY": false,
+    "WP_DEBUG_LOG": true,
+    "SCRIPT_DEBUG": false,
+    "DISABLE_WP_CRON": true
+  }
+}
