@@ -33,6 +33,9 @@ jobs:
     concurrency:
       group: e2e-${{ github.event.pull_request.head.repo.fork && github.event.pull_request.number || github.head_ref || github.ref_name }}
       cancel-in-progress: true
+    outputs:
+      summary: ${{ steps.summary.outputs.text }}
+      report: ${{ steps.report.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,7 +74,13 @@ jobs:
         working-directory: tests/e2e
         run: npm test
 
+      - name: Summarize the results
+        id: summary
+        if: ${{ !cancelled() }}
+        run: node tests/e2e/summary.mjs test-results/results.json
+
       - name: Keep the report, screenshots and PHP log
+        id: report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -80,3 +89,48 @@ jobs:
             test-results/
             playwright-report/
           retention-days: 14
+
+  # Its own job, because it can write on PRs: it never checks out or runs code from the PR.
+  # A cancelled run says nothing, because a newer one is on its way. Forks only get the check.
+  comment:
+    name: Result on the PR
+    needs: free
+    if: >-
+      !cancelled() && github.event_name != 'push' && !github.event.pull_request.head.repo.fork &&
+      (needs.free.result == 'success' || needs.free.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@v9
+        env:
+          RESULT: ${{ needs.free.result }}
+          SUMMARY: ${{ needs.free.outputs.summary }}
+          REPORT: ${{ needs.free.outputs.report }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const { RESULT, SUMMARY, REPORT } = process.env;
+            // A run started by comment or by hand has no PR in its event.
+            const pr = context.payload.pull_request ?? (await github.rest.pulls.list({
+              owner, repo, state: 'open', head: `${owner}:${context.ref.replace('refs/heads/', '')}`,
+            })).data[0];
+            if (!pr) return core.info('This branch has no open PR.');
+
+            const marker = '<!-- e2e-results -->';
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const headline = RESULT === 'success' ? '✅ **E2E passed:**' : '❌ **E2E failed:**';
+            const commit = (context.payload.pull_request?.head.sha ?? context.sha).slice(0, 8);
+            const body = [
+              marker,
+              `${headline} ${SUMMARY || 'no test results were found. Open the full run to see why.'}`,
+              '',
+              `Commit \`${commit}\` · [Full run](${run})${REPORT ? ` · [Screenshots and report](${REPORT})` : ''}`,
+            ].join('\n');
+
+            // One comment per PR, updated after each run.
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 });
+            const old = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(marker));
+            if (old) await github.rest.issues.updateComment({ owner, repo, comment_id: old.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
