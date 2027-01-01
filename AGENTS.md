@@ -56,3 +56,15 @@ Set up the tests first: [tests/README.md](tests/README.md), [tests/phpstan/READM
 - Tests that also work with Pro go in `specs/shared`. Pro's E2E runs use them too.
 - Fix what PHPStan reports. Don't add it to the baseline.
 - In the PR, say what you tested and what you didn't.
+
+## Reviewing a pull request
+
+- **Check a claim before you report it.** Read the function you think is wrong, also when it is in WordPress. Examples: `esc_html()` and `esc_attr()` don't encode an entity twice, WordPress has its own `mb_substr()`, and unit tests undo their database changes.
+- **Say how it fails:** which user does what, and what goes wrong. This repo is public: for a security problem that the PR doesn't fix, name the place but not the steps of the attack.
+- **Report what this PR causes or makes worse.** If a problem was there before, say so in the comment, and only report it when it is serious.
+- **Look for the same gap nearby.** When a PR changes a permission or a check, its button, bulk action, AJAX action and REST route often need it too.
+- **Test odd input:** a hidden field, a list instead of text, an empty value, `0`, and PHP 8, which stops on wrong types.
+- **Report a bug fix without a test.**
+- **The same problem in several files is one comment.** Name the other files in it.
+- **Don't report** version numbers, `Stable tag` or changelog lines that don't match. That is done at release.
+- **E2E, unit tests and PHPStan are not required for merging,** so a skipped check doesn't block a PR.
