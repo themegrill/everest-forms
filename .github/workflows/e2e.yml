@@ -9,8 +9,22 @@ name: E2E
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: # Documents only: nothing to test.
+      - '**.md'
+      - '**/readme.txt'
+      - '**/changelog.txt'
+      - '**/CHANGELOG.txt'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
   push:
     branches: [pre-develop]
+    paths-ignore: # Documents only: nothing to test.
+      - '**.md'
+      - '**/readme.txt'
+      - '**/changelog.txt'
+      - '**/CHANGELOG.txt'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
 
 # This job runs code from the PR, so it can only read the repo and gets no secrets.
