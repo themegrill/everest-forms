@@ -112,3 +112,6 @@ add_filter(
 	10,
 	1
 );
+
+// Loaded on every request, as the usage log runs in cron.
+require_once __DIR__ . '/includes/evf-cross-promo.php';
