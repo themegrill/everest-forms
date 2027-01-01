@@ -5,18 +5,12 @@
  * @package EverestForms
  */
 
-// Require composer dependencies.
-require_once dirname( __FILE__ ) . '/../../vendor/autoload.php';
+// Load the test tools. The plugin loads its own packages itself.
+require_once __DIR__ . '/vendor/autoload.php';
 
-WP_Mock::setUsePatchwork( true );
-WP_Mock::bootstrap( array(
-	'mock_constants' => false,
-	'mock_functions' => false,
-	'mock_hooks'     => false,
-));
-
-// Load tests environment variables.
-Dotenv\Dotenv::createUnsafeImmutable( dirname( __DIR__ ) )->safeLoad();
+if ( ! getenv( 'WP_PHPUNIT__TESTS_CONFIG' ) ) {
+	putenv( 'WP_PHPUNIT__TESTS_CONFIG=' . dirname( __DIR__ ) . '/wp-tests-config.php' );
+}
 
 // Determine the tests directory (from a WP dev checkout).
 // Try the WP_TESTS_DIR environment variable first.
@@ -71,3 +65,6 @@ require $_tests_dir . '/includes/bootstrap.php';
 
 // Use existing behavior for wp_die during actual test execution.
 remove_filter( 'wp_die_handler', 'handle_wp_setup_failure' );
+
+// The plugin was installed in this same request, so load the capabilities it added to the roles.
+wp_roles()->for_site();

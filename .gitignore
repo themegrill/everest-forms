@@ -36,8 +36,9 @@ Thumbs.db
 everest-forms.zip
 
 # Unit tests
-/tests/.env
-/tests/wordpress
+/tests/phpunit/vendor
+/tests/phpunit/wordpress
+.phpunit.result.cache
 
 # Local agent / superpowers tooling
 .claude/settings.local.json

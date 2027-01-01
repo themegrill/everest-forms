@@ -1,0 +1,23 @@
+{
+	"name": "wpeverest/everest-forms-phpunit",
+	"description": "Tools for the unit tests. Separate from the plugin's own packages, which are committed and shipped.",
+	"license": "GPL-3.0-or-later",
+	"require": {
+		"phpunit/phpunit": "^9.6",
+		"roots/wordpress-core-installer": "^3.0",
+		"roots/wordpress-no-content": "^7.0",
+		"wp-phpunit/wp-phpunit": "^7.0",
+		"yoast/phpunit-polyfills": "^2.0 || ^3.0 || ^4.0"
+	},
+	"config": {
+		"platform": {
+			"php": "7.4"
+		},
+		"allow-plugins": {
+			"roots/wordpress-core-installer": true
+		}
+	},
+	"extra": {
+		"wordpress-install-dir": "wordpress"
+	}
+}

@@ -61,23 +61,13 @@
       "phpcbf -p"
     ],
     "test": [
-      "@test:reset",
-      "phpunit --verbose"
-    ],
-    "test:watch": [
-      "phpunit-watcher watch"
-    ],
-    "test:reset": [
-      "wp db reset --yes --path=tests/wordpress --color"
+      "@php tests/phpunit/vendor/bin/phpunit"
     ],
     "makepot": [
       "@makepot:audit --skip-audit"
     ],
     "makepot:audit": [
       "wp --allow-root i18n make-pot . --exclude=\".github,.wordpress-org,bin,node_modules,vendor,tests\" --slug=everest-forms"
-    ],
-    "post-update-cmd": [
-      "@php -r \"! file_exists( 'tests/.env' ) && copy( 'tests/.env.example', 'tests/.env' );\""
     ]
   },
   "extra": {

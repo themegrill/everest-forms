@@ -1,0 +1,61 @@
+# PHP unit tests, on the oldest PHP the current WordPress supports and on a new one.
+# See tests/README.md. Drafts and the Release PR (pre-develop -> develop) are skipped, like in e2e.yml.
+name: Unit tests
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [pre-develop]
+  workflow_dispatch:
+
+# This job runs code from the PR, so it can only read the repo and gets no secrets.
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.draft == false &&
+       !(github.head_ref == 'pre-develop' && github.base_ref == 'develop' &&
+         github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.4']
+    # A new push cancels the older run. On the job for the same reasons as in e2e.yml.
+    concurrency:
+      group: unit-${{ matrix.php }}-${{ github.event.pull_request.head.repo.fork && github.event.pull_request.number || github.head_ref || github.ref_name }}
+      cancel-in-progress: true
+    services:
+      database:
+        image: mariadb:lts
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_DATABASE: wordpress_test
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, gd, zip, exif
+          tools: composer
+          coverage: none
+
+      - name: Install the test tools
+        run: composer install --working-dir=tests/phpunit --prefer-dist --no-progress --no-interaction
+
+      - name: Run the tests
+        run: composer test
+        env:
+          WP_TESTS_DB_HOST: 127.0.0.1

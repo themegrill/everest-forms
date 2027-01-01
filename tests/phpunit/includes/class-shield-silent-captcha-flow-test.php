@@ -38,7 +38,7 @@ class Shield_Silent_Captcha_Flow_Tests extends WP_UnitTestCase {
 	/**
 	 * Setup.
 	 */
-	public function setUp() {
+	public function setUp(): void {
 		parent::setUp();
 		$_POST = array();
 	}
@@ -46,7 +46,7 @@ class Shield_Silent_Captcha_Flow_Tests extends WP_UnitTestCase {
 	/**
 	 * Teardown.
 	 */
-	public function tearDown() {
+	public function tearDown(): void {
 		if ( null !== $this->initial_errors_callback ) {
 			remove_filter( 'everest_forms_process_initial_errors', $this->initial_errors_callback, 10 );
 			$this->initial_errors_callback = null;
