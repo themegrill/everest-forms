@@ -114,7 +114,13 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 			$columns['date'] = esc_html__( 'Date Created', 'everest-forms' );
 		}
 
-		return apply_filters( 'everest_forms_entries_table_columns', $columns, $this->form_data );
+		$columns = apply_filters( 'everest_forms_entries_table_columns', $columns, $this->form_data );
+
+		if ( ! $this->get_bulk_actions() ) {
+			unset( $columns['cb'] );
+		}
+
+		return $columns;
 	}
 
 	/**
@@ -833,7 +839,39 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 			);
 		}
 
-		return apply_filters( 'everest_forms_entry_bulk_actions', $actions );
+		$actions = apply_filters( 'everest_forms_entry_bulk_actions', $actions );
+
+		foreach ( array_keys( $actions ) as $action ) {
+			$context = $this->get_bulk_action_context( $action );
+			$allowed = $this->form_id > 0
+				? current_user_can( "everest_forms_{$context}_form_entries", $this->form_id )
+				: current_user_can( "everest_forms_{$context}_entries" ) || current_user_can( "everest_forms_{$context}_others_entries" );
+
+			if ( ! $allowed ) {
+				unset( $actions[ $action ] );
+			}
+		}
+
+		return $actions;
+	}
+
+	/**
+	 * Get the permission a bulk action needs.
+	 *
+	 * @param string $action Bulk action.
+	 * @return string Either view, edit or delete.
+	 */
+	private function get_bulk_action_context( $action ) {
+		$contexts = array(
+			'star'   => 'view',
+			'unstar' => 'view',
+			'read'   => 'view',
+			'unread' => 'view',
+			'trash'  => 'delete',
+			'delete' => 'delete',
+		);
+
+		return isset( $contexts[ $action ] ) ? $contexts[ $action ] : 'edit';
 	}
 
 	/**
@@ -861,6 +899,15 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 				wp_safe_redirect( $sendback );
 				exit;
 			}
+
+			$cap = 'everest_forms_' . $this->get_bulk_action_context( $doaction ) . '_entry';
+
+			$entry_ids = array_filter(
+				$entry_ids,
+				function ( $entry_id ) use ( $cap ) {
+					return current_user_can( $cap, $entry_id );
+				}
+			);
 
 			switch ( $doaction ) {
 				case 'star':
@@ -1152,7 +1199,7 @@ class EVF_Admin_Entries_Table_List extends EVF_Base_List_Table {
 				<?php
 			}
 
-			if ( $num_entries['trash'] && isset( $_GET['status'] ) && 'trash' === $_GET['status'] && current_user_can( 'manage_everest_forms' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			if ( $num_entries['trash'] && isset( $_GET['status'] ) && 'trash' === $_GET['status'] && current_user_can( 'everest_forms_delete_form_entries', $this->form_id ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 				submit_button( __( 'Empty Trash', 'everest-forms' ), 'apply', 'delete_all', false );
 			}
 		}

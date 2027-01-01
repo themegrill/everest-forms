@@ -18,7 +18,7 @@ class EVF_Admin_Forms {
 	 */
 	public function __construct() {
 		add_action( 'admin_init', array( $this, 'actions' ) );
-		add_filter( 'wp_untrash_post_status', array( $this, 'untrash_form_status' ), 10, 2 );
+		add_filter( 'wp_untrash_post_status', array( $this, 'untrash_form_status' ), 10, 3 );
 		add_action( 'trashed_post', array( $this, 'remove_post_from_import_tracker' ), 10, 2 );
 	}
 
@@ -135,7 +135,7 @@ class EVF_Admin_Forms {
 		);
 
 		foreach ( $form_ids as $form_id ) {
-			if ( wp_delete_post( $form_id, true ) ) {
+			if ( current_user_can( 'everest_forms_delete_form', $form_id ) && wp_delete_post( $form_id, true ) ) {
 				++$count;
 			}
 		}
@@ -184,13 +184,19 @@ class EVF_Admin_Forms {
 	 *
 	 * @since 1.7.5
 	 *
-	 * @param string $new_status The new status of the post being restored.
-	 * @param int    $post_id    The ID of the post being restored.
+	 * @param string $new_status      The new status of the post being restored.
+	 * @param int    $post_id         The ID of the post being restored.
+	 * @param string $previous_status The status of the post before it was trashed.
 	 * @return string
 	 */
-	public function untrash_form_status( $new_status, $post_id ) {
-		return current_user_can( 'everest_forms_edit_forms', $post_id ) ? 'publish' : $new_status;
+	public function untrash_form_status( $new_status, $post_id, $previous_status = '' ) {
+		if ( 'everest_form' !== get_post_type( $post_id ) ) {
+			return $new_status;
+		}
+
+		return in_array( $previous_status, array( 'draft', 'inactive' ), true ) ? $previous_status : 'publish';
 	}
+
 	/**
 	 * Remove the post from form migrator import tracker.
 	 *
