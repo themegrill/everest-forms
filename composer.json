@@ -51,6 +51,12 @@
     "wpeverest/wpeverest-sniffs": "0.1.2"
   },
   "scripts": {
+    "phpstan": [
+      "@php tests/phpstan/vendor/bin/phpstan analyse -c tests/phpstan/phpstan.neon --memory-limit=2G"
+    ],
+    "phpstan:baseline": [
+      "@php tests/phpstan/vendor/bin/phpstan analyse -c tests/phpstan/phpstan.neon --memory-limit=2G --generate-baseline=tests/phpstan/baseline.neon"
+    ],
     "phpcs": [
       "phpcs -s -p"
     ],
@@ -61,23 +67,13 @@
       "phpcbf -p"
     ],
     "test": [
-      "@test:reset",
-      "phpunit --verbose"
-    ],
-    "test:watch": [
-      "phpunit-watcher watch"
-    ],
-    "test:reset": [
-      "wp db reset --yes --path=tests/wordpress --color"
+      "@php tests/phpunit/vendor/bin/phpunit"
     ],
     "makepot": [
       "@makepot:audit --skip-audit"
     ],
     "makepot:audit": [
       "wp --allow-root i18n make-pot . --exclude=\".github,.wordpress-org,bin,node_modules,vendor,tests\" --slug=everest-forms"
-    ],
-    "post-update-cmd": [
-      "@php -r \"! file_exists( 'tests/.env' ) && copy( 'tests/.env.example', 'tests/.env' );\""
     ]
   },
   "extra": {

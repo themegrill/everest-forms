@@ -40,7 +40,7 @@ class EVF_Form_Task_Coupon_Security_Test extends WP_UnitTestCase {
 	/**
 	 * Setup test.
 	 */
-	public function setUp() {
+	public function setUp(): void {
 		parent::setUp();
 
 		$this->form_id = $this->factory->post->create(
@@ -89,7 +89,7 @@ class EVF_Form_Task_Coupon_Security_Test extends WP_UnitTestCase {
 	/**
 	 * Tear down test.
 	 */
-	public function tearDown() {
+	public function tearDown(): void {
 		if ( $this->unlocked_coupon_field ) {
 			$this->unlocked_coupon_field->is_pro = true;
 			$this->unlocked_coupon_field         = null;

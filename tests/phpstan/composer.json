@@ -1,0 +1,15 @@
+{
+	"name": "everest-forms/phpstan",
+	"description": "Tools for checking the PHP code with PHPStan. Separate from the plugin's own packages, because its vendor folder is committed and shipped.",
+	"license": "GPL-3.0-or-later",
+	"require": {
+		"php": ">=7.4",
+		"phpstan/phpstan": "^2.0",
+		"szepeviktor/phpstan-wordpress": "^2.0"
+	},
+	"config": {
+		"allow-plugins": false,
+		"platform": { "php": "7.4.33" },
+		"sort-packages": true
+	}
+}

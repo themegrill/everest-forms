@@ -36,7 +36,7 @@ class EVF_Smart_Tags_Security_Test extends WP_UnitTestCase {
 	/**
 	 * Setup test.
 	 */
-	public function setUp() {
+	public function setUp(): void {
 		parent::setUp();
 
 		$this->post_id = $this->factory->post->create( array( 'post_status' => 'publish' ) );
@@ -80,7 +80,7 @@ class EVF_Smart_Tags_Security_Test extends WP_UnitTestCase {
 	/**
 	 * Tear down test.
 	 */
-	public function tearDown() {
+	public function tearDown(): void {
 		wp_delete_post( $this->post_id, true );
 		wp_delete_post( $this->form_id, true );
 		$_POST = array();

@@ -23,7 +23,7 @@ final class EverestForms {
 	 *
 	 * @var string
 	 */
-	public $version = '3.7.1';
+	public $version = '3.7.2';
 
 	/**
 	 * The single instance of the class.

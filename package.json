@@ -1,7 +1,7 @@
 {
   "name": "everest-forms",
   "title": "Everest Forms",
-  "version": "3.7.1",
+  "version": "3.7.2",
   "homepage": "https://github.com/wpeverest/everest-forms/",
   "repository": {
     "type": "git",
@@ -23,10 +23,8 @@
     "prelint-php": "wp-env run composer 'install --no-interaction'",
     "lint-php": "wp-env composer run-script phpcs",
     "test-php": "npm run lint-php && npm run test-unit-php",
-    "test-php:watch": "wp-env run composer run-script test:watch",
-    "pretest-unit-php": "wp-env start",
-    "test-unit-php": "wp-env run phpunit 'phpunit --configuration=/var/www/html/wp-content/plugins/everest-forms/phpunit.xml.dist --verbose'",
-    "test:e2e": "playwright test --config=tests/e2e/playwright.config.ts"
+    "test-unit-php": "composer test --",
+    "test:e2e": "npm --prefix tests/e2e test --"
   },
   "devDependencies": {
     "@babel/core": "7.25.2",

@@ -1,0 +1,17 @@
+{
+  "name": "everest-forms-e2e",
+  "private": true,
+  "description": "Tools for the E2E tests only. Kept out of the root package.json because @wordpress/env is large and nothing else needs it.",
+  "scripts": {
+    "env:start": "wp-env start",
+    "env:stop": "wp-env stop",
+    "env:destroy": "wp-env destroy",
+    "test": "playwright test --project=free",
+    "test:smoke": "playwright test --project=free:smoke"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.8",
+    "@wordpress/env": "^11.17.0"
+  }
+}

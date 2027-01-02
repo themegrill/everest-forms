@@ -67,7 +67,10 @@ class EVF_Entry_CSV_Exporter_Likert_Test extends WP_UnitTestCase {
 	public function create_fixtures() {
 		include_once EVF_ABSPATH . 'includes/export/class-evf-entry-csv-exporter.php';
 
+		wp_set_current_user( 1 ); // Creating a form needs an admin.
 		$this->form_id = evf()->form->create( 'Likert export test form' );
+		wp_set_current_user( 0 );
+		$this->assertNotEmpty( $this->form_id );
 		$this->set_input_type( 'radio' );
 	}
 

@@ -42,7 +42,10 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 		wp_mkdir_p( $upload_dir['basedir'] );
 		$this->uploads_dir = wp_normalize_path( realpath( $upload_dir['basedir'] ) );
 
+		wp_set_current_user( 1 ); // Creating a form needs an admin.
 		$this->form_id = evf()->form->create( 'Entry delete test form' );
+		wp_set_current_user( 0 );
+		$this->assertNotEmpty( $this->form_id );
 		$data          = json_decode( get_post_field( 'post_content', $this->form_id ), true );
 
 		// A text field whose meta key matches the old /signature_/ pattern, a real
@@ -220,8 +223,7 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 
 		$this->delete_entry_with_meta( array( 'signature_1' => $own ) );
 
-		// PHPUnit 7.5 (pinned in composer.lock) names this assertFileNotExists().
-		$this->assertFileNotExists( $own );
+		$this->assertFileDoesNotExist( $own );
 	}
 
 	/**
@@ -253,7 +255,7 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 		$this->insert_entry( array( 'file_upload' => $this->form_upload_url() . '/report.pdf.jpg' ), 'draft' );
 		$this->delete_entry_with_meta( array( 'file_upload' => $this->form_upload_url() . '/report.pdf' ) );
 
-		$this->assertFileNotExists( $file );
+		$this->assertFileDoesNotExist( $file );
 	}
 
 	/**
@@ -265,7 +267,7 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 
 		$this->delete_entry_with_meta( array( 'file_upload' => $url ) );
 
-		$this->assertFileNotExists( $file );
+		$this->assertFileDoesNotExist( $file );
 	}
 
 	/**
@@ -282,7 +284,7 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 
 		$this->delete_entry_with_meta( array( 'file_upload' => $root_url . $older . "\n" . $root_url . $other ) );
 
-		$this->assertFileNotExists( $root_dir . $older );
+		$this->assertFileDoesNotExist( $root_dir . $older );
 		$this->assertFileExists( $root_dir . $other );
 	}
 
@@ -386,7 +388,7 @@ class EVF_Form_Task_Entry_Delete_Test extends WP_UnitTestCase {
 		);
 
 		$this->assertNull( get_post( $attachment_id ) );
-		$this->assertFileNotExists( $file );
+		$this->assertFileDoesNotExist( $file );
 	}
 
 	/**

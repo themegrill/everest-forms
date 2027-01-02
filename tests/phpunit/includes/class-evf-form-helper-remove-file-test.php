@@ -195,10 +195,10 @@ class EVF_Form_Helper_Remove_File_Test extends WP_UnitTestCase {
 		FormHelper::remove_file( $this->uploads_url . '/everest_forms_uploads/1-evftest/report-uploads.pdf' );
 		FormHelper::remove_file( set_url_scheme( $this->uploads_url, 'https' ) . '/everest_forms_uploads/1-evftest/evf-remove-file-https.pdf' );
 
-		$this->assertFileNotExists( $upload );
-		$this->assertFileNotExists( $signature );
-		$this->assertFileNotExists( $named );
-		$this->assertFileNotExists( $scheme );
+		$this->assertFileDoesNotExist( $upload );
+		$this->assertFileDoesNotExist( $signature );
+		$this->assertFileDoesNotExist( $named );
+		$this->assertFileDoesNotExist( $scheme );
 	}
 
 	/**
@@ -217,12 +217,12 @@ class EVF_Form_Helper_Remove_File_Test extends WP_UnitTestCase {
 		FormHelper::remove_file( $draft_url );
 
 		$this->assertFileExists( $used );
-		$this->assertFileNotExists( $draft );
+		$this->assertFileDoesNotExist( $draft );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		FormHelper::remove_file( $used_url );
 
-		$this->assertFileNotExists( $used );
+		$this->assertFileDoesNotExist( $used );
 	}
 
 	/**

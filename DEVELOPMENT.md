@@ -180,14 +180,9 @@ This creates a ZIP file ready to install on WordPress.
 
 ### PHP Unit Tests
 
-Run all PHP tests:
+They need a test database and their own tools once. See [tests/README.md](tests/README.md).
 ```bash
-npm run test-unit-php
-```
-
-Watch tests (auto-rerun on changes):
-```bash
-npm run test-php:watch
+composer test
 ```
 
 ### PHP Code Standards
@@ -251,7 +246,6 @@ npm run lint:js
 | `npm run lint:js` | Lint JavaScript files |
 | `npm run makepot` | Generate translation files |
 | `npm run test-unit-php` | Run PHP unit tests |
-| `npm run test-php:watch` | Watch and run PHP tests |
 
 ### Grunt Tasks
 

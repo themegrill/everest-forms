@@ -1,0 +1,48 @@
+# Checks the plugin's PHP code without running it. See README.md in this folder.
+includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+	- baseline.neon
+
+parameters:
+	level: 1
+	# The versions the plugin supports.
+	phpVersion:
+		min: 70200
+		max: 80499
+	tmpDir: .cache
+	paths:
+		- ../../everest-forms.php
+		- ../../uninstall.php
+		- ../../includes
+		- ../../addons
+		- ../../templates
+	excludePaths:
+		analyse:
+			- ../../includes/libraries
+			# These build on page builders that are not installed here, so PHPStan can't check them.
+			- ../../addons/BeaverBuilder
+			- ../../addons/BricksBuilder
+			- ../../addons/DiviBuilder
+			- ../../addons/OxygenBuilder
+			- ../../addons/WPBakeryBuilder
+			- ../../includes/elementor
+	scanDirectories:
+		- ../../vendor
+	bootstrapFiles:
+		- constants.php
+	dynamicConstantNames:
+		- EVF_DEV
+		- EVF_TEMPLATE_DEBUG_MODE
+		- EVF_VERSION
+	# Fixing an old problem must not fail the check.
+	reportUnmatchedIgnoredErrors: false
+	ignoreErrors:
+		- '#Elementor\\#'
+		# Templates and views get their variables from the file that includes them.
+		-
+			identifier: variable.undefined
+			paths:
+				- ../../addons/*/views/*
+				- ../../includes/admin/views/*
+				- ../../includes/templates/*
+				- ../../templates/*

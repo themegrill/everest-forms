@@ -1,12 +1,13 @@
 # Everest Forms — E2E suite
 
-Playwright, Chromium only. Thirty `@fresh` tests. Half cover the basics —
-activation, settings persistence, form creation — and half are regression
-guards for specific changes shipped between **3.4.8 and 3.6.0**, each traced to
-its changelog entry in the spec's `@source`. This is still a **starting** suite
-— see "What is not covered" below before trusting a green run.
+Playwright, Chromium only. The tests cover the core flows (build a form, submit
+it, emails, validation, uploads, entries) and guard specific bugs fixed since
+3.4.8, each traced to its changelog entry in the spec's `@source`. See "What is
+not covered" below before trusting a green run.
 
 ### Regression guards by release
+
+In `specs/shared/` unless the path says `free/`.
 
 | Release | Change | Spec |
 |---|---|---|
@@ -17,47 +18,59 @@ its changelog entry in the spec's `@source`. This is still a **starting** suite
 | 3.6.0 | Revamped Style Customizer — panel structure | `style-customizer/style-customizer-v2` |
 | 3.6.0 | Revamped Style Customizer — a preset reaches the form | `style-customizer/color-preset-reaches-front-end` |
 | 3.5.3 | CAPTCHA language reset to English (UK) after saving | `settings/captcha-language-persists` |
-| 3.5.3 | Hide "Add Repeater Row" when Pro is inactive | `builder/pro-gated-controls` |
+| 3.5.3 | Hide "Add Repeater Row" when Pro is inactive | `free/builder/pro-gated-controls` |
 | 3.5.3 | Field settings tabs needed a double-click | `builder/field-option-groups` |
 | 3.5.3 | Renamed Payment menu to Payments | `admin/menus-and-pages` |
 | 3.5.3 | Active addons list in System Info | `admin/menus-and-pages` |
-| 3.5.0 | Conditional logic showcased as a Pro feature | `builder/pro-gated-controls` |
+| 3.5.0 | Conditional logic showcased as a Pro feature | `free/builder/pro-gated-controls` |
 | 3.5.0 | Export and Print on the free Analytics page | `admin/menus-and-pages` |
+
 
 ## Running it
 
-```bash
-npm run test:e2e                 # everything
-npm run test:e2e -- --grep @fresh   # the tier CI runs
-```
-
-Or through the QA platform, which is what CI uses:
+The tests run on a clean WordPress in Docker with the built plugin, on <http://localhost:8892> (admin / password). You need Docker running.
 
 ```bash
-node <themegrill-qa>/scripts/run-suite.mjs --tier fresh --json
+npm run build                 # in the plugin folder; again after each code change
+cd tests/e2e
+npm ci                        # first time only
+npx playwright install chromium
+npm run env:start
+npm test                      # everything
+npm run test:smoke            # only: does the plugin work at all?
+npx playwright test --project=free --no-deps emails   # one spec, without resetting the site
 ```
 
-## Configuration
+`npm test` resets the site, creates a form on a page, runs the smoke test, then the rest. If the smoke test fails, the rest does not run. After a failure, the screenshot, trace and `debug.log` are in `test-results/`.
 
-Credentials come from `.themegrill-qa/.env.local` (gitignored). `env.ts` owns
-the precedence chain and documents it; the short version is that
-`run-suite.mjs`'s `TGQA_*` wins, then `EVEREST_FORMS_*`, then `WP_*`, then a
-local default for the base URL only. Credentials never get a default — a
-missing one throws with instructions rather than timing out on a login screen.
+- The plugin only builds in a folder named `everest-forms`.
+- Port taken? Set `WP_ENV_PORT` for both `env:start` and `test`.
+- Creating a form from a template needs internet access, because the plugin downloads its template list.
+- `npm run env:stop` stops the site, `npm run env:destroy` removes it.
 
-The suite needs Everest Forms to be **active** on the target site. It does not
-activate it, because a suite that changes which plugins are on is a suite that
-cannot be trusted to have tested the configuration you asked about.
+## On GitHub
 
-## Tiers
+`.github/workflows/e2e.yml` runs everything when a PR is ready for review, on each push after that, and after a merge into `pre-develop`. It skips drafts and the Release PR. It is not a required check.
 
-Tagging is in the test *title*, because that is what `--grep` matches.
+To run it again without a push, comment `@tg-autopilot e2e` on a line of its own. You need write access, and the PR must be ready for review and not from a fork. The command works once `e2e-comment.yml` and `e2e.yml` are on `develop`.
 
-- `@fresh` — runs against any WordPress with the plugin active. No seeded content.
-- `@demo` — needs a demo-imported site. Nothing uses this yet.
+The result is posted as one comment on the PR, which each new run updates. PRs from forks only get the check.
 
-Area tags (`@activation`, `@settings`, `@forms`) match the `area_paths` keys in
-`.themegrill-qa/suite.json`, which is how CI narrows a run to what a diff touches.
+After a failure, download `e2e-results` from the run's page (kept for 14 days) and open a trace with `npx playwright show-trace <trace.zip>`.
+
+## Where a test goes
+
+| Folder | For |
+|---|---|
+| `specs/smoke/` | Does the plugin work at all? |
+| `specs/shared/` | Features in the free plugin that must also work with Pro active |
+| `specs/free/` | Things that are only true without Pro |
+
+`utils/forms.ts` has the shortest way in: `createContactForm()` for a form on a page, `page` as the admin and `visitor` as someone not logged in. `mu-plugins/evf-e2e-helpers.php` creates that data and keeps emails instead of sending them. It exists only on the test site.
+
+`utils/people.ts` logs in as someone with fewer rights, to test who may open what. `security/entry-access` shows how.
+
+Break the feature on purpose and see the new test fail before you trust it.
 
 ## Conventions
 
@@ -89,10 +102,10 @@ Recorded because each cost a debugging cycle and the DOM gives no hint:
 - **`locator.innerText()` auto-waits for the element to exist.** Reading a
   possibly-absent element (`#login_error`, a notice, an error banner) costs the
   full actionability timeout every time it is absent — which is usually the
-  passing path. Call `count()` first. This is invisible locally whenever a
-  cached `.auth/admin.json` skips the code, and fatal on CI where every run is
-  cold: delete `tests/e2e/.auth/` before trusting a local run of anything in
-  `auth.setup.ts`.
+  passing path. Call `count()` first.
+- **`browser.newContext()` is not logged out.** Playwright passes the project's
+  admin login on to it. Use the `visitor` fixture, or
+  `browser.newContext(ANONYMOUS)`.
 - **`networkidle` is not a save signal in the builder.** It is a long-lived page
   that keeps chattering, so the wait resolves immediately and a following
   navigation races the write — the field you just added is silently discarded.
@@ -135,44 +148,24 @@ Recorded because each cost a debugging cycle and the DOM gives no hint:
 
 Honest gaps, roughly in priority order:
 
-1. **Email notifications.** Everest Forms is a forms plugin; half its promises
-   are email-shaped, and none of them are asserted. Needs a mail catcher.
+1. **Email breadth.** `submission/emails` covers one owner and one visitor
+   email. Attachments, CC/BCC, templates and conditional emails are not covered.
 2. **Style Customizer breadth.** `color-preset-reaches-front-end` proves the
    pipeline works for one free colour preset. The per-property coverage the
    v1→v2 fix history argues for — typography, spacing, borders, per-element
    overrides — is all Pro-gated and untestable on a free install.
 3. **Capability boundaries** — the own-vs-others split on forms and entries.
 4. **Upgrade routines.** 14 versioned steps, none exercised.
-5. **Field-level validation.** Required/email/phone/number/file rules are
-   configured by the settings specs but never exercised against a submission.
-6. **Entries management** — export, delete, bulk actions, the single-entry view.
+5. **Field-level validation** beyond required and email: phone, number, file.
+6. **Entries management** beyond view, trash and delete: export, bulk actions.
 7. **The 3.6.1 Country smart-tag fix.** Attempted and abandoned: the fix lives in
    the array-shaped branch of `EVF_Smart_Tags::process()`, and neither reachable
    free surface gets there — the success message never runs smart tags, and the
    redirect URL field strips the tag's braces on save. It is very likely only
-   observable through an email notification, so it needs a mail catcher. A first
+   observable through an email notification, which `mailbox()` can now read. A first
    version of this spec passed identically with the fix present and reverted;
    it was deleted rather than kept, because a guard that cannot fail is worse
    than no guard.
 
-A green run means "the plugin activates, its admin screens render, settings
-save, a form can be created, and the specific things fixed between 3.4.8 and
-3.6.0 are still fixed". It does not mean the product works.
-
-## Site state
-
-Specs that change site state restore it: the settings specs capture and put
-back the original option value, the builder fixture trashes the form it
-created, and the published-form fixture force-deletes its host page.
-
-Two things still accumulate on a long-lived QA site, both deliberate:
-
-- **Forms are trashed, not permanently deleted** — that is exactly what the row
-  action a user clicks does, and the fixture uses the real one.
-- **Entries survive their form.** Deleting a form does *not* cascade to
-  `wp_evf_entries`, so a submission spec's entry outlives the form it was
-  submitted to and becomes orphaned. Verified against 3.6.0; worth knowing
-  before reading anything into old rows.
-
-Neither affects correctness — every spec keys on a per-run unique stamp rather
-than on counts — but empty the Trash and prune `wp_evf_entries` occasionally.
+A green run means the core flows work and the specific bugs listed above are still
+fixed. It does not mean everything works.

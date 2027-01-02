@@ -6,20 +6,6 @@
  */
 class Core_Functions_Tests extends WP_UnitTestCase {
 
-	public function setUp() {
-		\WP_Mock::setUp();
-	}
-
-	public function tearDown() {
-		\WP_Mock::tearDown();
-	}
-
-	public function test_wordpress_and_plugin_are_loaded() {
-		$this->assertTrue( function_exists( 'do_action' ) );
-		$this->assertTrue( function_exists( 'evf' ) );
-		$this->assertTrue( class_exists( 'EverestForms' ) );
-	}
-
 	/**
 	 * Test evf string translation function.
 	 *
@@ -31,52 +17,52 @@ class Core_Functions_Tests extends WP_UnitTestCase {
 		$value = evf_string_translation( 10, 'first_name', 'john', 'home' );
 		$this->assertEquals( 'john', $value, 'Value should not change when WPML doens\'t exit' );
 
-		\WP_Mock::userFunction(
-			'icl_t',
-			array(
-				'args'   => array( 'everest_forms_10', 'first_name', 'john' ),
-				'times'  => 1,
-				'return' => 'doe',
-			)
-		);
+		// Stand in for WPML's translation function.
+		function icl_t( $context, $name, $value ) {
+			return array( 'everest_forms_10', 'first_name', 'john' ) === array( $context, $name, $value ) ? 'doe' : $value;
+		}
+
 		$value = evf_string_translation( 10, 'first_name', 'john' );
 		$this->assertEquals( 'doe', $value, 'Value shoud change when WPML exists' );
 	}
 
 	/**
-	 * Test evf process hyperlink syntax function.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @return void
+	 * [text](address) becomes a link. Other text stays as it is.
 	 */
 	public function test_evf_process_hyperlink_syntax() {
-		$text = evf_process_hyperlink_syntax( 'Hello', false );
-		$this->assertEquals( 'Hello', $text, 'Value shoud not change when hyperlink not exists.' );
+		$this->assertSame( 'Hello', evf_process_hyperlink_syntax( 'Hello' ) );
 
-		$text = evf_process_hyperlink_syntax( 'Hello', true );
-		$this->assertEquals( 'Hello', $text, 'Value shoud not change when hyperlink not exists.' );
+		$text = evf_process_hyperlink_syntax( 'Read [our terms](https://example.com/terms) first' );
+		$this->assertStringContainsString( 'href="https://example.com/terms"', $text );
+		$this->assertStringContainsString( '>our terms</a> first', $text );
+		$this->assertStringNotContainsString( '[', $text );
+
+		$this->assertSame( 'https://example.com', evf_process_hyperlink_syntax( '[Site](https://example.com)', true ), 'Only the address is kept for plain text.' );
 	}
 
 	/**
-	 * Test process syntaxes function.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @return void
+	 * A link to a page by its ID opens that page.
+	 */
+	public function test_link_to_a_page_by_its_id() {
+		$page_id = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$text    = evf_process_hyperlink_syntax( "[Policy](?page_id=$page_id)" );
+
+		$this->assertStringContainsString( 'href="' . get_page_link( $page_id ) . '"', $text );
+		$this->assertStringContainsString( "data-page-id=\"$page_id\"", $text );
+	}
+
+	/**
+	 * Links and styles work together, and HTML typed in a label is not run.
 	 */
 	public function test_evf_process_syntaxes() {
-		$text = evf_process_syntaxes( 'label', true, true );
-		$this->assertEquals( 'label', $text, 'Value shoud not change.' );
+		$text = evf_process_syntaxes( ' I accept the `new` [terms](https://example.com) <script>alert(1)</script> ' );
 
-		$text = evf_process_syntaxes( 'label', false, true );
-		$this->assertEquals( 'label', $text, 'Value shoud not change.' );
+		$this->assertStringStartsWith( 'I accept the <i>new</i> <a ', $text );
+		$this->assertStringContainsString( '>terms</a>', $text );
+		$this->assertStringContainsString( '&lt;script&gt;', $text );
+		$this->assertStringNotContainsString( '<script>', $text );
 
-		$text = evf_process_syntaxes( 'label', true, false );
-		$this->assertEquals( 'label', $text, 'Value shoud not change.' );
-
-		$text = evf_process_syntaxes( 'label', false, false );
-		$this->assertEquals( 'label', $text, 'Value shoud not change.' );
+		$this->assertSame( ' <b>label</b> ', evf_process_syntaxes( ' <b>label</b> ', false, false ), 'Spaces and HTML are kept when asked.' );
 	}
 
 	/**
@@ -92,15 +78,12 @@ class Core_Functions_Tests extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test process italic syntax function.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @return void
+	 * Text between backticks is italic, and \` stays a normal backtick.
 	 */
 	public function test_evf_process_italic_syntax() {
-		$text = evf_process_italic_syntax("Label" );
-		$this->assertEquals("Label", $text, 'Value should change' );
+		$this->assertSame( 'Label', evf_process_italic_syntax( 'Label' ) );
+		$this->assertSame( 'A <i>nice</i> <i>label</i>', evf_process_italic_syntax( 'A `nice` `label`' ) );
+		$this->assertSame( 'Not `italic`', evf_process_italic_syntax( 'Not \\`italic\\`' ) );
 	}
 
 	/**
