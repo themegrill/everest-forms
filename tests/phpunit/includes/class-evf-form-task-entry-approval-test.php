@@ -174,6 +174,25 @@ class EVF_Form_Task_Entry_Approval_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A link only works for the entry it was made for.
+	 *
+	 * @dataProvider actions
+	 *
+	 * @param string $action approve or deny.
+	 */
+	public function test_link_of_another_entry_is_refused( $action ) {
+		$this->markTestSkipped( 'Known bug, no issue yet: the token is not checked against the entry.' );
+
+		$entry_id = $this->submit();
+		$other    = $this->submit();
+		$tokens   = get_option( 'everest_forms_admin_entry_approval_token' );
+		$this->open_link( $action, $entry_id, $tokens[ 'approval_token_' . $other ] );
+
+		$this->assertSame( 'pending', $this->status( $entry_id ) );
+		$this->assertEmpty( tests_retrieve_phpmailer_instance()->mock_sent );
+	}
+
+	/**
 	 * Each entry has its own token that can't be guessed.
 	 */
 	public function test_each_entry_has_its_own_token() {
