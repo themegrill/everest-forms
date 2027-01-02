@@ -12,14 +12,6 @@ defined( 'ABSPATH' ) || exit;
 						$form_id = isset( $_GET['form_id'] ) ? absint( $_GET['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 					?>
 				</head>
-				<?php
-				if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'everest_forms_view_forms' ) ) {
-					echo '<div style="width: 100%; height: 100vh; display: flex; justify-content: center; align-items: center; font-size: 20px; font-weight: 600;">';
-					echo __( "You don't have permission to view this page.", 'everest-forms' );
-					echo '</div>';
-					exit;
-				}
-				?>
 				<body class="evf-multi-device-form-preview">
 			<div id="nav-menu-header">
 			<div class="evf-brand-logo evf-px-2">
