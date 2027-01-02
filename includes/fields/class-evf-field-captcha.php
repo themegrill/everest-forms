@@ -157,8 +157,8 @@ class EVF_Field_Captcha extends EVF_Form_Fields {
 		);
 		foreach ( $questions as $key => $value ) {
 			$questions_field .= '<li data-key="' . absint( $key ) . '">';
-			$questions_field .= sprintf( '<div class="question-wrap"><input type="text" name="form_fields[%s][questions][%s][question]" value="%s" class="question" placeholder="%s"><a class="add" href="#"><i class="dashicons dashicons-plus"></i></a></div>', $field['id'], $key, esc_attr( $value['question'] ), esc_html__( 'Question', 'everest-forms' ) );
-			$questions_field .= sprintf( '<div class="answer-wrap"><input type="text" name="form_fields[%s][questions][%s][answer]" value="%s" class="answer" placeholder="%s"><a class="remove" href="#"><i class="dashicons dashicons-minus"></i></a></div>', $field['id'], $key, esc_attr( $value['answer'] ), esc_html__( 'Answer', 'everest-forms' ) );
+			$questions_field .= sprintf( '<div class="question-wrap"><input type="text" name="form_fields[%s][questions][%s][question]" value="%s" class="question" placeholder="%s"><a class="add" href="#"><i class="dashicons dashicons-plus"></i></a></div>', esc_attr( $field['id'] ), esc_attr( $key ), esc_attr( $value['question'] ), esc_html__( 'Question', 'everest-forms' ) );
+			$questions_field .= sprintf( '<div class="answer-wrap"><input type="text" name="form_fields[%s][questions][%s][answer]" value="%s" class="answer" placeholder="%s"><a class="remove" href="#"><i class="dashicons dashicons-minus"></i></a></div>', esc_attr( $field['id'] ), esc_attr( $key ), esc_attr( $value['answer'] ), esc_html__( 'Answer', 'everest-forms' ) );
 			$questions_field .= '</li>';
 		}
 		$questions_field .= '</ul>';

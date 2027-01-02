@@ -419,7 +419,7 @@ class EVF_Builder_Settings extends EVF_Builder_Page {
 				</div>
 				<?php
 
-				echo '<div class="evf-content-email-settings-inner ' . esc_attr( $hidden_class ) . '" data-connection_id=' . esc_attr( $connection_id ) . '>';
+				echo '<div class="evf-content-email-settings-inner ' . esc_attr( $hidden_class ) . '" data-connection_id="' . esc_attr( $connection_id ) . '">';
 
 				everest_forms_panel_field(
 					'text',

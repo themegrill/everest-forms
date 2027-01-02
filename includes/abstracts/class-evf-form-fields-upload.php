@@ -1324,7 +1324,7 @@ abstract class EVF_Form_Fields_Upload extends EVF_Form_Fields {
 					<?php
 				}
 				?>
-				<input type="hidden" class="deleted-input" name="<?php echo $delete_input_name; ?>" value='' />
+				<input type="hidden" class="deleted-input" name="<?php echo esc_attr( $delete_input_name ); ?>" value='' />
 				<?php
 			}
 			?>

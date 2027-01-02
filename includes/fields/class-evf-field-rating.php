@@ -140,12 +140,12 @@ class EVF_Field_Rating extends EVF_Form_Fields {
 		);
 
 		$default = ! empty( $field[ $name ] ) ? $field[ $name ] : 'star';
-		$fld     = '<div class="everest-forms-rating-icon-container" data-field-id="' . $field['id'] . '">';
-		$fld    .= sprintf( '<input type="radio" id="rating-star-' . $field['id'] . '" name="form_fields[%s][%s]" value="star" %s/><label for="rating-star-' . $field['id'] . '">' . $this->get_icon_svg( 'full-star' ) . '</label>', $field['id'], $name, checked( 'star', $default, false ) );
-		$fld    .= sprintf( '<input type="radio" id="rating-heart-' . $field['id'] . '" name="form_fields[%s][%s]" value="heart" %s/><label for="rating-heart-' . $field['id'] . '">' . $this->get_icon_svg( 'heart' ) . '</label>', $field['id'], $name, checked( 'heart', $default, false ) );
-		$fld    .= sprintf( '<input type="radio" id="rating-thumb-' . $field['id'] . '" name="form_fields[%s][%s]" value="thumb" %s/><label for="rating-thumb-' . $field['id'] . '">' . $this->get_icon_svg( 'thumb' ) . '</label>', $field['id'], $name, checked( 'thumb', $default, false ) );
-		$fld    .= sprintf( '<input type="radio" id="rating-smiley-' . $field['id'] . '" name="form_fields[%s][%s]" value="smiley" %s/><label for="rating-smiley-' . $field['id'] . '">' . $this->get_icon_svg( 'smiley' ) . '</label>', $field['id'], $name, checked( 'smiley', $default, false ) );
-		$fld    .= sprintf( '<input type="radio" id="rating-bulb-' . $field['id'] . '" name="form_fields[%s][%s]" value="bulb" %s/><label for="rating-bulb-' . $field['id'] . '">' . $this->get_icon_svg( 'bulb' ) . '</label>', $field['id'], $name, checked( 'bulb', $default, false ) );
+		$fld     = '<div class="everest-forms-rating-icon-container" data-field-id="' . esc_attr( $field['id'] ) . '">';
+		$fld    .= sprintf( '<input type="radio" id="rating-star-' . esc_attr( $field['id'] ) . '" name="form_fields[%s][%s]" value="star" %s/><label for="rating-star-' . esc_attr( $field['id'] ) . '">' . $this->get_icon_svg( 'full-star' ) . '</label>', esc_attr( $field['id'] ), $name, checked( 'star', $default, false ) );
+		$fld    .= sprintf( '<input type="radio" id="rating-heart-' . esc_attr( $field['id'] ) . '" name="form_fields[%s][%s]" value="heart" %s/><label for="rating-heart-' . esc_attr( $field['id'] ) . '">' . $this->get_icon_svg( 'heart' ) . '</label>', esc_attr( $field['id'] ), $name, checked( 'heart', $default, false ) );
+		$fld    .= sprintf( '<input type="radio" id="rating-thumb-' . esc_attr( $field['id'] ) . '" name="form_fields[%s][%s]" value="thumb" %s/><label for="rating-thumb-' . esc_attr( $field['id'] ) . '">' . $this->get_icon_svg( 'thumb' ) . '</label>', esc_attr( $field['id'] ), $name, checked( 'thumb', $default, false ) );
+		$fld    .= sprintf( '<input type="radio" id="rating-smiley-' . esc_attr( $field['id'] ) . '" name="form_fields[%s][%s]" value="smiley" %s/><label for="rating-smiley-' . esc_attr( $field['id'] ) . '">' . $this->get_icon_svg( 'smiley' ) . '</label>', esc_attr( $field['id'] ), $name, checked( 'smiley', $default, false ) );
+		$fld    .= sprintf( '<input type="radio" id="rating-bulb-' . esc_attr( $field['id'] ) . '" name="form_fields[%s][%s]" value="bulb" %s/><label for="rating-bulb-' . esc_attr( $field['id'] ) . '">' . $this->get_icon_svg( 'bulb' ) . '</label>', esc_attr( $field['id'] ), $name, checked( 'bulb', $default, false ) );
 		$fld    .= '</div>';
 
 		$this->field_element(

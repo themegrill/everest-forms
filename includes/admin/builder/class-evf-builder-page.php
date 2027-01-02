@@ -62,6 +62,14 @@ if ( ! class_exists( 'EVF_Builder_Page', false ) ) :
 			$this->form      = evf()->form->get( $form_id );
 			$this->form_data = is_object( $this->form ) ? evf_decode( $this->form->post_content ) : array();
 
+			if ( ! empty( $this->form_data['form_fields'] ) ) {
+				foreach ( $this->form_data['form_fields'] as $key => $field ) {
+					if ( isset( $field['id'] ) && ( ! is_scalar( $field['id'] ) || preg_match( '/["\'<>`=\[\]]/', $field['id'] ) ) ) {
+						$this->form_data['form_fields'][ $key ]['id'] = preg_replace( '/["\'<>`=\[\]]/', '', $key );
+					}
+				}
+			}
+
 			// Init hooks.
 			$this->init_hooks();
 

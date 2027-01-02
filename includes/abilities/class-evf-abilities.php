@@ -279,7 +279,7 @@ class EVF_Abilities {
 				'name' => 'update-form',
 				'args' => array(
 					'label'               => __( 'Update form', 'everest-forms' ),
-					'description'         => __( 'Update an existing form. Patch top-level `title`/`description`/`settings` (deep-merged), append new fields via `fields` or `layout` (same schema as create-form), and patch existing fields by id via `form_fields_patch` ({ field_id: { key: value } }). Validates field types against installed addons and returns structured errors on unknown types. Pass `dry_run: true` to preview without persisting. Notification recipients, redirects, webhooks, custom code and registration roles cannot be changed this way; any you send are left out and listed in ignored_settings.', 'everest-forms' ),
+					'description'         => __( 'Update an existing form. Patch top-level `title`/`description`/`settings` (deep-merged), append new fields via `fields` or `layout` (same schema as create-form), and patch existing fields by id via `form_fields_patch` ({ field_id: { key: value } }); a field\'s id and type cannot be changed. Validates field types against installed addons and returns structured errors on unknown types. Pass `dry_run: true` to preview without persisting. Notification recipients, redirects, webhooks, custom code and registration roles cannot be changed this way; any you send are left out and listed in ignored_settings.', 'everest-forms' ),
 					'input_schema'        => array(
 						'type'       => 'object',
 						'required'   => array( 'form_id' ),

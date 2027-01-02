@@ -232,7 +232,7 @@ abstract class EVF_Form_Fields {
 	 * @return mixed echo or return string
 	 */
 	public function field_element( $option, $field, $args = array(), $echo = true ) {
-		$id     = (string) $field['id'];
+		$id     = esc_attr( $field['id'] );
 		$class  = ! empty( $args['class'] ) && is_string( $args['class'] ) ? esc_attr( $args['class'] ) : '';
 		$slug   = ! empty( $args['slug'] ) ? sanitize_title( $args['slug'] ) : '';
 		$data   = '';
@@ -243,7 +243,7 @@ abstract class EVF_Form_Fields {
 				if ( is_array( $val ) ) {
 					$val = wp_json_encode( $val );
 				}
-				$data .= ' data-' . $key . '=\'' . $val . '\'';
+				$data .= ' data-' . $key . '=\'' . esc_attr( $val ) . '\'';
 			}
 		}
 
@@ -267,7 +267,7 @@ abstract class EVF_Form_Fields {
 				if ( is_array( $val ) ) {
 					$val = wp_json_encode( $val );
 				}
-				$data .= $arg_key . '=\'' . $val . '\'';
+				$data .= $arg_key . '=\'' . esc_attr( $val ) . '\'';
 			}
 		}
 
@@ -449,8 +449,8 @@ abstract class EVF_Form_Fields {
 						printf( '<a href="#" class="everest-forms-field-option-group-toggle">%s<span> (ID #%s)</span> <i class="handlediv"></i></a>', esc_html( $this->name ), esc_html( $field['id'] ) );
 						printf( '<div class="everest-forms-field-option-group-inner %s">', esc_attr( $class ) );
 					} else {
-						$output  = sprintf( '<div class="everest-forms-field-option-group everest-forms-field-option-group-basic open" id="everest-forms-field-option-basic-%s">', $field['id'] );
-						$output .= sprintf( '<a href="#" class="everest-forms-field-option-group-toggle">%s<span> (ID #%s)</span> <i class="handlediv"></i></a>', $this->name, $field['id'] );
+						$output  = sprintf( '<div class="everest-forms-field-option-group everest-forms-field-option-group-basic open" id="everest-forms-field-option-basic-%s">', esc_attr( $field['id'] ) );
+						$output .= sprintf( '<a href="#" class="everest-forms-field-option-group-toggle">%s<span> (ID #%s)</span> <i class="handlediv"></i></a>', $this->name, esc_html( $field['id'] ) );
 						$output .= sprintf( '<div class="everest-forms-field-option-group-inner %s">', $class );
 					}
 				} elseif ( $echo ) {
@@ -1229,12 +1229,12 @@ abstract class EVF_Form_Fields {
 					'<ul data-next-id="%s" class="evf-choices-list %s" data-field-id="%s" data-field-type="%s">',
 					max( array_keys( $choices ) ) + 1,
 					evf_sanitize_classes( $class, true ),
-					$field['id'],
+					esc_attr( $field['id'] ),
 					$this->type
 				);
 				foreach ( $choices as $key => $choice ) {
 					$default = ! empty( $choice['default'] ) ? $choice['default'] : '';
-					$name    = sprintf( 'form_fields[%s][choices][%s]', $field['id'], $key );
+					$name    = sprintf( 'form_fields[%s][choices][%s]', esc_attr( $field['id'] ), esc_attr( $key ) );
 					$image   = ! empty( $choice['image'] ) ? $choice['image'] : '';
 
 					// BW compatibility for value in payment fields.
@@ -1320,12 +1320,12 @@ abstract class EVF_Form_Fields {
 					'<ul data-next-id="%s" class="evf-choices-list %s" data-field-id="%s" data-field-type="%s">',
 					max( array_keys( $choices ) ) + 1,
 					evf_sanitize_classes( $class, true ),
-					$field['id'],
+					esc_attr( $field['id'] ),
 					$this->type
 				);
 				foreach ( $choices as $key => $choice ) {
 					$default = ! empty( $choice['default'] ) ? $choice['default'] : '';
-					$name    = sprintf( 'form_fields[%s][choices][%s]', $field['id'], $key );
+					$name    = sprintf( 'form_fields[%s][choices][%s]', esc_attr( $field['id'] ), esc_attr( $key ) );
 					$image   = ! empty( $choice['image'] ) ? $choice['image'] : '';
 
 					// BW compatibility for value in payment fields.
@@ -1369,8 +1369,8 @@ abstract class EVF_Form_Fields {
 					);
 					$field_content .= '<div class="evf-spt-panel evf-spt-panel--recurring">';
 					$field_content .= '<div class="evf-spt-input-row">';
-					$field_content .= '<input value="' . esc_attr( $interval_count ) . '" type="number" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', $field['id'], $key, 'interval_count' ) . '">';
-					$field_content .= '<select name="' . sprintf( 'form_fields[%s][choices][%s][%s]', $field['id'], $key, 'recurring_period' ) . '">';
+					$field_content .= '<input value="' . esc_attr( $interval_count ) . '" type="number" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', esc_attr( $field['id'] ), esc_attr( $key ), 'interval_count' ) . '">';
+					$field_content .= '<select name="' . sprintf( 'form_fields[%s][choices][%s][%s]', esc_attr( $field['id'] ), esc_attr( $key ), 'recurring_period' ) . '">';
 					foreach ( $periods as $period_id => $period_label ) {
 						$field_content .= '<option value="' . esc_attr( $period_id ) . '"' . ( $recurring_period === $period_id ? ' selected="selected"' : '' ) . '>' . esc_html( $period_label ) . '</option>';
 					}
@@ -1383,13 +1383,13 @@ abstract class EVF_Form_Fields {
 					$field_content .= '<div class="evf-spt-toggle-row">';
 					$field_content .= '<label class="evf-spt-toggle-label">' . esc_html__( 'Enable Trial Period', 'everest-forms' ) . '</label>';
 					$field_content .= '<span class="everest-forms-toggle-form">';
-					$field_content .= '<input class="evf-enable-trial-period" type="checkbox" value="1" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', $field['id'], $key, 'trail_period_enable' ) . '"' . checked( '1', $trail_period_enable, false ) . '/>';
+					$field_content .= '<input class="evf-enable-trial-period" type="checkbox" value="1" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', esc_attr( $field['id'] ), esc_attr( $key ), 'trail_period_enable' ) . '"' . checked( '1', $trail_period_enable, false ) . '/>';
 					$field_content .= '<span class="slider round"></span>';
 					$field_content .= '</span>';
 					$field_content .= '</div>';
 					$field_content .= '<div class="evf-spt-input-row evf-spt-panel-detail"' . ( $trail_period_enable ? '' : ' style="display:none;"' ) . '>';
-					$field_content .= '<input value="' . esc_attr( $trail_interval_count ) . '" type="number" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', $field['id'], $key, 'trail_interval_count' ) . '">';
-					$field_content .= '<select name="' . sprintf( 'form_fields[%s][choices][%s][%s]', $field['id'], $key, 'trail_recurring_period' ) . '">';
+					$field_content .= '<input value="' . esc_attr( $trail_interval_count ) . '" type="number" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', esc_attr( $field['id'] ), esc_attr( $key ), 'trail_interval_count' ) . '">';
+					$field_content .= '<select name="' . sprintf( 'form_fields[%s][choices][%s][%s]', esc_attr( $field['id'] ), esc_attr( $key ), 'trail_recurring_period' ) . '">';
 					foreach ( $periods as $period_id => $period_label ) {
 						$field_content .= '<option value="' . esc_attr( $period_id ) . '"' . ( $trail_recurring_period === $period_id ? ' selected="selected"' : '' ) . '>' . esc_html( $period_label ) . '</option>';
 					}
@@ -1402,12 +1402,12 @@ abstract class EVF_Form_Fields {
 					$field_content .= '<div class="evf-spt-toggle-row">';
 					$field_content .= '<label class="evf-spt-toggle-label">' . esc_html__( 'Enable Expiry Date', 'everest-forms' ) . '</label>';
 					$field_content .= '<span class="everest-forms-toggle-form">';
-					$field_content .= '<input class="evf-enable-expiry-date" type="checkbox" value="1" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', $field['id'], $key, 'subscription_expiry_enable' ) . '"' . checked( '1', $subscription_expiry_enable, false ) . '/>';
+					$field_content .= '<input class="evf-enable-expiry-date" type="checkbox" value="1" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', esc_attr( $field['id'] ), esc_attr( $key ), 'subscription_expiry_enable' ) . '"' . checked( '1', $subscription_expiry_enable, false ) . '/>';
 					$field_content .= '<span class="slider round"></span>';
 					$field_content .= '</span>';
 					$field_content .= '</div>';
 					$field_content .= '<div class="evf-spt-panel-detail"' . ( $subscription_expiry_enable ? '' : ' style="display:none;"' ) . '>';
-					$field_content .= '<input type="text" value="' . esc_attr( $subscription_expiry_date ) . '" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', $field['id'], $key, 'subscription_expiry_date' ) . '" data-field="options" class="evf-general-setting-field evf-radio-subscription-expiry-input evf-subscription-expiry-date regular-text without_icon flatpickr-input" data-date-format="Y-m-d" data-locale="en" readonly="readonly" placeholder="' . esc_attr__( 'Select expiry date', 'everest-forms' ) . '"/>';
+					$field_content .= '<input type="text" value="' . esc_attr( $subscription_expiry_date ) . '" name="' . sprintf( 'form_fields[%s][choices][%s][%s]', esc_attr( $field['id'] ), esc_attr( $key ), 'subscription_expiry_date' ) . '" data-field="options" class="evf-general-setting-field evf-radio-subscription-expiry-input evf-subscription-expiry-date regular-text without_icon flatpickr-input" data-date-format="Y-m-d" data-locale="en" readonly="readonly" placeholder="' . esc_attr__( 'Select expiry date', 'everest-forms' ) . '"/>';
 					$field_content .= '</div>';
 					$field_content .= '</div>';
 
@@ -1712,7 +1712,7 @@ abstract class EVF_Form_Fields {
 						printf( '<a href="#" class="everest-forms-field-option-group-toggle">%s<i class="handlediv"></i></a>', esc_html__( 'Advanced Options', 'everest-forms' ) );
 						echo '<div class="everest-forms-field-option-group-inner">';
 					} else {
-						$output  = sprintf( '<div class="everest-forms-field-option-group everest-forms-field-option-group-advanced everest-forms-hide closed" id="everest-forms-field-option-advanced-%s" %s>', $field['id'], $override );
+						$output  = sprintf( '<div class="everest-forms-field-option-group everest-forms-field-option-group-advanced everest-forms-hide closed" id="everest-forms-field-option-advanced-%s" %s>', esc_attr( $field['id'] ), $override );
 						$output .= sprintf( '<a href="#" class="everest-forms-field-option-group-toggle">%s<i class="handlediv"></i></a>', __( 'Advanced Options', 'everest-forms' ) );
 						$output .= '<div class="everest-forms-field-option-group-inner">';
 					}
@@ -2597,7 +2597,7 @@ abstract class EVF_Form_Fields {
 		// Build Preview.
 		ob_start();
 		$this->field_preview( $field );
-		$preview  = sprintf( '<div class="everest-forms-field everest-forms-field-%s %s %s" id="everest-forms-field-%s" data-field-id="%s" data-field-type="%s">', $field_type, $field_required, $field_class, $field['id'], $field['id'], $field_type );
+		$preview  = sprintf( '<div class="everest-forms-field everest-forms-field-%s %s %s" id="everest-forms-field-%s" data-field-id="%s" data-field-type="%s">', $field_type, $field_required, $field_class, esc_attr( $field['id'] ), esc_attr( $field['id'] ), $field_type );
 		$preview .= sprintf( '<div class="evf-field-action">' );
 		if ( 'repeater-fields' !== $field_type ) {
 			$preview .= sprintf( '<a href="#" class="everest-forms-field-duplicate" title="%s"><span class="dashicons dashicons-media-default"></span></a>', __( 'Duplicate Field', 'everest-forms' ) );
@@ -2612,9 +2612,9 @@ abstract class EVF_Form_Fields {
 		$preview .= '</div>';
 
 		// Build Options.
-		$options      = sprintf( '<div class="everest-forms-field-option everest-forms-field-option-%s" id="everest-forms-field-option-%s" data-field-id="%s">', esc_attr( $field['type'] ), $field['id'], $field['id'] );
-			$options .= sprintf( '<input type="hidden" name="form_fields[%s][id]" value="%s" class="everest-forms-field-option-hidden-id">', $field['id'], $field['id'] );
-			$options .= sprintf( '<input type="hidden" name="form_fields[%s][type]" value="%s" class="everest-forms-field-option-hidden-type">', $field['id'], esc_attr( $field['type'] ) );
+		$options      = sprintf( '<div class="everest-forms-field-option everest-forms-field-option-%s" id="everest-forms-field-option-%s" data-field-id="%s">', esc_attr( $field['type'] ), esc_attr( $field['id'] ), esc_attr( $field['id'] ) );
+			$options .= sprintf( '<input type="hidden" name="form_fields[%s][id]" value="%s" class="everest-forms-field-option-hidden-id">', esc_attr( $field['id'] ), esc_attr( $field['id'] ) );
+			$options .= sprintf( '<input type="hidden" name="form_fields[%s][type]" value="%s" class="everest-forms-field-option-hidden-type">', esc_attr( $field['id'] ), esc_attr( $field['type'] ) );
 			ob_start();
 			$this->field_options( $field );
 			$options .= ob_get_clean();
