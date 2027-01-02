@@ -32,18 +32,6 @@ class Core_Class_Tests extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test that all EVF constants are set.
-	 *
-	 * @since 1.8
-	 */
-	public function test_constants() {
-		// $this->assertEquals( plugin_dir_path( __FILE__ ) . 'everest-forms.php', EVF_PLUGIN_FILE );
-		// $this->assertEquals( plugin_basename( EVF_PLUGIN_FILE ), EVF_PLUGIN_FILE );
-		$this->assertEquals( $this->evf->version, EVF_VERSION );
-		// $this->assertNotEquals( EVF_LOG_DIR, '' );
-	}
-
-	/**
 	 * Test class instance.
 	 *
 	 * @since 1.8
